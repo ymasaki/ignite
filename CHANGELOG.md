@@ -4,6 +4,18 @@
 
 採用アプリは `npx ignite upgrade ./vendor/次の版.tgz`（[採用手順](docs/adopting.md#更新を取り込む)）でこの内容を確かめて取り込む。形式は [docs/releasing.md](docs/releasing.md)。
 
+## 1.26.0（2026-11-28）
+
+### 追加
+
+- 取り消せない操作をまとめて隔離する `DangerZone` と行部品 `DangerRow` を追加した。上端の斜線ハザード帯・三角の警告アイコン・角丸 10px の危険色の枠で通常の設定や操作から明確に区別する。
+- `Dialog` に `danger` 引数を、`ConfirmDialog` に確認文字列の一致まで確定ボタンを無効化する `confirmText` 引数を追加した。
+- 危険操作の枠と斜線ハザード帯に使うトークン `--danger-line` と `--danger-stripe`（ライト・ダーク・コントラスト「強く」対応）を追加した。
+
+### 変更
+
+- `Button variant="danger"` を、通常時は `--panel` の地に `--danger` の 1.5px 枠・太字の危険文字、ホバー時に `--danger-solid` のベタ塗りへ反転するデザインへ改め、`ConfirmDialog danger` にも上端の斜線ハザード帯と警告アイコンを添えた。これにより `red` テーマでもベタ塗りの主ボタンと一目で区別できる。既存の呼び出し方の変更は要らない。
+
 ## 1.25.0（2026-11-28）
 
 ### 変更

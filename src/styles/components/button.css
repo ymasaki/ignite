@@ -15,9 +15,10 @@
 .btn.pri{background:var(--solid);border-color:var(--solid);color:var(--on-solid)}
 .btn.pri:hover{background:var(--solid-hover);border-color:var(--solid-hover);color:var(--on-solid)}
 .btn.pri:active{background:var(--solid-press);border-color:var(--solid-press)}
-.btn.danger{background:var(--danger-solid);border-color:var(--danger-solid);color:var(--on-danger)}
-.btn.danger:hover{background:var(--danger-solid-hover);border-color:var(--danger-solid-hover);color:var(--on-danger)}
-.btn.danger:active{background:var(--danger-solid-press);border-color:var(--danger-solid-press)}
+/* 取り消せない操作（DESIGN.md 2・7 章）。通常時は枠線＋危険文字にして赤テーマの主ボタン（ベタ塗り）と区別し、ホバーでベタ塗りへ反転する */
+.btn.danger{background:var(--panel);border:1.5px solid var(--danger);color:var(--danger);font-weight:600}
+.btn.danger:hover{background:var(--danger-solid);border-color:var(--danger-solid);color:var(--on-danger)}
+.btn.danger:active{background:var(--danger-solid-press);border-color:var(--danger-solid-press);color:var(--on-danger)}
 /* 処理中（Button の loading）。フォーカスを失わないよう disabled にせず、押しても何も起きないようにする */
 .btn.busy{pointer-events:none}
 /* 送信中（type="submit" の loading）。幅を保ったまま、文字とアイコンを上へ抜き、中央に回転を出す。終われば文字が下から戻る */
@@ -31,7 +32,7 @@
 /* ショートカットで押している間（Button の shortcut）。指で押したときと同じく縮め、離すとばねで戻す */
 .btn.keyed{scale:var(--press-scale);background:var(--press)}
 .btn.pri.keyed{background:var(--solid-press);border-color:var(--solid-press)}
-.btn.danger.keyed{background:var(--danger-solid-press);border-color:var(--danger-solid-press)}
+.btn.danger.keyed{background:var(--danger-solid-press);border-color:var(--danger-solid-press);color:var(--on-danger)}
 /* 押せないあいだ（入力が空・送信中など）は薄くし、ホバーで変えない */
 .btn:disabled{opacity:.45;cursor:default;pointer-events:none}
 
@@ -71,3 +72,7 @@
 /* キーボードのない端末では出さない。1 文字のショートカットを切っているとき（data-keys="off"）は効かないので出さない */
 @media (hover:none){.keycaps{display:none}}
 [data-keys="off"] .keycaps.plain{display:none}
+/* 強制カラー（Windows のハイコントラスト）では色の区別が消えるため、危険ボタンは枠を太くして見分ける（DESIGN.md 原則 3 の例外） */
+@media (forced-colors: active){
+  .btn.danger{border-width:2px}
+}

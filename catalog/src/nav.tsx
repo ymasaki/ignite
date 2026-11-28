@@ -115,6 +115,7 @@ export const PAGES: PageDef[] = [
     { id: 'notice', title: '画面の知らせ', parts: ['Notice'] },
     { id: 'progress', title: '進み具合', parts: ['Spinner', 'ProgressBar'] },
     { id: 'dialog', title: '確認の窓', parts: ['Dialog', 'ConfirmDialog'] },
+    { id: 'danger', title: '危険な操作', parts: ['DangerZone', 'DangerRow'] },
     { id: 'empty', title: '空の状態', parts: ['EmptyState'] },
   ] },
   { key: 'charts', label: 'グラフと数字', group: '部品', icon: icon(IconChartDonut), specs: [

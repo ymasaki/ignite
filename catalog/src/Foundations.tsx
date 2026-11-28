@@ -18,7 +18,7 @@ export function ColorPage({ target }: { target?: string | null }) {
     <Page page={p} target={target}>
       <Spec page={p} id="brand"><Swatches names={['--pri', '--solid', '--link', '--pri-ink', '--pri-soft', '--pri-soft-2']} /></Spec>
       <Spec page={p} id="surface"><Swatches names={['--bg', '--panel', '--panel-2', '--hover', '--line', '--line-2']} /></Spec>
-      <Spec page={p} id="state"><Swatches names={['--ok-ink', '--ok-soft', '--warn', '--warn-soft', '--danger', '--danger-soft']} /></Spec>
+      <Spec page={p} id="state"><Swatches names={['--ok-ink', '--ok-soft', '--warn', '--warn-soft', '--danger', '--danger-soft', '--danger-line']} /></Spec>
       <Spec page={p} id="ink"><Swatches names={['--ink', '--ink-2', '--ink-3']} /></Spec>
       <Spec page={p} id="scale">
         <div className="cat-ramp">{[1, 2, 3, 4, 5].map((n) => <i className="cat-ramp-i" key={n} ref={(el) => el?.style.setProperty('background', `var(--chart-${n})`)} />)}</div>

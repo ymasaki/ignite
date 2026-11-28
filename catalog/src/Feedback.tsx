@@ -1,5 +1,5 @@
-import { IconTrash } from '@tabler/icons-react'
-import { Button, ConfirmDialog, Dialog, EmptyState, FormField, LinkButton, Notice, PasswordField, ProgressBar, Prose, Select, Spinner, TextField, toast } from '@ymasaki/ignite'
+import { IconArchive, IconTrash } from '@tabler/icons-react'
+import { Button, ConfirmDialog, DangerRow, DangerZone, Dialog, EmptyState, FormField, LinkButton, Notice, PasswordField, ProgressBar, Prose, Select, Spinner, TextField, toast } from '@ymasaki/ignite'
 import { useState } from 'react'
 import { Case, Cases, Page, Spec } from './kit'
 
@@ -7,6 +7,8 @@ export function FeedbackPage({ target }: { target?: string | null }) {
   const p = 'feedback'
   const [dialog, setDialog] = useState(false)
   const [confirm, setConfirm] = useState(false)
+  const [typedConfirm, setTypedConfirm] = useState(false)
+  const [archiveConfirm, setArchiveConfirm] = useState(false)
   const [plain, setPlain] = useState(false)
   const [long, setLong] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -47,6 +49,7 @@ export function FeedbackPage({ target }: { target?: string | null }) {
           <Case label="入力"><Button onClick={() => setDialog(true)}>窓を開く</Button></Case>
           <Case label="確定"><Button onClick={() => setPlain(true)}>確定を確かめる</Button></Case>
           <Case label="取り消せない"><Button variant="danger" icon={<IconTrash size={16} stroke={1.8} />} onClick={() => setConfirm(true)}>削除する</Button></Case>
+          <Case label="入力で確かめる"><Button variant="danger" icon={<IconTrash size={16} stroke={1.8} />} onClick={() => setTypedConfirm(true)}>入力して消す</Button></Case>
           <Case label="長い本文"><Button onClick={() => setLong(true)}>長い本文の窓</Button></Case>
         </Cases>
         <Dialog open={long} onClose={() => setLong(false)} title="利用の条件">{Array.from({ length: 40 }, (_, i) => <Prose key={i}>{i + 1} 番目の条件。</Prose>)}</Dialog>
@@ -61,6 +64,18 @@ export function FeedbackPage({ target }: { target?: string | null }) {
         </Dialog>
         <ConfirmDialog open={plain} title="この内容で公開しますか" confirmLabel="公開する" onConfirm={() => { setPlain(false); toast('公開しました', { tone: 'ok' }) }} onCancel={() => setPlain(false)} />
         <ConfirmDialog open={confirm} danger loading={busy} title="このプロジェクトを削除しますか" confirmLabel="削除する" onConfirm={remove} onCancel={() => setConfirm(false)}>タスクもすべて消えます</ConfirmDialog>
+        <ConfirmDialog open={typedConfirm} danger confirmText="ignite-web" title="このプロジェクトを削除しますか" confirmLabel="削除する" onConfirm={() => { setTypedConfirm(false); toast('削除しました', { tone: 'ok' }) }} onCancel={() => setTypedConfirm(false)}>タスクもすべて消えて元に戻せません</ConfirmDialog>
+      </Spec>
+      <Spec page={p} id="danger">
+        <DangerZone level={3}>
+          <DangerRow label="アーカイブする" note="閲覧のみになり編集できません">
+            <Button variant="danger" icon={<IconArchive size={16} stroke={1.8} />} onClick={() => setArchiveConfirm(true)}>アーカイブする</Button>
+          </DangerRow>
+          <DangerRow label="プロジェクトを消去する" note="タスクもすべて消えて元に戻せません">
+            <Button variant="danger" icon={<IconTrash size={16} stroke={1.8} />} onClick={() => setTypedConfirm(true)}>消去する</Button>
+          </DangerRow>
+        </DangerZone>
+        <ConfirmDialog open={archiveConfirm} danger title="アーカイブしますか" confirmLabel="アーカイブする" onConfirm={() => { setArchiveConfirm(false); toast('アーカイブしました', { tone: 'ok' }) }} onCancel={() => setArchiveConfirm(false)}>閲覧のみになります</ConfirmDialog>
       </Spec>
       <Spec page={p} id="empty"><EmptyState title="該当するものがありません">絞り込みを変えてください</EmptyState></Spec>
     </Page>

@@ -26,6 +26,7 @@
 @import './components/shell.css';
 @import './components/table.css';
 @import './components/settings.css';
+@import './components/danger.css';
 @import './components/panel.css';
 @import './components/form.css';
 @import './components/auth.css';

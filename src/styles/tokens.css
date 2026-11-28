@@ -59,8 +59,10 @@
   --warn:#946000; --warn-soft:#fff6ec;  /* text/warning、bg/warning-subtle */
   /* 危険（エラー・取り消せない操作）。主要色が赤のスキンでも見分けられるよう、色だけに頼らずアイコンと文字を添える（DESIGN.md 2 章） */
   --danger:#c01f3a; --danger-soft:#ffecee;              /* text/danger、bg/danger-subtle */
-  --danger-solid:#c01f3a; --danger-solid-hover:#9d1830; --on-danger:#ffffff; /* 危険なボタンの地（白い文字が読める濃さ） */
+  --danger-solid:#c01f3a; --danger-solid-hover:#9d1830; --on-danger:#ffffff; /* 危険なボタンのホバー・押下の地（白い文字が読める濃さ） */
   --danger-solid-press:color-mix(in srgb,var(--danger-solid-hover) 78%,#000);
+  --danger-line:color-mix(in srgb,var(--danger) 42%,var(--line));
+  --danger-stripe:color-mix(in srgb,var(--danger) 34%,transparent);
   --hl-line:#f2a31b;                    /* 検索語の下線 */
   --hl:#ffe08a;                         /* yellow/100。検索語のハイライト */
   /* マーカー色（利用者が選んで塗るハイライト。黄・緑・青・紫・桃。地と、色の見本・枠の濃い色。DESIGN.md 2 章の例外） */

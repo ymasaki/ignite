@@ -48,6 +48,7 @@ export { Checkbox, Combobox, NumberField, RadioGroup, Switch, type RadioOption }
 // カレンダーはフォームの幅に引き伸ばさず、日付の表に合う幅で開く。
 export { DatePicker } from './ui/DatePicker'
 export { ConfirmDialog, Dialog } from './ui/Dialog'
+export { DangerRow, DangerZone } from './ui/Danger'
 export { Toaster, dismissToast, toast, type ToastOptions, type ToastTone } from './ui/Toast'
 export { Accordion, Menu, Pagination, type AccordionItem, type MenuItem } from './ui/Navigation'
 export { ProgressBar, Spinner, Steps } from './ui/Progress'

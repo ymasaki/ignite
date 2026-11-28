@@ -13,6 +13,7 @@ import { Code, CodeBlock } from '../src/ui/Code';
 import { Avatar, AvatarGroup, AvatarStack, IconBox } from '../src/ui/Avatar';
 import { TipGroup } from '../src/ui/TipGroup';
 import { FitBar, useFitCount } from '../src/ui/Fit';
+import { DangerRow, DangerZone } from '../src/ui/Danger';
 import { domSetup, render, el, event, click, input, key, frame, advance, resize, host } from './dom';
 domSetup();
 it('枠は広い窓で詳細を並べ、狭い窓ではメニューと詳細の開閉を扱う', () => {
@@ -306,4 +307,18 @@ it('幅に応じた段階と表示個数を監視結果から選ぶ', () => {
     frame();
     expect(el('.shown').textContent).toBe('長い');
     expect(el('.count').textContent).toBe('5');
+});
+it('DangerZoneは見出しをaria-labelledbyに結び、斜線帯とDangerRowの操作を描く', () => {
+    render(<DangerZone><DangerRow label="削除する" note="元に戻せません"><button type="button">実行</button></DangerRow></DangerZone>);
+    const zone = el('.danger-zone');
+    const head = el('.danger-t');
+    expect(head.tagName).toBe('H2');
+    expect(head.textContent).toBe('危険な操作');
+    expect(zone.getAttribute('aria-labelledby')).toBe(head.id);
+    expect(zone.querySelector('.danger-stripe')).not.toBeNull();
+    expect(el('.danger-row-t').textContent).toBe('削除する');
+    expect(el('.danger-row-n').textContent).toBe('元に戻せません');
+    render(<DangerZone title="危険領域" level={3}><DangerRow label="無効化"><button type="button">停止</button></DangerRow></DangerZone>);
+    expect(el('.danger-t').tagName).toBe('H3');
+    expect(el('.danger-t').textContent).toBe('危険領域');
 });

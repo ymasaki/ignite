@@ -79,6 +79,31 @@ test('ConfirmDialog: 危険な確定は、はじめのフォーカスが取り�
   await expect(page.locator('.toast', { hasText: '元に戻しました' })).toBeVisible()
 })
 
+test('DangerZone と確認入力つき ConfirmDialog: 確認文字が一致するまで確定できず、開き直すと入力が戻る', async ({ page }) => {
+  await open(page, 'feedback')
+  const zone = page.locator('.danger-zone')
+  await expect(zone.getByRole('heading', { level: 3, name: '危険な操作' })).toBeVisible()
+  await zone.getByRole('button', { name: '消去する' }).click()
+  const box = page.getByRole('alertdialog', { name: 'このプロジェクトを削除しますか' })
+  await expect(box).toHaveClass(/danger/)
+  await expect(box.locator('.danger-stripe')).toBeVisible()
+  await expect(box.locator('.dlg-danger-ic')).toBeVisible()
+  await expect(box.getByRole('button', { name: 'やめる' })).toBeFocused()
+  const confirmBtn = box.getByRole('button', { name: '削除する' })
+  await expect(confirmBtn).toBeDisabled()
+  const input = box.getByRole('textbox')
+  await input.fill('ignite')
+  await expect(confirmBtn).toBeDisabled()
+  await input.fill('ignite-web')
+  await expect(confirmBtn).toBeEnabled()
+  await confirmBtn.click()
+  await expect(box).toHaveCount(0)
+  await expect(page.locator('.toast', { hasText: '削除しました' })).toBeVisible()
+  await zone.getByRole('button', { name: '消去する' }).click()
+  await expect(box.getByRole('textbox')).toHaveValue('')
+  await expect(box.getByRole('button', { name: '削除する' })).toBeDisabled()
+})
+
 test('Toast: 失敗の知らせは自動で消えず、× で閉じる。完了の知らせは載せているあいだ消えない', async ({ page }) => {
   await page.clock.install()
   await open(page, 'feedback')
@@ -1932,6 +1957,13 @@ test('強制カラー（Windows のハイコントラスト）でも、選んだ
   const wave = page.locator('[data-spec="wave"] .wave-t').first()
   expect(await css(wave, 'background-image')).toBe('none')
   expect(await css(wave, 'color')).not.toBe('rgba(0, 0, 0, 0)')
+  // 危険エリアと危険ボタン: 太い枠と上端の実線帯で区別する
+  await open(page, 'feedback')
+  const dz = page.locator('.danger-zone')
+  await expect(dz).toBeVisible()
+  expect(await css(dz.locator('.danger-stripe'), 'background-color')).toBe(await sys('CanvasText'))
+  expect(await css(dz, 'border-top-width')).toBe('2px')
+  expect(await css(dz.locator('.btn.danger').first(), 'border-top-width')).toBe('2px')
 })
 
 test('Button の shortcut: キーで押し、押している間はキャップが沈む。1 文字のキーは入力中には効かない', async ({ page }) => {

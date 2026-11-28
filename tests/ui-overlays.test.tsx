@@ -7,7 +7,7 @@ import { FileDrop, dragLabel, splitFiles, uploadPercent } from '../src/ui/FileDr
 import { ChartTooltip, chartTip } from '../src/ui/ChartTooltip';
 import { announce, focusFirstInvalid, keepFocus, useReturnFocus, useScrollFocus } from '../src/ui/A11y';
 import { Collapse, Expandable, RollingNumber, RollingWord, WaveText, withFade } from '../src/ui/Motion';
-import { domSetup, render, el, event, click, key, frame, advance, resize, unmount, observers, host } from './dom';
+import { domSetup, render, el, event, click, input, key, frame, advance, resize, unmount, observers, host } from './dom';
 domSetup();
 it('Popoverは外側・Escape・子のcloseで閉じ、Escapeで元へ戻る', () => {
     render(<Popover trigger={(open, toggle) => <button aria-expanded={open} onClick={toggle}>開く</button>}>{close => <button className="close" onClick={close}>確定</button>}</Popover>);
@@ -114,6 +114,28 @@ it('破壊的確認は取消へフォーカスし、処理中は確定と取消�
     expect([...document.querySelectorAll<HTMLButtonElement>('.dlg-foot button')].every(b => b.disabled || b.getAttribute('aria-disabled') === 'true')).toBe(true);
     event(el('dialog'), 'cancel');
     expect(cancel).not.toHaveBeenCalled();
+});
+it('危険な確認ダイアログは斜線帯と警告アイコンを持ち、confirmText の一致まで確定ボタンを無効化する', () => {
+    const confirm = vi.fn(), cancel = vi.fn();
+    const view = (open: boolean) => <ConfirmDialog open={open} danger confirmText="ignite-web" title="このプロジェクトを削除しますか" confirmLabel="削除する" onConfirm={confirm} onCancel={cancel}>本文</ConfirmDialog>;
+    render(view(true));
+    const dialog = el('dialog');
+    expect(dialog.classList.contains('danger')).toBe(true);
+    expect(dialog.querySelector('.danger-stripe')).not.toBeNull();
+    expect(dialog.querySelector('.dlg-danger-ic')).not.toBeNull();
+    expect(document.activeElement?.textContent).toBe('やめる');
+    const ok = el<HTMLButtonElement>('.dlg-foot button:nth-child(2)');
+    expect(ok.disabled).toBe(true);
+    input('dialog input', 'ignite');
+    expect(ok.disabled).toBe(true);
+    input('dialog input', 'ignite-web');
+    expect(ok.disabled).toBe(false);
+    click('.dlg-foot button:nth-child(2)');
+    expect(confirm).toHaveBeenCalledOnce();
+    render(view(false));
+    render(view(true));
+    expect(el<HTMLInputElement>('dialog input').value).toBe('');
+    expect(el<HTMLButtonElement>('.dlg-foot button:nth-child(2)').disabled).toBe(true);
 });
 it('読み上げは最後の通知を使い、Dialogの開閉に合わせて置き場所を選ぶ', () => {
     announce('古い');

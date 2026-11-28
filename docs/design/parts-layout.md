@@ -17,6 +17,7 @@
 | `ListScreen` / `ScreenBar` | `Layout.tsx` / `layout.css` | 一覧の画面の型（`Board` の中に置く） / 内容の枠の上の絞り込みの帯（余白と間は `--bar-*` で窓に合わせて詰める。詰める順番は中に `FitBar` を置く。画面ごとに帯を作らない） |
 | `Section` / `SubHeading` / `KeyValues` / `Prose` / `Crumbs` | 同上 | まとまりの見出し（下に薄い青の線、`count` で件数。既定は `h3`、画面の直下に置くときは `level={2}`）/ まとまりの中の小見出し（線なし）/ 「ラベル：値」の 2 列 / 人が書いた本文 / パンくず（`name` は読み上げ名。`.crumbs.inline` は文中に 1 行で置く。`current` で今いる場所を最後に押せない形で添える。設定の画面から開いた画面（管理設定など）の上に置き、元の画面へ戻れるようにする）。まとまりを横に並べるときは `.section-cols`（間の線は `--section-divider`）、小見出しの左の余白は置き場所で `--subhead-pl`。見出しの使い分けは下の「見出しの段」 |
 | `Notice` / `EmptyState` | 同上 | 普段と違う状態の知らせ（既定は `--warn` の帯、`tone` で `danger`・`ok`・`info`。`warn` 以外はアイコンが付く。`info` は主要色にせず灰色（赤のスキンで危険の知らせと見分けられなくなるため）。1 文 32 字まで）/ 該当なし（`title` ありは画面いっぱいの案内） |
+| `DangerZone` / `DangerRow` | `Danger.tsx` / `danger.css` | 取り消せない操作をまとめて隔離する枠。上端の斜線ハザード帯・三角の警告アイコン・角丸 10px の危険色の枠を持ち、中に `DangerRow` で操作名・補足と危険ボタンを並べる。見出しの `level` は既定 2（詳細パネルや `h2` の見出しの下では 3） |
 | `CollapseInline` | `Motion.tsx` / `motion.css` | 帯の中の操作を、中身の実際の幅でなめらかに出し入れする（`Collapse` の横向き） |
 | `Skeleton` / `Appear` / `Collapse` / `AnimatedList` / `RollingNumber` / `Expandable` | `Motion.tsx` / `motion.css` | 6 章の動き。`Skeleton` の `variant`: `compact`（一覧の中の短い読み込み）/ `row`（顔と 1 行の読み込み） |
 | `RollingWord` / `WaveText` | `Motion.tsx` / `motion.css` | 数字でない短い語の入れ替え（「保存中」→「保存しました」など。前の語を上へ、新しい語を下から回して入れ、幅も動かす。数字は `RollingNumber`）/ 待ちの文（「読み込んでいます」。太さは変えず、落ち着いた文字の上を主要色の淡い光が左から右へなめらかに流れ続ける。`role="status"`。領域の読み込みは `Skeleton` で、これは文だけで待ちを伝える場所に 1 つだけ） |

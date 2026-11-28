@@ -74,9 +74,9 @@ export const CONTRAST_RULES: ContrastRule[] = [
   text('--ok-ink', '--ok-soft', '肯定のタグ'),
   text('--warn', '--warn-soft', '注意'),
   text('--ink', '--hl', '検索語のハイライト'),
-  text('--danger', '--panel', 'エラーの文・危険な操作の項目'),
-  text('--danger', '--danger-soft', '危険の知らせ・タグ'),
-  text('--on-danger', '--danger-solid', '危険なボタン'),
+  text('--danger', '--panel', 'エラーの文・危険な操作の項目・危険なボタン'),
+  text('--danger', '--danger-soft', '危険の知らせ・タグ・危険エリアの見出し'),
+  text('--on-danger', '--danger-solid', '危険なボタンのホバー'),
   text('--on-danger', '--danger-solid-hover', '危険なボタンのホバー'),
   text('--on-danger', '--danger-solid-press', '押している危険なボタン'),
   ...[1, 2, 3, 4, 5].flatMap((n) => [
@@ -90,7 +90,7 @@ export const CONTRAST_RULES: ContrastRule[] = [
   ui('--pri', '--panel', 'アイコン・選択の枠', GREEN),
   ui('--pri', '--pri-soft', '薄い主要色の地の上のアイコン', GREEN),
   ui('--chart-1', '--panel', 'グラフの線・棒', GREEN),
-  ui('--danger', '--panel', 'エラーの欄の枠'),
+  ui('--danger', '--panel', 'エラーの欄・危険なボタンの枠'),
   ui('--focus', '--panel', 'フォーカスの枠'),
   ui('--focus', '--bg', '画面の地の上のフォーカスの枠'),
 ]
@@ -101,6 +101,7 @@ export const CONTRAST_TEXT_MORE = 7
 const MORE_ONLY: ContrastRule[] = [
   ui('--line-2', '--panel', '入力欄・ボタン・カードの枠'),
   ui('--line-2', '--bg', '画面の地の上の枠'),
+  ui('--danger-line', '--panel', '危険エリア・確認の窓の枠'),
 ]
 /**
  * 表示の補助に合わせた決まり。more（コントラストを強く）では、文字を 7 以上にし、スキンの例外（緑）をなくし、枠の組を足す。
