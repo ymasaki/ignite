@@ -1957,13 +1957,20 @@ test('強制カラー（Windows のハイコントラスト）でも、選んだ
   const wave = page.locator('[data-spec="wave"] .wave-t').first()
   expect(await css(wave, 'background-image')).toBe('none')
   expect(await css(wave, 'color')).not.toBe('rgba(0, 0, 0, 0)')
-  // 危険エリアと危険ボタン: 太い枠と上端の実線帯で区別する
+  // 危険エリア・危険ボタン・危険な確認窓: 太い枠と上端の実線帯・アイコン枠で区別する
   await open(page, 'feedback')
+  const canvasText = await sys('CanvasText')
   const dz = page.locator('.danger-zone')
   await expect(dz).toBeVisible()
-  expect(await css(dz.locator('.danger-stripe'), 'background-color')).toBe(await sys('CanvasText'))
+  expect(await css(dz.locator('.danger-stripe'), 'background-color')).toBe(canvasText)
   expect(await css(dz, 'border-top-width')).toBe('2px')
   expect(await css(dz.locator('.btn.danger').first(), 'border-top-width')).toBe('2px')
+  await dz.getByRole('button', { name: '消去する' }).click()
+  const dlg = page.getByRole('alertdialog', { name: 'このプロジェクトを削除しますか' })
+  await expect(dlg).toBeVisible()
+  expect(await css(dlg, 'border-top-width')).toBe('2px')
+  expect(await css(dlg.locator('.danger-stripe'), 'background-color')).toBe(canvasText)
+  expect(await css(dlg.locator('.dlg-danger-ic'), 'border-top-width')).toBe('1px')
 })
 
 test('Button の shortcut: キーで押し、押している間はキャップが沈む。1 文字のキーは入力中には効かない', async ({ page }) => {

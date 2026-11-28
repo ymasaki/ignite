@@ -101,7 +101,7 @@ export const CONTRAST_TEXT_MORE = 7
 const MORE_ONLY: ContrastRule[] = [
   ui('--line-2', '--panel', '入力欄・ボタン・カードの枠'),
   ui('--line-2', '--bg', '画面の地の上の枠'),
-  ui('--danger-line', '--panel', '危険エリア・確認の窓の枠'),
+  ui('--danger-line', '--panel', '危険エリアの枠と区切り・確認の窓の枠'),
 ]
 /**
  * 表示の補助に合わせた決まり。more（コントラストを強く）では、文字を 7 以上にし、スキンの例外（緑）をなくし、枠の組を足す。

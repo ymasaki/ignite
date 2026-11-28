@@ -107,7 +107,7 @@ export function Dialog({ open, onClose, title, footer, size = 'md', dismissable 
 /**
  * 取り消せない操作の確認。title は「〜しますか」で何が起きるかを書き、確定のボタンは動詞にする（「はい」にしない）。
  * danger の確定は、誤って Enter で実行しないよう、はじめのフォーカスを取り消しのほうに置く。
- * confirmText を渡すと、同じ文字列を入力するまで確定ボタンを押せない。loading は処理中
+ * confirmText は単一行の文字列を渡し、同じ文字列を入力するまで確定ボタンを押せない（空文字・空白のみでは確定できない）。loading は処理中
  */
 export function ConfirmDialog({ open, title, confirmLabel, cancelLabel = 'やめる', danger = false, loading = false, confirmText, onConfirm, onCancel, children }: { open: boolean; title: string; confirmLabel: string; cancelLabel?: string; danger?: boolean; loading?: boolean; confirmText?: string; onConfirm: () => void; onCancel: () => void; children?: ReactNode }) {
   const [typed, setTyped] = useState('')
@@ -119,14 +119,15 @@ export function ConfirmDialog({ open, title, confirmLabel, cancelLabel = 'やめ
     if (open) setTyped('')
   }
   const confirmId = useId()
-  const locked = confirmText != null && typed !== confirmText
+  const emptyConfirm = confirmText != null && confirmText.trim() === ''
+  const locked = confirmText != null && (emptyConfirm || typed !== confirmText)
   const body = children != null || confirmText != null ? (
     <>
       {children}
       {confirmText != null && (
         <div className="form-field dlg-confirm">
           <label className="ff-label" htmlFor={confirmId}>
-            確認のため <Code>{confirmText}</Code> を入力
+            {emptyConfirm ? '確認用の文字列を入力' : <>確認のため <Code>{confirmText}</Code> を入力</>}
           </label>
           <input
             id={confirmId}
@@ -135,8 +136,7 @@ export function ConfirmDialog({ open, title, confirmLabel, cancelLabel = 'やめ
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
-            disabled={loading}
-            placeholder={confirmText}
+            disabled={loading || emptyConfirm}
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
           />

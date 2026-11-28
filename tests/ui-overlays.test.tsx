@@ -117,25 +117,40 @@ it('破壊的確認は取消へフォーカスし、処理中は確定と取消�
 });
 it('危険な確認ダイアログは斜線帯と警告アイコンを持ち、confirmText の一致まで確定ボタンを無効化する', () => {
     const confirm = vi.fn(), cancel = vi.fn();
-    const view = (open: boolean) => <ConfirmDialog open={open} danger confirmText="ignite-web" title="このプロジェクトを削除しますか" confirmLabel="削除する" onConfirm={confirm} onCancel={cancel}>本文</ConfirmDialog>;
-    render(view(true));
+    const view = (open: boolean, confirmText?: string) => <ConfirmDialog open={open} danger confirmText={confirmText} title="このプロジェクトを削除しますか" confirmLabel="削除する" onConfirm={confirm} onCancel={cancel}>本文</ConfirmDialog>;
+    render(view(true, 'ignite-web'));
     const dialog = el('dialog');
     expect(dialog.classList.contains('danger')).toBe(true);
     expect(dialog.querySelector('.danger-stripe')).not.toBeNull();
     expect(dialog.querySelector('.dlg-danger-ic')).not.toBeNull();
     expect(document.activeElement?.textContent).toBe('やめる');
+    expect(el('dialog input').getAttribute('placeholder')).toBeNull();
     const ok = el<HTMLButtonElement>('.dlg-foot button:nth-child(2)');
     expect(ok.disabled).toBe(true);
     input('dialog input', 'ignite');
     expect(ok.disabled).toBe(true);
     input('dialog input', 'ignite-web');
     expect(ok.disabled).toBe(false);
-    click('.dlg-foot button:nth-child(2)');
-    expect(confirm).toHaveBeenCalledOnce();
-    render(view(false));
-    render(view(true));
+    // 開いたまま confirmText が変わると入力をリセットし、再びロックする
+    render(view(true, 'other-app'));
     expect(el<HTMLInputElement>('dialog input').value).toBe('');
     expect(el<HTMLButtonElement>('.dlg-foot button:nth-child(2)').disabled).toBe(true);
+    input('dialog input', 'other-app');
+    expect(el<HTMLButtonElement>('.dlg-foot button:nth-child(2)').disabled).toBe(false);
+    click('.dlg-foot button:nth-child(2)');
+    expect(confirm).toHaveBeenCalledOnce();
+    render(view(false, 'other-app'));
+    render(view(true, 'other-app'));
+    expect(el<HTMLInputElement>('dialog input').value).toBe('');
+    expect(el<HTMLButtonElement>('.dlg-foot button:nth-child(2)').disabled).toBe(true);
+    // 空文字列や空白のみの confirmText ではロックを外さない
+    for (const blank of ['', '   ']) {
+        render(view(true, blank));
+        expect(el<HTMLInputElement>('dialog input').disabled).toBe(true);
+        expect(el<HTMLButtonElement>('.dlg-foot button:nth-child(2)').disabled).toBe(true);
+        click('.dlg-foot button:nth-child(2)');
+    }
+    expect(confirm).toHaveBeenCalledOnce();
 });
 it('読み上げは最後の通知を使い、Dialogの開閉に合わせて置き場所を選ぶ', () => {
     announce('古い');

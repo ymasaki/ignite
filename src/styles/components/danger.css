@@ -8,7 +8,7 @@
 .danger-t{margin:0;font-size:var(--fs-14);font-weight:700;line-height:1.4;overflow-wrap:anywhere}
 .danger-body{display:flex;flex-direction:column}
 .danger-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4);min-height:56px;padding:var(--space-3) var(--space-4);font-size:var(--fs-13)}
-.danger-row + .danger-row{border-top:1px solid var(--line)}
+.danger-row + .danger-row{border-top:1px solid var(--danger-line)}
 .danger-row-l{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 200px}
 .danger-row-t{font-weight:600;color:var(--ink);overflow-wrap:anywhere}
 .danger-row-n{font-size:var(--fs-12);font-weight:400;color:var(--ink-3);overflow-wrap:anywhere}
