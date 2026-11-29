@@ -2340,3 +2340,77 @@ test('WaveText: 太さは変わらず、動きを減らす設定では装飾を�
     return { count: cs.animationIterationCount, pos: cs.backgroundPosition }
   })).toEqual({ count: '1', pos: '0px 0px' })
 })
+
+test('BarList: ホバー外の行はフェードして薄くなり、行間や吹き出しの上でちらつかない', async ({ page }) => {
+  await open(page, 'charts')
+  const spec = page.locator('[data-spec="barlist"]')
+  await spec.scrollIntoViewIfNeeded()
+  const rows = spec.locator('.bl')
+
+  // 行の opacity フェード（0.14s ease-out）と、棒の長さ変化（0.6s）の両方を保つ
+  expect(await rows.nth(0).evaluate((el) => {
+    const cs = getComputedStyle(el)
+    return { prop: cs.transitionProperty, dur: cs.transitionDuration, ease: cs.transitionTimingFunction }
+  })).toEqual({ prop: 'opacity', dur: '0.14s', ease: 'ease-out' })
+
+  const barTransition = await rows.nth(0).locator('.bl-f').evaluate((el) => {
+    const cs = getComputedStyle(el)
+    return { prop: cs.transitionProperty, dur: cs.transitionDuration }
+  })
+  expect(barTransition.prop).toContain('width')
+  expect(barTransition.dur.startsWith('0.6s')).toBe(true)
+
+  // 行にホバーすると data-chart-on が付き、ほかの行は 0.5 へフェードし、ホバー中の棒は強調される
+  await rows.nth(0).hover()
+  await expect(rows.nth(0)).toHaveAttribute('data-chart-on', '')
+  await expect(rows.nth(0)).toHaveCSS('opacity', '1')
+  await expect(rows.nth(1)).toHaveCSS('opacity', '0.5')
+  await expect(rows.nth(2)).toHaveCSS('opacity', '0.5')
+  expect(await rows.nth(0).locator('.bl-f').evaluate((el) => getComputedStyle(el).filter)).not.toBe('none')
+
+  // 行間の 8px をまたいで次の行へ移るとき、一時的に全行が薄くなったり元に戻ったりしない
+  const b0 = (await rows.nth(0).boundingBox())!
+  const b1 = (await rows.nth(1).boundingBox())!
+  const b2 = (await rows.nth(2).boundingBox())!
+  await page.mouse.move(b0.x + 20, (b0.y + b0.height + b1.y) / 2)
+  await expect(rows.nth(0)).toHaveAttribute('data-chart-on', '')
+  await expect(rows.nth(2)).toHaveCSS('opacity', '0.5')
+  await page.mouse.move(b1.x + 20, b1.y + b1.height / 2)
+  await expect(rows.nth(1)).toHaveAttribute('data-chart-on', '')
+  await expect(rows.nth(1)).toHaveCSS('opacity', '1')
+  await expect(rows.nth(0)).toHaveCSS('opacity', '0.5')
+  await expect(rows.nth(2)).toHaveCSS('opacity', '0.5')
+
+  // 吹き出し（.chart-tip）の上にポインタを移しても、ホバー外の行は薄いままでちらつかない
+  await page.mouse.move(b2.x + 20, b2.y + b2.height / 2)
+  const tip = page.getByRole('tooltip')
+  await expect(tip).toBeVisible()
+  await expect(tip).toHaveText('高橋 結　7')
+  await tip.hover()
+  await page.waitForTimeout(150)
+  await expect(rows.nth(2)).toHaveAttribute('data-chart-on', '')
+  await expect(rows.nth(2)).toHaveCSS('opacity', '1')
+  await expect(rows.nth(0)).toHaveCSS('opacity', '0.5')
+
+  // 外へ離れると、すべての行が元の不透明度に戻る
+  await page.mouse.move(0, 0)
+  await expect(tip).toHaveCount(0)
+  await expect(spec.locator('.bl[data-chart-on]')).toHaveCount(0)
+  await expect(rows.nth(0)).toHaveCSS('opacity', '1')
+  await expect(rows.nth(1)).toHaveCSS('opacity', '1')
+  await expect(rows.nth(2)).toHaveCSS('opacity', '1')
+
+  // キーボードのフォーカスでも同じ強調になり、Esc で戻る
+  await rows.nth(0).focus()
+  await expect(rows.nth(0)).toHaveAttribute('data-chart-on', '')
+  await expect(rows.nth(0)).toHaveCSS('opacity', '1')
+  await expect(rows.nth(1)).toHaveCSS('opacity', '0.5')
+  await page.keyboard.press('Escape')
+  await expect(tip).toHaveCount(0)
+  await expect(spec.locator('.bl[data-chart-on]')).toHaveCount(0)
+  await expect(rows.nth(1)).toHaveCSS('opacity', '1')
+
+  // 動きを減らす設定ではトランジションを止める
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect.poll(() => rows.nth(0).evaluate((el) => getComputedStyle(el).transitionProperty)).toBe('none')
+})

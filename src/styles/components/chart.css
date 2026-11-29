@@ -22,7 +22,6 @@
 .bl-f{display:block;height:100%;border-radius:99px;background:var(--chart-1);transition:width .6s var(--ease-spring)}
 .bl-f.muted{background:var(--line-2)}
 .bl-v{text-align:right;font-size:var(--fs-12);color:var(--ink-3);white-space:nowrap}
-@media (prefers-reduced-motion: reduce){.bl-f{transition:none}}
 
 /* 折れ線 */
 .line{position:relative;min-width:0}
@@ -130,14 +129,16 @@
 }
 @media (prefers-reduced-motion: reduce){.fn-col > i{animation:none}}
 
-/* ホバーした要素を強調し、ほかを薄くする */
+/* ホバー・フォーカスした要素を強調し、ほかを薄くする */
+.bl{transition:opacity var(--dur-fast) ease-out}
 .sc-col{transition:opacity .15s,filter .15s,background-color .15s}
 /* 横棒は長さの変化（.6s）も残す（ここで transition を上書きすると、値が変わっても棒が伸び縮みしなくなる） */
-.bl-f{transition:width .6s var(--ease-spring),opacity .15s,filter .15s,background-color .15s}
-@media (prefers-reduced-motion: reduce){.bl-f{transition:opacity .15s,filter .15s,background-color .15s}}
+.bl-f{transition:width .6s var(--ease-spring),filter var(--dur-fast) ease-out,background-color var(--dur-fast) ease-out}
+@media (prefers-reduced-motion: reduce){.bl,.bl-f{transition:none}}
+/* 横棒は ChartTooltip の data-chart-on に合わせて強調する（行間の 8px や吹き出しの上を通るときに薄まりや戻りでちらつかない） */
+.barlist:has(.bl[data-chart-on]) .bl:not([data-chart-on]){opacity:.5}
+.bl[data-chart-on] .bl-f{filter:saturate(1.25) brightness(.92)}
 @media (hover:hover){
-  .barlist:hover .bl:not(:hover){opacity:.5}
-  .bl:hover .bl-f{filter:saturate(1.25) brightness(.92)}
   .sc-cols:hover .sc-col:not(:hover){opacity:.55}
   .line-hits > span{position:relative}
   .line-hits > span:hover::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:1px;background:var(--pri);opacity:.35}
