@@ -4,6 +4,12 @@
 
 採用アプリは `npx ignite upgrade ./vendor/次の版.tgz`（[採用手順](docs/adopting.md#更新を取り込む)）でこの内容を確かめて取り込む。形式は [docs/releasing.md](docs/releasing.md)。
 
+## 1.29.0（2026-11-29）
+
+### 変更
+
+- `DangerZone` と危険な `Dialog`（`ConfirmDialog danger`）の上端の斜線ハザード帯に使う `--danger-stripe` を濃くし、ライトは `--danger` と `--danger-soft` を 85:15（コントラスト比 4.30）、ダークは 75:25（コントラスト比 4.28）、コントラスト「強く」では `--danger` にした。不透明トークンとして `CONTRAST_RULES`（3 以上）にも加え、全スキン・表示モードで視認性を監査する。公開 API やクラス名の変更はなく、採用アプリの対応は要らない。
+
 ## 1.28.0（2026-11-29）
 
 ### 変更

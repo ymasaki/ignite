@@ -290,6 +290,18 @@ describe('色のコントラスト（contrastRatio・CONTRAST_RULES）', () => {
       for (const v of Object.values(r.except ?? {})) expect(v).toBeLessThan(r.min)
     }
   })
+
+  it('危険エリアの斜線ハザード帯（--danger-stripe / --danger-soft）は 3 以上を要求し、旧来の淡い色では満たさない', () => {
+    const rule = CONTRAST_RULES.find((r) => r.fg === '--danger-stripe' && r.bg === '--danger-soft')
+    expect(rule).toMatchObject({ fg: '--danger-stripe', bg: '--danger-soft', min: CONTRAST_UI })
+    expect(rule?.except).toBeUndefined()
+    // 旧来の淡い値（ライト 34%: #eaa6b1 on #ffecee、ダーク 38%: #8f454f on #4a1a22）は 3 未満
+    expect(contrastRatio([234, 166, 177], [255, 236, 238])).toBeLessThan(CONTRAST_UI)
+    expect(contrastRatio([143, 69, 79], [74, 26, 34])).toBeLessThan(CONTRAST_UI)
+    // 変更後の値（ライト 85%: #c93e55、ダーク 75%: #d26e7a）は 3 以上
+    expect(contrastRatio([201, 62, 85], [255, 236, 238])).toBeGreaterThanOrEqual(CONTRAST_UI)
+    expect(contrastRatio([210, 110, 122], [74, 26, 34])).toBeGreaterThanOrEqual(CONTRAST_UI)
+  })
 })
 
 describe('アクセシビリティの設定（assist.ts）', () => {

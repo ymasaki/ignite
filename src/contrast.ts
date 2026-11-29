@@ -91,6 +91,7 @@ export const CONTRAST_RULES: ContrastRule[] = [
   ui('--pri', '--pri-soft', '薄い主要色の地の上のアイコン', GREEN),
   ui('--chart-1', '--panel', 'グラフの線・棒', GREEN),
   ui('--danger', '--panel', 'エラーの欄・危険なボタンの枠'),
+  ui('--danger-stripe', '--danger-soft', '危険エリア・確認窓の斜線ハザード帯'),
   ui('--focus', '--panel', 'フォーカスの枠'),
   ui('--focus', '--bg', '画面の地の上のフォーカスの枠'),
 ]

@@ -1,7 +1,7 @@
 # Ignite デザインシステム：色
 
 <!-- 読むとき: 色・コントラスト・スキン・ダークモードを決める・直すとき -->
-<!-- 見直した日: 2026-11-28 -->
+<!-- 見直した日: 2026-11-29 -->
 
 [DESIGN.md](../../DESIGN.md) の 2 章。層・原則・文言など全体の決まりと章の一覧は DESIGN.md にある。
 
@@ -39,7 +39,7 @@
 | `--warn` / `--warn-soft` | `#946000` / `#fff6ec` | 注意（ダミーデータ表示など） |
 | `--danger` / `--danger-soft` | `#c01f3a` / `#ffecee`（ダークは `#ff8a98` / `#4a1a22`） | エラーの文・枠、危険な操作の項目 / 危険の知らせ・タグの地 |
 | `--danger-solid` / `--danger-solid-hover` / `--danger-solid-press` / `--on-danger` | `#c01f3a` / `#9d1830` / ホバーに黒を 22% / `#ffffff` | 取り消せない操作のボタン（`Button variant="danger"`）のホバー・押下のベタ塗り（通常時は枠線＋`--danger` 文字）。スキンで変えない |
-| `--danger-line` / `--danger-stripe` | `--danger` と `--line` を 42:58（ダーク 48:52、コントラスト「強く」は `--danger`） / `--danger` 34%（ダーク 38%）の半透明 | `DangerZone` の枠と区切り・危険な `Dialog` の枠 / 上端の斜線ハザード帯 |
+| `--danger-line` / `--danger-stripe` | `--danger` と `--line` を 42:58（ダーク 48:52、コントラスト「強く」は `--danger`） / `--danger` と `--danger-soft` を 85:15（ダーク 75:25、コントラスト「強く」は `--danger`） | `DangerZone` の枠と区切り・危険な `Dialog` の枠 / 上端の斜線ハザード帯 |
 | `--hl` | `#ffe08a` | 検索語のハイライト |
 | `--hl-line` | `#f2a31b` | 検索語の下線 |
 | `--scrim` | `rgba(0,0,0,.3)` | 引き出しの背面 |
