@@ -18,13 +18,29 @@ import { startTips } from './tip'
 const SIDE_MS = 280
 
 const onResize = (cb: () => void) => (window.addEventListener('resize', cb), () => window.removeEventListener('resize', cb))
+function readShellInset(): number | undefined {
+  if (typeof document === 'undefined') return undefined
+  const cs = getComputedStyle(document.documentElement)
+  const x = parseFloat(cs.getPropertyValue('--shell-x'))
+  const gap = parseFloat(cs.getPropertyValue('--shell-gap'))
+  if (!Number.isFinite(x) || !Number.isFinite(gap)) return undefined
+  return x * 2 + gap + 2
+}
+
 /**
  * 窓の幅から決まる骨組み。骨組みが変わったときだけ描き直す（窓の幅が 1px 変わるたびに枠の中身を描き直さない）。
  * 利用者が左メニューを広げたとき（keepSide）の骨組みも一緒に持ち、どちらを使うかは描くときに選ぶ
  */
-function useShellLayouts(state: Omit<ShellState, 'width' | 'keepSide'>, sizes: ShellSizes): [plain: ShellLayout, kept: ShellLayout] {
-  const at = (width: number) => JSON.stringify([shellLayout({ ...state, width }, sizes), shellLayout({ ...state, width, keepSide: true }, sizes)])
-  const key = useSyncExternalStore(onResize, () => at(window.innerWidth), () => at(1440))
+function useShellLayouts(state: Omit<ShellState, 'width' | 'keepSide'>, sizes: ShellSizes, measureMax: boolean): [plain: ShellLayout, kept: ShellLayout, plainMax: number, keptMax: number] {
+  const at = (width: number, inset?: number) => {
+    const extra = inset === undefined ? 0 : Math.max(0, Math.ceil(inset - (sizes.gutter * 2 + sizes.panel.gap)))
+    const effSizes = extra > 0 ? { ...sizes, mainMin: sizes.mainMin + extra } : sizes
+    const plain = shellLayout({ ...state, width }, effSizes)
+    const kept = shellLayout({ ...state, width, keepSide: true }, effSizes)
+    const maxOf = (keepSide: boolean) => (measureMax ? shellLayout({ ...state, width, keepSide, panelOpen: true, panelWidth: 1e6 }, effSizes).panelW : 0)
+    return JSON.stringify([plain, kept, maxOf(false), maxOf(true)])
+  }
+  const key = useSyncExternalStore(onResize, () => at(window.innerWidth, measureMax ? readShellInset() : undefined), () => at(1440))
   return useMemo(() => JSON.parse(key), [key])
 }
 
@@ -141,21 +157,31 @@ export interface ShellSideState {
  * 横に並べる形ではいつも出し、重ねる形では peek の 1 行に畳んで残す（押すと広げ、Esc・外側のクリック・revealMain で 1 行に戻す。重ねる形で id が変わったら広げる）
  */
 /**
- * 詳細パネルの幅をドラッグ（と境目にフォーカスして ← →）で変える。幅はアプリが持つ（覚えておくなら保存する）。
- * width を省くと窓に合わせた幅から始める。min は最低幅（既定は SHELL_SIZES の panel.compact）、max は上限。
- * 主役に最小幅（sizes.mainMin）が残らない分は、決めた幅でも詰め、最低幅でも残らない窓では重ねる
+ * 詳細パネルの幅をドラッグ（と境目にフォーカスして ← →）で変える。
+ * width と onChange を渡す制御モードのほか、width を省いた非制御モード（resize: true や min・mainMin のみの指定）にも対応する。
+ * width / defaultWidth を省くと窓に合わせた幅から始める。min は詳細パネルの最低幅（既定は SHELL_SIZES の panel.compact）、
+ * max は上限、mainMin はコンテンツ（主役）側の最低幅（既定は sizes.mainMin）。
+ * 主役に最小幅が残らない分は、決めた幅でも詰め、最低幅でも残らない窓では重ねる
  */
 export interface ShellPanelResize {
+  /** 制御モードでの詳細パネル幅（px）。省くと非制御（defaultWidth または窓に合わせた自動幅から始め、ドラッグ・キーで内部の幅を変える） */
   width?: number
-  onChange: (width: number) => void
+  /** 非制御（width を省いたとき）の初期幅（px）。省くと窓に合わせた幅（panel.share）から始める */
+  defaultWidth?: number
+  /** 幅が変わったときの通知。width を省いた非制御では省略可（幅を保存・監視したいときだけ渡す） */
+  onChange?: (width: number) => void
+  /** 詳細パネルの最低幅（px）。既定は sizes.panel.compact（320）。狭い窓で詰めるときの下限にもなる */
   min?: number
+  /** 詳細パネルの上限（px）。主役に最低幅が残る幅と小さいほうが上限になる */
   max?: number
+  /** コンテンツ（主役）側の最低幅（px）。既定は sizes.mainMin（400）。左メニューを畳む・詳細を重ねる区切りにも同じ値を使う */
+  mainMin?: number
 }
 
 export type ShellPanel = {
   content: ReactNode
   id?: string
-  resize?: ShellPanelResize
+  resize?: boolean | ShellPanelResize
 } & ({ pinned?: false; open: boolean; closing?: boolean; onClose: () => void; peek?: DrawerPeek } | { pinned: true; open?: undefined; closing?: undefined; onClose?: undefined; peek: DrawerPeek })
 
 /** 枠の中（詳細パネルの中身など）から使う操作 */
@@ -207,16 +233,26 @@ export function AppShell({ side, foot, collapse, title, titleAfter, search, tool
   const mainRef = useRef<HTMLElement>(null)
   const pinned = !!panel?.pinned
   const panelOpen = pinned || !!panel?.open
-  // 幅を変えられるパネルの最低幅は、詰めるときの下限（panel.compact）として骨組みの計算に渡す（区切りの幅もこれで決まる）
-  const resize = panel?.resize
+  // 幅を変えられるパネルの最低幅（min）と主役の最低幅（mainMin）は骨組みの計算に渡す（区切りの幅もこれで決まる）
+  const resizeObj: ShellPanelResize | undefined = panel?.resize === true ? {} : panel?.resize || undefined
+  const controlled = Boolean(resizeObj && (resizeObj.width !== undefined || ('width' in resizeObj && resizeObj.onChange)))
+  const [innerWidth, setInnerWidth] = useState<number | undefined>(undefined)
+  if (innerWidth !== undefined && (!resizeObj || controlled)) setInnerWidth(undefined)
+  const rawWidth = controlled ? resizeObj?.width : (innerWidth ?? resizeObj?.defaultWidth)
   const sizes = useMemo(() => {
-    const min = resize?.min
-    return min === undefined ? baseSizes : { ...baseSizes, panel: { ...baseSizes.panel, compact: min, full: Math.max(baseSizes.panel.full, min) } }
-  }, [baseSizes, resize?.min])
-  const panelWidth = resize?.width === undefined ? undefined : Math.min(resize.width, resize.max ?? Infinity)
+    const min = resizeObj?.min
+    const mainMin = resizeObj?.mainMin
+    if (min === undefined && mainMin === undefined) return baseSizes
+    return {
+      ...baseSizes,
+      ...(mainMin === undefined ? {} : { mainMin }),
+      ...(min === undefined ? {} : { panel: { ...baseSizes.panel, compact: min, full: Math.max(baseSizes.panel.full, min) } }),
+    }
+  }, [baseSizes, resizeObj?.min, resizeObj?.mainMin])
+  const panelWidth = rawWidth === undefined ? undefined : Math.min(rawWidth, resizeObj?.max ?? Infinity)
   // 幅が足りずに自動で畳んでいるあいだにつまみで広げたら、畳む幅より広くなる（自動で畳む場面でなくなる）まで畳まない（覚えている設定は変えない）
   const [keepSide, setKeepSide] = useState(false)
-  const [plain, kept] = useShellLayouts({ collapsed: !!collapse?.collapsed, panelOpen, railable: !!collapse, panelWidth }, sizes)
+  const [plain, kept, plainMax, keptMax] = useShellLayouts({ collapsed: !!collapse?.collapsed, panelOpen, railable: !!collapse, panelWidth }, sizes, panelOpen && !!resizeObj)
   // 幅が足りないので自動で畳む場面か（そのときのつまみは、覚えている設定ではなく「この場面のあいだ広げる」を切り替える）
   const autoCase = plain.autoRail
   if (keepSide && !autoCase) setKeepSide(false)
@@ -388,25 +424,29 @@ export function AppShell({ side, foot, collapse, title, titleAfter, search, tool
     window.addEventListener('popstate', expand)
     return () => window.removeEventListener('popstate', expand)
   }, [])
-  // 幅を変えるつまみ。上限は resize.max と、主役に最小幅が残る幅の小さいほう（決めた幅を大きくした骨組みで測る）
+  // 幅を変えるつまみ。上限は resize.max と、主役に最小幅が残る幅の小さいほう（実余白を含めた骨組みと実測の幅で測る）
   const [resizing, setResizing] = useState(false)
+  const maxPanelW = Math.max(sizes.panel.compact, Math.min(resizeObj?.max ?? Infinity, keepSide ? keptMax : plainMax))
   const widthRange = () => {
     const min = sizes.panel.compact
-    const room = shellLayout({ width: window.innerWidth, collapsed: !!collapse?.collapsed, panelOpen: true, railable: !!collapse, keepSide, panelWidth: 1e6 }, sizes).panelW
-    // 骨組みの計算は外側の余白を下限（sizes.gutter）で見積もるので、広い窓では描いた主役の幅で上限を測り直す（主役に mainMin を必ず残す）
+    // ドラッグ中に layout.panelW の古いクロージャ値を使わず、不変量（.content 内幅 - パネル隙間 - mainMin）から実測上限を求める
     const content = mainRef.current?.querySelector<HTMLElement>(':scope > .content')
     const slot = content?.querySelector<HTMLElement>(':scope > .pslot')
+    const panelEl = slot?.querySelector<HTMLElement>(':scope > .panel')
     let drawn = Infinity
-    if (content && slot && content.clientWidth > 0) {
+    if (content && slot && panelEl && content.clientWidth > 0) {
       const cs = getComputedStyle(content)
-      const mainW = content.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - slot.getBoundingClientRect().width
-      drawn = layout.panelW + mainW - sizes.mainMin
+      const innerW = content.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+      const gapW = slot.getBoundingClientRect().width - panelEl.getBoundingClientRect().width
+      drawn = innerW - gapW - sizes.mainMin
     }
-    return { min, max: Math.max(min, Math.floor(Math.min(resize?.max ?? Infinity, room, drawn))) }
+    return { min, max: Math.max(min, Math.floor(Math.min(maxPanelW, drawn))) }
   }
   const setWidth = (w: number) => {
     const { min, max } = widthRange()
-    resize?.onChange(Math.round(Math.min(max, Math.max(min, w))))
+    const next = Math.round(Math.min(max, Math.max(min, w)))
+    if (!controlled) setInnerWidth(next)
+    resizeObj?.onChange?.(next)
   }
   const onHandleDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
@@ -483,7 +523,7 @@ export function AppShell({ side, foot, collapse, title, titleAfter, search, tool
                 {children}
                 {inline && panelOpen && (
                   <div className={`pslot${panel.closing ? ' closing' : ''}`} style={{ '--panel-w': `${layout.panelW}px` } as CSSProperties}>
-                    {resize && (
+                    {resizeObj && (
                       // 窓の分割のつまみ（WAI-ARIA の window splitter）。ドラッグ・← →（Shift で大きく）・Home（最低幅）・End（上限）
                       <div
                         className="pslot-handle"
@@ -492,6 +532,7 @@ export function AppShell({ side, foot, collapse, title, titleAfter, search, tool
                         aria-label="詳細の幅"
                         aria-valuenow={layout.panelW}
                         aria-valuemin={sizes.panel.compact}
+                        aria-valuemax={maxPanelW}
                         tabIndex={0}
                         data-tip="ドラッグで幅を変える"
                         onPointerDown={onHandleDown}

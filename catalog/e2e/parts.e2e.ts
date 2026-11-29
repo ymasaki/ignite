@@ -1091,25 +1091,54 @@ test('常時表示の詳細: ×を出さずに並べ続け、重ねる幅では�
   await expect(drawer.locator('.drawer-peek-open')).toBeVisible()
 })
 
-test('詳細の幅: 境目をドラッグすると広がり、最低幅より狭くならず、主役に 400px を残し、キーでも変えられる', async ({ page }) => {
+test('詳細の幅: 境目をドラッグすると広がり、最低幅より狭くならず、主役に 400px を残し、キー・吹き出し・非制御も動く', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/?nav=list&open=p1')
   const panel = page.locator('.pslot .panel')
   await expect(panel.locator('.prof-n')).toBeVisible({ timeout: 30000 })
   const handle = page.getByRole('separator', { name: '詳細の幅' })
   const width = () => panel.evaluate((el) => el.getBoundingClientRect().width)
+  const boardWidth = () => page.locator('.content > .board').evaluate((el) => el.getBoundingClientRect().width)
   // パネルを開く動き（列の幅を広げる）が終わってから測る
   await page.waitForFunction(() => document.querySelector('.pslot')!.getAnimations({ subtree: true }).every((a) => a.playState === 'finished'))
+  expect(await page.locator('.pslot').evaluate((el) => getComputedStyle(el).overflow)).toBe('visible')
+  await expect(handle).toHaveAttribute('aria-valuemin', '320')
+  const maxAttr = Number(await handle.getAttribute('aria-valuemax'))
+  expect(maxAttr).toBeGreaterThan(700)
   const start = await width()
   const box = (await handle.boundingBox())!
   const x = box.x + box.width / 2, y = box.y + box.height / 2
   await page.mouse.move(x, y)
+  // ホバー時の吹き出しが左側に切れずに出る（ドラッグ中は隠れる）
+  await expect.poll(() => handle.evaluate((el) => {
+    const cs = getComputedStyle(el, '::after')
+    const r = el.getBoundingClientRect()
+    const w = parseFloat(cs.width)
+    const h = parseFloat(cs.height)
+    const left = r.left + parseFloat(cs.left)
+    const top = r.top + parseFloat(cs.top) - h / 2
+    return {
+      content: cs.content,
+      display: cs.display,
+      inView: w > 0 && h > 0 && left >= 0 && top >= 0 && left + w <= window.innerWidth && top + h <= window.innerHeight,
+    }
+  })).toEqual({ content: '"ドラッグで幅を変える"', display: 'block', inView: true })
   await page.mouse.down()
   await page.mouse.move(x - 120, y, { steps: 6 })
   await expect(page.locator('.app')).toHaveClass(/panel-resizing/)
+  expect(await handle.evaluate((el) => getComputedStyle(el, '::after').display)).toBe('none')
   await page.mouse.up()
   await expect(page.locator('.app')).not.toHaveClass(/panel-resizing/)
   expect(Math.round(await width())).toBe(Math.round(start + 120))
+  // 大きく左へドラッグしても途中で押し戻されず上限まで広がり、主役は 400px 以上残る
+  const bBig = (await handle.boundingBox())!
+  await page.mouse.move(bBig.x + bBig.width / 2, y)
+  await page.mouse.down()
+  await page.mouse.move(bBig.x - 500, y, { steps: 10 })
+  await page.mouse.up()
+  expect(Math.round(await width())).toBe(maxAttr)
+  expect(await boardWidth()).toBeGreaterThanOrEqual(400)
+  expect(await boardWidth()).toBeLessThan(410)
   // 右へ大きく動かしても最低幅（カタログは 320px）で止まる
   const b2 = (await handle.boundingBox())!
   await page.mouse.move(b2.x + b2.width / 2, y)
@@ -1117,16 +1146,40 @@ test('詳細の幅: 境目をドラッグすると広がり、最低幅より狭
   await page.mouse.move(b2.x + 600, y, { steps: 6 })
   await page.mouse.up()
   expect(Math.round(await width())).toBe(320)
-  // End で上限まで広げても、主役（内容の枠）は 400px 以上残る
+  // End で上限まで広げても主役（内容の枠）は 400px 以上残り、窓を狭めても 400px を下回らない
   await handle.focus()
   await page.keyboard.press('End')
-  const main = await page.locator('.content > .board').evaluate((el) => el.getBoundingClientRect().width)
-  expect(main).toBeGreaterThanOrEqual(400)
-  expect(main).toBeLessThan(420)
+  await expect(handle).toHaveAttribute('aria-valuenow', String(maxAttr))
+  expect(await boardWidth()).toBeGreaterThanOrEqual(400)
+  for (const w of [1380, 1300, 1200]) {
+    await page.setViewportSize({ width: w, height: 900 })
+    await expect.poll(boardWidth).toBeGreaterThanOrEqual(400)
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(1440)
+  await page.keyboard.press('Home')
+  await expect.poll(async () => Math.round(await width())).toBe(320)
+  await page.keyboard.press('ArrowLeft')
+  await expect.poll(async () => Math.round(await width())).toBe(336)
+
+  // 非制御モード（「常に出す詳細」: width / onChange なし）でもドラッグ・キー調整と最低幅が効く
+  await page.goto('/?nav=pinned')
+  await expect(panel.locator('.prof-n')).toBeVisible({ timeout: 30000 })
+  await page.waitForFunction(() => document.querySelector('.pslot')!.getAnimations({ subtree: true }).every((a) => a.playState === 'finished'))
+  const pHandle = page.getByRole('separator', { name: '詳細の幅' })
+  const pStart = await width()
+  const pBox = (await pHandle.boundingBox())!
+  const px = pBox.x + pBox.width / 2, py = pBox.y + pBox.height / 2
+  await page.mouse.move(px, py)
+  await page.mouse.down()
+  await page.mouse.move(px - 80, py, { steps: 5 })
+  await page.mouse.up()
+  expect(Math.round(await width())).toBe(Math.round(pStart + 80))
+  await pHandle.focus()
   await page.keyboard.press('Home')
   expect(Math.round(await width())).toBe(320)
-  await page.keyboard.press('ArrowLeft')
-  expect(Math.round(await width())).toBe(336)
+  await page.keyboard.press('End')
+  expect(await boardWidth()).toBeGreaterThanOrEqual(400)
 })
 
 test('CollapseInline: 閉じると幅が 0 になり、中の操作へ Tab で入らない', async ({ page }) => {

@@ -93,6 +93,7 @@ it('幅を変えられる詳細は、つまみのキー操作で最低幅と主�
     expect(handle.getAttribute('role')).toBe('separator');
     expect(handle.getAttribute('aria-valuenow')).toBe('400');
     expect(handle.getAttribute('aria-valuemin')).toBe('300');
+    expect(handle.getAttribute('aria-valuemax')).toBe('774');
     key('.pslot-handle', 'ArrowLeft');
     expect(change).toHaveBeenLastCalledWith(416);
     key('.pslot-handle', 'ArrowRight', { shiftKey: true });
@@ -102,13 +103,85 @@ it('幅を変えられる詳細は、つまみのキー操作で最低幅と主�
     // 上限は主役に 400px が残る幅（窓 1440px・左メニューなしの計算でも、決めた幅を大きくした骨組みで測る）
     key('.pslot-handle', 'End');
     const max = change.mock.lastCall![0] as number;
+    expect(max).toBe(774);
     render(view(max));
     expect(el('.pslot-handle').getAttribute('aria-valuenow')).toBe(String(max));
+    expect(el('.pslot-handle').getAttribute('aria-valuemax')).toBe(String(max));
     key('.pslot-handle', 'ArrowLeft');
     expect(change).toHaveBeenLastCalledWith(max);
-    // 幅を変えない詳細にはつまみを出さない
+    // 制御モードで width を undefined に戻すと、窓に合わせた自動幅に戻る
+    render(view(undefined));
+    expect(el('.pslot-handle').getAttribute('aria-valuenow')).toBe('380');
+    // 幅を変えない詳細（省略・false）にはつまみを出さない
     render(<AppShell title="画面" side={() => null} panel={{ open: true, onClose: vi.fn(), content: '中身' }}><button>内容</button></AppShell>);
     expect(document.querySelector('.pslot-handle')).toBeNull();
+    render(<AppShell title="画面" side={() => null} panel={{ open: true, onClose: vi.fn(), resize: false, content: '中身' }}><button>内容</button></AppShell>);
+    expect(document.querySelector('.pslot-handle')).toBeNull();
+});
+it('panel.resize の mainMin でコンテンツ側の最低幅を決め、非制御モードと実余白補正でも最低幅を守る', () => {
+    const change = vi.fn();
+    const withMainMin = (width?: number) => (
+        <AppShell title="画面" collapse={{ collapsed: false, onChange: vi.fn() }} side={() => <span>メニュー</span>} panel={{ open: true, onClose: vi.fn(), resize: { width, onChange: change, min: 300, mainMin: 520 }, content: '中身' }}>
+            <button>内容</button>
+        </AppShell>
+    );
+    vi.stubGlobal('innerWidth', 1440);
+    render(withMainMin(400));
+    expect(el('.pslot-handle').getAttribute('aria-valuemax')).toBe('654');
+    key('.pslot-handle', 'End');
+    expect(change).toHaveBeenLastCalledWith(654);
+    // mainMin=520 を守れない幅（1000px）では左メニューを畳み、畳んでも残らない幅（850px）では重ねる
+    vi.stubGlobal('innerWidth', 1000);
+    event(window, 'resize');
+    expect(el('.app').classList.contains('side-min')).toBe(true);
+    expect(document.querySelector('.pslot')).not.toBeNull();
+    vi.stubGlobal('innerWidth', 850);
+    event(window, 'resize');
+    expect(document.querySelector('.pslot')).toBeNull();
+    expect(document.querySelector('.drawer')).not.toBeNull();
+
+    // 非制御モード（resize: true）: width・onChange なしでも操作で幅が変わる
+    vi.stubGlobal('innerWidth', 1440);
+    render(<AppShell title="画面" side={() => null} panel={{ open: true, onClose: vi.fn(), resize: true, content: '中身' }}><button>内容</button></AppShell>);
+    expect(el('.pslot-handle').getAttribute('aria-valuenow')).toBe('380');
+    expect(el('.pslot-handle').getAttribute('aria-valuemax')).toBe('774');
+    key('.pslot-handle', 'ArrowLeft');
+    expect(el('.pslot-handle').getAttribute('aria-valuenow')).toBe('396');
+    expect(el<HTMLElement>('.pslot').style.getPropertyValue('--panel-w')).toBe('396px');
+    key('.pslot-handle', 'Home');
+    expect(el('.pslot-handle').getAttribute('aria-valuenow')).toBe('320');
+    key('.pslot-handle', 'End');
+    expect(el('.pslot-handle').getAttribute('aria-valuenow')).toBe('774');
+
+    // 非制御モード（後から defaultWidth・onChange 付きへ切り替え）
+    const notify = vi.fn();
+    render(<AppShell title="画面" side={() => null} panel={{ open: true, onClose: vi.fn(), content: '中身' }}><button>内容</button></AppShell>);
+    render(<AppShell title="画面" side={() => null} panel={{ open: true, onClose: vi.fn(), resize: { defaultWidth: 460, min: 300, mainMin: 480, onChange: notify }, content: '中身' }}><button>内容</button></AppShell>);
+    expect(el('.pslot-handle').getAttribute('aria-valuenow')).toBe('460');
+    expect(el('.pslot-handle').getAttribute('aria-valuemax')).toBe('694');
+    key('.pslot-handle', 'ArrowLeft');
+    expect(el('.pslot-handle').getAttribute('aria-valuenow')).toBe('476');
+    expect(notify).toHaveBeenLastCalledWith(476);
+
+    // 実余白（--shell-x / --shell-gap）が下限見積もりを超える広い窓では、超過分だけ上限と縮小時の幅を控える
+    const rootStyle = document.documentElement.style;
+    try {
+        rootStyle.setProperty('--shell-x', '12px');
+        rootStyle.setProperty('--shell-gap', '10px');
+        const onChange = vi.fn();
+        const wideView = (width: number) => <AppShell title="画面" side={() => null} panel={{ open: true, onClose: vi.fn(), resize: { width, onChange, min: 300 }, content: '中身' }}><button>内容</button></AppShell>;
+        render(wideView(400));
+        expect(el('.pslot-handle').getAttribute('aria-valuemax')).toBe('768');
+        key('.pslot-handle', 'End');
+        expect(onChange).toHaveBeenLastCalledWith(768);
+        render(wideView(768));
+        vi.stubGlobal('innerWidth', 1380);
+        event(window, 'resize');
+        expect(el<HTMLElement>('.pslot').style.getPropertyValue('--panel-w')).toBe('708px');
+    } finally {
+        rootStyle.removeProperty('--shell-x');
+        rootStyle.removeProperty('--shell-gap');
+    }
 });
 it('表示モードの監視はhtml属性の変更を反映する', async () => {
     function Mode() { return <b>{useShownMode()}</b>; }
