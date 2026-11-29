@@ -86,6 +86,37 @@ function ErrorCase({ label, children }: { label: string; children: ReactNode }) 
   return <div className="cat-stack" ref={ref}>{children}<div className="cat-row"><LinkButton onClick={() => ref.current && focusFirstInvalid(ref.current)}>{label}のエラーへ移る</LinkButton></div></div>
 }
 
+/** 枠内上段型のフローティングラベル。フォーカス・入力でラベルが枠の上段へ移り、placeholder を出す */
+function FloatingDemo() {
+  const [mail, setMail] = useState('')
+  const [pw, setPw] = useState('')
+  const [nick, setNick] = useState('佐藤 葵')
+  const [bio, setBio] = useState('')
+  const [sent, setSent] = useState(false)
+  return (
+    <div className="cat-sheet">
+      <div className="cat-form two">
+        <FormField label="メールアドレス" required floating hint="確認メールを送ります" error={sent && !mail ? 'メールアドレスを入れてください' : undefined}>
+          <TextField value={mail} onChange={setMail} type="email" placeholder="name@example.com" />
+        </FormField>
+        <FormField label="パスワード" floating>
+          <PasswordField value={pw} onChange={setPw} autoComplete="new-password" placeholder="8 文字以上" />
+        </FormField>
+        <TextField label="表示名" floating value={nick} onChange={setNick} />
+        <TextField label="利用 ID" floating value="ign-0121" onChange={() => undefined} disabled />
+        <div className="span">
+          <FormField label="自己紹介" floating hint="200 字まで">
+            <TextArea value={bio} onChange={setBio} placeholder="担当や得意分野" maxLength={200} rows={2} />
+          </FormField>
+        </div>
+        <div className="span cat-end">
+          <Button onClick={() => setSent((s) => !s)}>{sent ? 'エラーを消す' : 'エラーを確かめる'}</Button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function FormsPage({ target }: { target?: string | null }) {
   const p = 'forms'
   useTick()
@@ -124,6 +155,7 @@ export function FormsPage({ target }: { target?: string | null }) {
           </div>
         </div>
       </Spec>
+      <Spec page={p} id="floating"><FloatingDemo /></Spec>
       <Spec page={p} id="number">
         <div className="cat-form">
           <FormField label="人数"><NumberField value={count} onChange={setCount} min={0} max={10} unit="名" /></FormField>

@@ -127,8 +127,8 @@ describe('ブラウザ標準の UI の注意', () => {
   })
   it('1.1 で足した部品の上書きは注意だけで、アプリの同じ名前のクラスを止めない', () => {
     expect(checkOverride('a.css', '.progress{height:8px}')).toEqual([])
-    const r = run(new Map([['src/styles/a.css', '.progress{height:8px}\n.dialog{padding:0}\n.danger-zone{padding:0}\n.burst-btn{padding:0}\n']]), { ...DEFAULT_CONFIG, styles: ['src/styles'] })
+    const r = run(new Map([['src/styles/a.css', '.progress{height:8px}\n.dialog{padding:0}\n.danger-zone{padding:0}\n.burst-btn{padding:0}\n.fl-field{padding:0}\n']]), { ...DEFAULT_CONFIG, styles: ['src/styles'] })
     expect(r.problems).toEqual([])
-    expect(r.warnings).toHaveLength(4)
+    expect(r.warnings).toHaveLength(5)
   })
 })

@@ -117,6 +117,39 @@
 .pw-field{position:relative;display:block;--field-pr:40px}
 .pw-field > .field::-ms-reveal{display:none}
 .pw-toggle{position:absolute;right:3px;top:50%;translate:0 -50%}
+/* フローティングラベルの入力欄（TextField・PasswordField・TextArea の floating。枠内上段型） */
+.fl-field{position:relative;display:block;width:100%}
+.fl-field > .field.wide{height:auto;min-height:50px;padding:calc(13px * var(--text-scale) + 8px) var(--field-pr,12px) 7px var(--field-pl,12px);line-height:1.4}
+.fl-field > .field::placeholder{color:var(--ink-3);opacity:0;transition:opacity var(--dur-fast) ease-out}
+.fl-field:has(> .field:focus) > .field::placeholder{opacity:1}
+.fl-label{position:absolute;left:var(--field-pl,12px);right:var(--field-pr,12px);top:50%;translate:0 -50%;display:flex;align-items:center;gap:var(--space-1);font-size:var(--fs-13);font-weight:400;line-height:1.2;color:var(--ink-3);pointer-events:none;transition:top var(--dur-base) var(--ease-in-out),translate var(--dur-base) var(--ease-in-out),font-size var(--dur-base) var(--ease-in-out),color var(--dur-fast) ease-out}
+.fl-label-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fl-label > .ff-req{flex:none}
+.fl-field:is(.filled,:has(> .field:focus),:has(> .field:autofill),:has(> .field:-webkit-autofill)) > .fl-label{top:7px;translate:0 0;font-size:var(--fs-11);font-weight:600;color:var(--ink-2)}
+.fl-field:has(> .field:focus) > .fl-label{color:var(--pri-ink)}
+.fl-field:has(> .field[aria-invalid="true"]) > .fl-label,.fl-field.invalid > .fl-label{color:var(--danger)}
+.fl-field:has(> .field:disabled) > .fl-label{opacity:.45}
+@media (pointer:coarse){
+  .fl-label{font-size:var(--fs-16)}
+  .fl-field:is(.filled,:has(> .field:focus),:has(> .field:autofill),:has(> .field:-webkit-autofill)) > .fl-label{font-size:var(--fs-11)}
+}
+/* 複数行のフローティング欄（TextArea）。枠とフォーカス輪を外枠に持ち、上部のラベル帯と下の textarea を分けてスクロール時の重なりを防ぐ */
+.fl-field.fl-area{padding-top:calc(13px * var(--text-scale) + 10px);border:1px solid var(--line-2);border-radius:10px;background:var(--panel);cursor:text}
+.fl-field.fl-area:hover{border-color:var(--pri)}
+.fl-field.fl-area:has(> .field:focus){border-color:var(--focus);box-shadow:0 0 0 3px var(--focus-ring)}
+.fl-field.fl-area.invalid{border-color:var(--danger)}
+.fl-field.fl-area.invalid:hover{box-shadow:0 0 0 1px var(--danger)}
+.fl-field.fl-area.invalid:has(> .field:focus){border-color:var(--danger);box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 22%,transparent)}
+.fl-field.fl-area.off{opacity:.45;pointer-events:none}
+.fl-field.fl-area > .field.area{min-height:64px;padding:0 var(--field-pr,12px) 8px var(--field-pl,12px);border:0;border-radius:0 0 10px 10px;background:transparent;box-shadow:none}
+.fl-field.fl-area > .field.area:focus{outline:none;box-shadow:none}
+.fl-field.fl-area > .field.area:disabled{opacity:1}
+.fl-field.fl-area > .fl-label{top:14px;translate:0 0;pointer-events:auto;cursor:text}
+.fl-field.fl-area:is(.filled,:has(> .field:focus),:has(> .field:autofill),:has(> .field:-webkit-autofill)) > .fl-label{top:7px;translate:0 0}
+@media (forced-colors: active){
+  .fl-field.fl-area:has(> .field:focus){outline:2px solid Highlight;outline-offset:1px}
+  .fl-field.fl-area > .field.area:focus{outline:none}
+}
 /* 一覧の絞り込みの入力欄（SearchField）。先頭に虫眼鏡、F の行き先のときは右端に「F」の印（キーボードのない端末では出さない） */
 .sfield{position:relative;display:inline-flex;align-items:center;min-width:0}
 .sfield > .field{width:100%;padding-left:34px}

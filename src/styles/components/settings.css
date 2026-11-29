@@ -18,7 +18,7 @@
 /* 行の右端に置いたプルダウンの一覧は、右端をそろえて左へ開く（既定の左そろえだと、面の右端からはみ出して切れる） */
 .setting-v .select .popover-body{left:auto;right:0}
 /* 1 行の入力欄（TextField）を置いた行は、値の側を広げる（狭い幅では名前の下に回って幅いっぱい） */
-.setting-v:has(> .field.wide){flex:1 1 280px;max-width:420px}
+.setting-v:has(> :is(.field.wide,.fl-field)){flex:1 1 280px;max-width:420px}
 /* 押せる行（詳細を開く）。まとまりの左右の余白まで地を広げ、ホバーは一覧の行と同じ地 */
 /* 行の上の線は、ほかの行と同じ幅で引く（行の箱は左右に 12px 広く角丸なので、線を箱の枠で引くと長く、両端が曲がる） */
 .setting-row.press{position:relative;width:calc(100% + 24px);margin:0 -12px;padding:8px 12px;border-top:0;border-radius:8px;text-align:left}

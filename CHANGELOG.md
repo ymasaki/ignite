@@ -4,6 +4,12 @@
 
 採用アプリは `npx ignite upgrade ./vendor/次の版.tgz`（[採用手順](docs/adopting.md#更新を取り込む)）でこの内容を確かめて取り込む。形式は [docs/releasing.md](docs/releasing.md)。
 
+## 1.38.0（2026-12-01）
+
+### 追加
+
+- `TextField`・`PasswordField`・`TextArea`・`FormField` に `floating` 引数（枠内上段型のフローティングラベル）を追加した。未入力時はラベルを欄の縦中央に置き、フォーカス・値あり・自動入力でラベルが枠内上段へ移動し、placeholder はフォーカス中に表示する。`FormField` の `required`・`hint`・`error`、パスワードの表示切り替え、複数行のスクロール分離、文字サイズ設定・強制カラーに対応する。既存の呼び出しの見た目や挙動は変わらず、採用アプリの対応は要らない。
+
 ## 1.37.0（2026-12-01）
 
 ### 追加

@@ -27,6 +27,60 @@ it('見出し・補足・検証エラーを入力と結び、入力内容を通�
     expect(change).toHaveBeenLastCalledWith('記録');
     expect(el<HTMLTextAreaElement>('textarea').maxLength).toBe(20);
 });
+it('フローティングラベルは見出しを枠内に結び、単独・FormField・パスワード・複数行で状態を保つ', () => {
+    const change = vi.fn();
+    // FormField に floating を渡すと上見出し .ff-head を出さず、枠内にラベル・必須（読み上げ外）・補足・エラーを結ぶ
+    render(<FormField label="メール" hint="連絡先" error="必須です" required floating><TextField value="" onChange={change}/></FormField>);
+    expect(document.querySelector('.ff-head')).toBeNull();
+    expect(document.querySelectorAll('label')).toHaveLength(1);
+    const label = el<HTMLLabelElement>('label.fl-label');
+    const field = el<HTMLInputElement>('.fl-field input');
+    expect(label.htmlFor).toBe(field.id);
+    expect(el('.fl-label .fl-label-t').textContent).toBe('メール');
+    expect(el('.fl-label .ff-req').getAttribute('aria-hidden')).toBe('true');
+    expect(field.getAttribute('aria-label')).toBeNull();
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(field.getAttribute('aria-required')).toBe('true');
+    expect(field.getAttribute('aria-describedby')!.split(' ').map(id => document.getElementById(id)!.textContent)).toEqual(['連絡先', '必須です']);
+    expect(el('.fl-field').classList.contains('filled')).toBe(false);
+
+    // 子の TextField 側にだけ floating を渡しても二重ラベルにならない
+    render(<FormField label="氏名"><TextField floating value="佐藤" onChange={change}/></FormField>);
+    expect(document.querySelector('.ff-head')).toBeNull();
+    expect(document.querySelectorAll('label')).toHaveLength(1);
+    expect(el('.fl-field').classList.contains('filled')).toBe(true);
+
+    // 単独の TextField floating は自前の id で結び、value の有無で .filled を切り替える
+    render(<TextField label="件名" floating value="" onChange={change}/>);
+    expect(el<HTMLLabelElement>('label.fl-label').htmlFor).toBe(el<HTMLInputElement>('input').id);
+    expect(el('.fl-field').classList.contains('filled')).toBe(false);
+    render(<TextField label="件名" floating value="案内" onChange={change}/>);
+    expect(el('.fl-field').classList.contains('filled')).toBe(true);
+
+    // PasswordField floating は表示切り替えと送信時の伏せ直しを保つ
+    render(<form><PasswordField label="暗証" floating value="abc" onChange={change}/></form>);
+    expect(el<HTMLLabelElement>('label.fl-label').htmlFor).toBe(el<HTMLInputElement>('input').id);
+    expect(el('.pw-field.fl-field').classList.contains('filled')).toBe(true);
+    expect(el<HTMLInputElement>('input').type).toBe('password');
+    click('.pw-toggle');
+    expect(el<HTMLInputElement>('input').type).toBe('text');
+    event(el('form'), 'submit');
+    expect(el<HTMLInputElement>('input').type).toBe('password');
+
+    // TextArea floating は外枠クリックで textarea へ移る
+    render(<TextArea label="紹介" floating value="本文" onChange={change} rows={2}/>);
+    expect(el('.fl-field.fl-area').classList.contains('filled')).toBe(true);
+    expect(el<HTMLLabelElement>('label.fl-label').htmlFor).toBe(el<HTMLTextAreaElement>('textarea').id);
+    click('.fl-field.fl-area');
+    expect(document.activeElement).toBe(el('textarea'));
+
+    // label なしの TextField floating は通常欄へフォールバックし、group の FormField は上見出しを保つ
+    render(<TextField floating value="" onChange={change}/>);
+    expect(document.querySelector('.fl-field')).toBeNull();
+    expect(document.querySelector('label')).toBeNull();
+    render(<FormField label="通知" group floating><span/></FormField>);
+    expect(el('.ff-head .ff-label').textContent).toBe('通知');
+});
 it('パスワードの表示を切り替え、フォーム送信で伏せ直す', () => {
     const change = vi.fn();
     render(<form><PasswordField label="鍵" value="abc" onChange={change}/></form>);

@@ -73,6 +73,7 @@ export const PAGES: PageDef[] = [
   ] },
   { key: 'forms', label: 'フォーム', group: '部品', icon: icon(IconForms), specs: [
     { id: 'field', title: '入力欄の枠', parts: ['FormField', 'TextField', 'TextArea'] },
+    { id: 'floating', title: 'フローティングラベル', parts: ['TextField', 'PasswordField', 'TextArea'] },
     { id: 'number', title: '数', parts: ['NumberField'] },
     { id: 'check', title: '入と切', parts: ['Checkbox', 'Switch'] },
     { id: 'radio', title: '1 つを選ぶ', parts: ['RadioGroup'] },

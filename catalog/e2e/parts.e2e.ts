@@ -3058,3 +3058,98 @@ test('HeartButton・StarButton: オンにしたときだけ粒が弾け、動き
   await expect(heart).toHaveAttribute('aria-pressed', 'true')
   await expect(heart.locator('.burst-fx')).toHaveCount(0)
 })
+
+test('フローティングラベル: 入力開始と値保持で枠内上段へ移動し、複数行・エラー・補助設定でも重ならない', async ({ page }) => {
+  await open(page, 'forms')
+  const spec = page.locator('[data-spec="floating"]')
+  await spec.scrollIntoViewIfNeeded()
+
+  const mailBox = spec.locator('.fl-field', { hasText: 'メールアドレス' })
+  const mailInput = mailBox.getByRole('textbox', { name: 'メールアドレス' })
+  const mailLabel = mailBox.locator('.fl-label')
+
+  // 未入力時: ラベルは縦中央に収まり、placeholder は隠れている
+  await expect(mailLabel).toHaveCSS('font-size', '13px')
+  expect(await mailInput.evaluate((el) => getComputedStyle(el, '::placeholder').opacity)).toBe('0')
+  const [boxBefore, labelBefore] = await Promise.all([mailBox.boundingBox(), mailLabel.boundingBox()])
+  expect(Math.abs((labelBefore!.y + labelBefore!.height / 2) - (boxBefore!.y + boxBefore!.height / 2))).toBeLessThan(2)
+
+  // ラベルの位置を押してフォーカス: 上段へ移動して placeholder が見え、高さは変わらない
+  await page.mouse.click(labelBefore!.x + 16, labelBefore!.y + labelBefore!.height / 2)
+  await expect(mailInput).toBeFocused()
+  await expect(mailLabel).toHaveCSS('font-size', '11px')
+  await expect.poll(() => mailLabel.evaluate((el) => parseFloat(getComputedStyle(el).top))).toBeLessThan(10)
+  await expect.poll(() => mailInput.evaluate((el) => getComputedStyle(el, '::placeholder').opacity)).toBe('1')
+  const boxFocused = await mailBox.boundingBox()
+  expect(Math.abs(boxFocused!.height - boxBefore!.height)).toBeLessThan(0.5)
+
+  // 入力してフォーカスを外しても上段に残り、消して外すと中央へ戻る
+  await mailInput.fill('a@example.com')
+  await mailInput.blur()
+  await expect(mailBox).toHaveClass(/filled/)
+  await expect(mailLabel).toHaveCSS('font-size', '11px')
+  await mailInput.fill('')
+  await mailInput.blur()
+  await expect(mailBox).not.toHaveClass(/filled/)
+  await expect(mailLabel).toHaveCSS('font-size', '13px')
+
+  // PasswordField: 表示を切り替え、右端ボタンとラベルが重ならない
+  const pwBox = spec.locator('.pw-field.fl-field')
+  const pwInput = pwBox.getByRole('textbox', { name: 'パスワード' })
+  const pwLabel = pwBox.locator('.fl-label')
+  const pwToggle = pwBox.getByRole('button', { name: 'パスワードを表示' })
+  await pwInput.fill('secret123')
+  await expect(pwLabel).toHaveCSS('font-size', '11px')
+  await pwToggle.click()
+  await expect(pwInput).toHaveAttribute('type', 'text')
+  await expect(pwLabel).toHaveCSS('font-size', '11px')
+  const [pwLabelRect, pwToggleRect] = await Promise.all([pwLabel.boundingBox(), pwToggle.boundingBox()])
+  expect(pwLabelRect!.x + pwLabelRect!.width).toBeLessThanOrEqual(pwToggleRect!.x + 0.5)
+
+  // TextArea: スクロールしても本文とラベルが重ならない
+  const areaBox = spec.locator('.fl-field.fl-area')
+  const area = areaBox.getByRole('textbox', { name: '自己紹介' })
+  const areaLabel = areaBox.locator('.fl-label')
+  await spec.getByText('自己紹介', { exact: true }).click()
+  await expect(area).toBeFocused()
+  await expect(areaLabel).toHaveCSS('font-size', '11px')
+  await area.fill('1行目\n2行目\n3行目\n4行目\n5行目\n6行目')
+  await area.evaluate((el) => { el.scrollTop = el.scrollHeight })
+  const areaMetrics = await areaBox.evaluate((el) => ({
+    labelBottom: el.querySelector('.fl-label')!.getBoundingClientRect().bottom,
+    areaTop: el.querySelector('textarea')!.getBoundingClientRect().top,
+  }))
+  expect(areaMetrics.areaTop).toBeGreaterThanOrEqual(areaMetrics.labelBottom - 0.5)
+
+  // FormField エラー連携: aria-invalid・補足とラベルの色が変わる
+  await spec.getByRole('button', { name: 'エラーを確かめる' }).click()
+  await expect(mailInput).toHaveAttribute('aria-invalid', 'true')
+  await expect(mailInput).toHaveAccessibleDescription(/メールアドレスを入れてください/)
+  const dangerColor = await page.evaluate(() => {
+    const p = document.createElement('i')
+    p.style.color = 'var(--danger)'
+    document.body.appendChild(p)
+    const c = getComputedStyle(p).color
+    p.remove()
+    return c
+  })
+  await expect(mailLabel).toHaveCSS('color', dangerColor)
+
+  // 文字サイズ特大でも上段ラベルと入力文字位置が重ならない
+  const nickBox = spec.locator('.fl-field', { hasText: '表示名' })
+  await page.evaluate(() => { document.documentElement.dataset.text = 'larger' })
+  const largeMetrics = await nickBox.evaluate((el) => {
+    const lr = el.querySelector('.fl-label')!.getBoundingClientRect()
+    const inp = el.querySelector('input')!
+    const ir = inp.getBoundingClientRect()
+    return { labelBottom: lr.bottom, textTop: ir.top + parseFloat(getComputedStyle(inp).paddingTop) }
+  })
+  expect(largeMetrics.labelBottom).toBeLessThanOrEqual(largeMetrics.textTop + 0.5)
+  await page.evaluate(() => { delete document.documentElement.dataset.text })
+
+  // 強制カラー・動きを減らす設定への対応
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
+  await area.focus()
+  expect(await areaBox.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none')
+  expect(await mailLabel.evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration))).toBeLessThan(0.01)
+})
