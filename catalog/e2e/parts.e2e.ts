@@ -749,20 +749,25 @@ test('LoginForm: 外部認証のボタンは主ボタンの下に並び、Enter 
   await expect(page.getByText('メールアドレスを入れてください')).toHaveCount(0)
 })
 
-test('TwoFactorForm: パスワードの次に確認コードへ進み、違うと空にして欄に戻り、正しいとログインする', async ({ page }) => {
+test('TwoFactorForm: 見本を切り替えると確認コードへ移り、違うと空にして欄に戻り、正しいとログインして戻るで基本へ戻る', async ({ page }) => {
   await open(page, 'login')
   await page.getByRole('button', { name: '2 段階認証' }).click()
-  await page.getByRole('textbox', { name: 'メールアドレス' }).fill('a@example.com')
-  await page.getByRole('textbox', { name: 'パスワード' }).fill('secret')
-  await page.keyboard.press('Enter')
+  await expect(page.getByRole('textbox', { name: 'メールアドレス' })).toHaveCount(0)
   const code = page.getByRole('textbox', { name: '確認コード' })
   await expect(code).toBeFocused()
   await expect(code).toHaveAttribute('autocomplete', 'one-time-code')
   await page.keyboard.type('111111')
-  await expect(page.locator('.ff-error').filter({ hasText: 'コードが違います' })).toBeVisible()
+  const err = page.locator('.ff-error').filter({ hasText: 'コードが違います' })
+  await expect(err).toBeVisible()
   await expect(code).toHaveValue('')
   await expect(code).toBeFocused()
   await expect(code).toHaveAttribute('aria-invalid', 'true')
+  // 確認コード欄のエラー文と操作リンクの間の余白（--space-4: 16px）が保たれる
+  await expect.poll(async () => {
+    const e = await err.boundingBox()
+    const r = await page.locator('.login-row').boundingBox()
+    return e && r ? Math.round(r.y - (e.y + e.height)) : 0
+  }).toBeGreaterThanOrEqual(15)
   await page.keyboard.press('Tab')
   await expect(page.getByRole('button', { name: 'ログインの入力へ戻る' })).toBeFocused()
   await page.keyboard.press('Tab')
@@ -775,7 +780,11 @@ test('TwoFactorForm: パスワードの次に確認コードへ進み、違う�
   await expect(page.getByRole('button', { name: '確かめる' })).toBeFocused()
   await code.fill('123456')
   await expect(page.locator('.toast-t').filter({ hasText: 'ログインしました' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '2 段階認証' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(code).toHaveValue('')
+  await page.getByRole('button', { name: 'ログインの入力へ戻る' }).click()
   await expect(page.getByRole('textbox', { name: 'メールアドレス' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '基本' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('SideNav: 押すと選択中の地がその場で次の項目に付き、項目の間を動かない', async ({ page }) => {

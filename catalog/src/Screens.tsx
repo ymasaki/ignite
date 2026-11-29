@@ -88,10 +88,10 @@ export function DashboardPage() {
 }
 DashboardPage.Band = Band
 
-/** ログインの型。見本なので、送ると少し待って必ず失敗する。2 段階認証の形はパスワードを通して確認コードの段へ進み、123456 なら通す */
+/** ログインの型。見本なので、基本・外部認証ありは送ると少し待って失敗する。「2 段階認証」は確認コードの入力を直接見せ、123456 なら通す */
 export function LoginPage({ mark }: { mark: ReactNode }) {
-  const [kind, setKind] = useState('basic')
-  const [step, setStep] = useState<'login' | 'code'>('login')
+  const [kind, setKind] = useState<'basic' | 'alt' | '2fa'>('basic')
+  const [attempt, setAttempt] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string>()
   const timer = useRef(0)
@@ -102,20 +102,25 @@ export function LoginPage({ mark }: { mark: ReactNode }) {
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => (setLoading(false), then()), 800)
   }
-  const reset = () => (window.clearTimeout(timer.current), setLoading(false), setError(undefined), setStep('login'))
-  const submit = () => wait(() => (kind === '2fa' ? setStep('code') : setError('メールアドレスかパスワードが違います')))
-  const verify = (code: string) => wait(() => (code === '123456' ? (reset(), toast('ログインしました', { tone: 'ok' })) : setError('コードが違います')))
+  const clear = () => (window.clearTimeout(timer.current), setLoading(false), setError(undefined))
+  const select = (next: 'basic' | 'alt' | '2fa') => {
+    if (next === kind) return
+    clear()
+    setKind(next)
+  }
+  const submit = () => wait(() => setError('メールアドレスかパスワードが違います'))
+  const verify = (code: string) => wait(() => (code === '123456' ? (setError(undefined), setAttempt((n) => n + 1), toast('ログインしました', { tone: 'ok' })) : setError('コードが違います')))
   return (
     <AuthScreen
       mark={mark}
       name="Ignite"
       title="ログイン"
       footer={
-        <Segmented label="見本の形" value={kind} onChange={(v) => (reset(), setKind(v))} options={[{ value: 'basic', label: '基本' }, { value: 'alt', label: '外部認証あり' }, { value: '2fa', label: '2 段階認証' }]} />
+        <Segmented label="見本の形" value={kind} onChange={select} options={[{ value: 'basic', label: '基本' }, { value: 'alt', label: '外部認証あり' }, { value: '2fa', label: '2 段階認証' }]} />
       }
     >
-      {step === 'code' ? (
-        <TwoFactorForm onSubmit={verify} loading={loading} error={error} hint="認証アプリに表示された 6 桁（見本は 123456）" onResend={() => toast('コードを送り直しました')} onBack={reset} />
+      {kind === '2fa' ? (
+        <TwoFactorForm key={attempt} onSubmit={verify} loading={loading} error={error} hint="認証アプリに表示された 6 桁（見本は 123456）" onResend={() => toast('コードを送り直しました')} onBack={() => select('basic')} />
       ) : (
         <LoginForm
           onSubmit={submit}
