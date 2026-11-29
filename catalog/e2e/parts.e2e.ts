@@ -1109,7 +1109,31 @@ test('DatePicker: 幅の広いフォームでも外枠を日付の表に合わ�
   await opener.click()
   await body.getByRole('button', { name: '今日' }).click()
   await expect(opener).toBeFocused()
-  await expect(opener).toContainText('10/30')
+  await expect(opener).toContainText('11/8')
+})
+
+test('DatePicker: カタログの「今日」は現在の日付を選び、日付をまたいでも追従する', async ({ page }) => {
+  await page.clock.setFixedTime('2026-11-29T12:00:00+09:00')
+  await open(page, 'forms')
+  const deadline = page.getByRole('button', { name: /^期限/ }).first()
+  await deadline.click()
+  await page.locator('.datepicker .popover-body').getByRole('button', { name: '今日' }).click()
+  await expect(deadline).toContainText('11/29')
+  await deadline.click()
+  await expect(page.locator('.datepicker [aria-current="date"]')).toHaveAccessibleName('2026年11月29日 日曜日')
+
+  await open(page, 'overview')
+  const meeting = page.getByRole('button', { name: /^次の面談/ }).first()
+  await meeting.click()
+  await expect(page.locator('.datepicker [aria-current="date"]')).toHaveAccessibleName('2026年11月29日 日曜日')
+  await page.locator('.datepicker .popover-body').getByRole('button', { name: '今日' }).click()
+  await expect(meeting).toContainText('11/29')
+
+  await page.clock.setFixedTime('2026-11-30T00:05:00+09:00')
+  await meeting.click()
+  await expect(page.locator('.datepicker [aria-current="date"]')).toHaveAccessibleName('2026年11月30日 月曜日')
+  await page.locator('.datepicker .popover-body').getByRole('button', { name: '今日' }).click()
+  await expect(meeting).toContainText('11/30')
 })
 
 for (const [width, height] of [[320, 568], [568, 320], [844, 390]]) {

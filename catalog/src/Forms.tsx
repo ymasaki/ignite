@@ -1,4 +1,4 @@
-import { Avatar, Button, Checkbox, Combobox, DatePicker, FileDrop, type FileUpload, focusFirstInvalid, FormField, LinkButton, NumberField, OtpField, PasswordField, PasswordStrength, RadioGroup, Scrubber, SearchField, SearchSuggest, Select, Switch, Tag, TextArea, type SuggestGroup, TextField, toast } from '@ymasaki/ignite'
+import { Avatar, Button, Checkbox, Combobox, DatePicker, FileDrop, type FileUpload, focusFirstInvalid, FormField, jstDate, LinkButton, NumberField, OtpField, PasswordField, PasswordStrength, RadioGroup, Scrubber, SearchField, SearchSuggest, Select, Switch, Tag, TextArea, type SuggestGroup, TextField, toast } from '@ymasaki/ignite'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTick } from './Controls'
 import { PROJECTS } from './data'
@@ -89,6 +89,7 @@ function ErrorCase({ label, children }: { label: string; children: ReactNode }) 
 export function FormsPage({ target }: { target?: string | null }) {
   const p = 'forms'
   useTick()
+  const maxDate = `${Math.max(2027, Number(jstDate(new Date()).slice(0, 4)) + 1)}-12-31`
   const [name, setName] = useState('')
   const [memo, setMemo] = useState('')
   const [city, setCity] = useState<string | null>(null)
@@ -165,7 +166,7 @@ export function FormsPage({ target }: { target?: string | null }) {
         <div className="cat-form two">
           <FormField label="拠点" hint="打って絞り込む"><Combobox value={city} onChange={setCity} options={CITIES} placeholder="拠点の名前" /></FormField>
           {/* 幅の広いフォームでも、カレンダーの面は日付の表に合わせる。 */}
-          <FormField label="期限"><DatePicker value={date} onChange={setDate} clearable min="2026-01-01" max="2027-12-31" today="2026-10-30" /></FormField>
+          <FormField label="期限"><DatePicker value={date} onChange={setDate} clearable min="2026-01-01" max={maxDate} /></FormField>
         </div>
       </Spec>
       <Spec page={p} id="suggest"><SuggestDemo /></Spec>

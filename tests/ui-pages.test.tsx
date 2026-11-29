@@ -206,6 +206,30 @@ it('日付選択は月末と上下限に収め、確定と選択解除を通知�
     click('.cal-foot button:last-child');
     expect(change).toHaveBeenLastCalledWith(null);
 });
+it('日付選択の「今日」は開いた時点と押した時点の日本時間の日付を使う', () => {
+    const change = vi.fn();
+    vi.setSystemTime(new Date('2026-11-28T14:59:00Z'));
+    render(<DatePicker value="2026-11-01" label="日付" onChange={change}/>);
+    vi.setSystemTime(new Date('2026-11-28T15:01:00Z'));
+    click('.select-btn');
+    expect(el('[aria-current="date"]').getAttribute('aria-label')).toContain('2026年11月29日');
+    click('.cal-foot button');
+    expect(change).toHaveBeenLastCalledWith('2026-11-29');
+
+    vi.setSystemTime(new Date('2026-11-29T14:59:30Z'));
+    click('.select-btn');
+    vi.setSystemTime(new Date('2026-11-29T15:00:30Z'));
+    click('.cal-foot button');
+    expect(change).toHaveBeenLastCalledWith('2026-11-30');
+
+    const limited = vi.fn();
+    vi.setSystemTime(new Date('2026-11-29T14:59:30Z'));
+    render(<DatePicker value="2026-11-01" max="2026-11-29" label="日付" onChange={limited}/>);
+    click('.select-btn');
+    vi.setSystemTime(new Date('2026-11-29T15:00:30Z'));
+    click('.cal-foot button');
+    expect(limited).not.toHaveBeenCalled();
+});
 it('メニューは無効項目を飛ばし、確定で元へ戻す', () => {
     const select = vi.fn();
     render(<Menu label="操作" iconOnly items={[{ key: 'off', label: '不可', disabled: true, onSelect: select }, { key: 'a', label: '実行', onSelect: select }, { key: 'b', label: '削除', danger: true, separator: true, onSelect: select }]}/>);

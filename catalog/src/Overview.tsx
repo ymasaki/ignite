@@ -81,7 +81,7 @@ function SimpleDemo() {
         <Switch label="新しいメッセージを知らせる" checked={notify} onChange={setNotify} />
       </div>
       <div className="cat-demo-meet">
-        <FormField label="次の面談"><DatePicker value={date} onChange={setDate} today="2026-11-09" /></FormField>
+        <FormField label="次の面談"><DatePicker value={date} onChange={setDate} /></FormField>
         <AvatarGroup stack size="md" max={4} items={TEAM} label="同じチーム" />
       </div>
     </div>

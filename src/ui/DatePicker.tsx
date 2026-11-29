@@ -12,8 +12,9 @@ import { addDays, addMonths, clampDate, monthGrid, weekday } from './calendar'
 const WEEK = ['日', '月', '火', '水', '木', '金', '土']
 const longDate = (iso: string) => `${Number(iso.slice(0, 4))}年${Number(iso.slice(5, 7))}月${Number(iso.slice(8))}日 ${WEEK[weekday(iso)]}曜日`
 
-function Calendar({ value, today, min, max, weekStart, onPick, onClear }: { value: string | null; today: string; min?: string; max?: string; weekStart: number; onPick: (iso: string) => void; onClear?: () => void }) {
-  const [focus, setFocus] = useState(clampDate(value ?? today, min, max))
+function Calendar({ value, today: fixedToday, min, max, weekStart, onPick, onClear }: { value: string | null; today?: string; min?: string; max?: string; weekStart: number; onPick: (iso: string) => void; onClear?: () => void }) {
+  const today = fixedToday ?? jstDate(new Date())
+  const [focus, setFocus] = useState(() => clampDate(value ?? today, min, max))
   const grid = useRef<HTMLTableElement>(null)
   const moved = useRef(false)
   // 開いたときと、キーで日を動かしたときに、その日へフォーカスを移す（前後の月のボタンを押したときは動かさない）
@@ -22,6 +23,10 @@ function Calendar({ value, today, min, max, weekStart, onPick, onClear }: { valu
   }, [focus])
   useEffect(() => void grid.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus(), [])
   const out = (iso: string) => (min != null && iso < min) || (max != null && iso > max)
+  const pickToday = () => {
+    const current = fixedToday ?? jstDate(new Date())
+    if (!out(current)) onPick(current)
+  }
   const move = (iso: string) => {
     moved.current = true
     setFocus(clampDate(iso, min, max))
@@ -58,7 +63,7 @@ function Calendar({ value, today, min, max, weekStart, onPick, onClear }: { valu
         </tbody>
       </table>
       <div className="cal-foot">
-        {!out(today) && <LinkButton onClick={() => onPick(today)}>今日</LinkButton>}
+        {!out(today) && <LinkButton onClick={pickToday}>今日</LinkButton>}
         {onClear && <LinkButton onClick={onClear}>選択を外す</LinkButton>}
       </div>
     </div>
@@ -66,7 +71,7 @@ function Calendar({ value, today, min, max, weekStart, onPick, onClear }: { valu
 }
 
 /** 1 日を選ぶ。min・max で選べる範囲を絞る。clearable で「選択を外す」を出す。weekStart は週の始まり（既定は日曜） */
-export function DatePicker({ value, onChange, label, min, max, placeholder = '日付を選ぶ', clearable = false, weekStart = 0, today = jstDate(new Date()), disabled = false }: { value: string | null; onChange: (v: string | null) => void; label?: string; min?: string; max?: string; placeholder?: string; clearable?: boolean; weekStart?: number; today?: string; disabled?: boolean }) {
+export function DatePicker({ value, onChange, label, min, max, placeholder = '日付を選ぶ', clearable = false, weekStart = 0, today, disabled = false }: { value: string | null; onChange: (v: string | null) => void; label?: string; min?: string; max?: string; placeholder?: string; clearable?: boolean; weekStart?: number; today?: string; disabled?: boolean }) {
   const f = useField(label)
   const btn = useRef<HTMLButtonElement>(null)
   const shown = value ? fmtDate(value) : placeholder
