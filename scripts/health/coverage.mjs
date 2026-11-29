@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
+import vitestConfig from '../../vitest.config.mjs'
 import { root, sourceFiles, outputPath, writeOutput, temporary } from './common.mjs'
 
 export async function measureCoverage(cwd = root) {
@@ -11,6 +12,7 @@ export async function measureCoverage(cwd = root) {
     fs.writeFileSync(config, `export default ${JSON.stringify({
       root: cwd, cacheDir: path.join(dir, 'cache'),
       test: {
+        ...vitestConfig.test,
         include: ['tests/**/*.test.{ts,tsx}'], watch: false, maxWorkers: 2,
         coverage: { enabled: true, provider: 'v8', include: sourceFiles(cwd),
           reporter: ['json-summary'], reportsDirectory: path.join(dir, 'coverage') },
