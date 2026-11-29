@@ -316,6 +316,82 @@ test('DataTable: 階層の表は、スクロールしても見出しと上位の
   await expect(table.locator('tr.stuck-last th')).toHaveText(/^画面の設計/)
 })
 
+test('DataTable: 階層の表を素早く上下にスクロールしても、固定行が透けず位置も遅れない', async ({ page }) => {
+  await open(page, 'data')
+  const table = page.getByRole('table', { name: '作業の階層' })
+  const sc = table.locator('xpath=..')
+  await table.scrollIntoViewIfNeeded()
+
+  // 素早く上下へジャンプした直後でも背景が半透明（フェード残像）にならない
+  for (const pos of [300, 600, 143, 500, 143]) {
+    await sc.evaluate((el, y) => { el.scrollTop = y }, pos)
+    await page.waitForTimeout(16)
+    const stuckCells = await sc.evaluate((el) =>
+      [...el.querySelectorAll('tbody tr.stuck > :is(th,td)')].map((cell) => {
+        const cs = getComputedStyle(cell)
+        return { bg: cs.backgroundColor, td: cs.transitionDuration }
+      }),
+    )
+    expect(stuckCells.length).toBeGreaterThan(0)
+    for (const c of stuckCells) {
+      const translucent = c.bg === 'transparent' || /\/\s*0(?:\.\d+)?\s*\)/.test(c.bg) || /^rgba\([^)]+,\s*0(?:\.\d+)?\s*\)$/.test(c.bg)
+      expect(translucent, `背景色が半透明: ${c.bg}`).toBe(false)
+      expect(c.td).toBe('0s')
+    }
+  }
+
+  // 連続的な上下ホイールスクロール中の全フレームで、背景透過・重複固定・1 フレーム遅れの位置ずれがない
+  const monitor = await sc.evaluateHandle((el) => {
+    const issues: { type: string; scrollTop: number; detail: string }[] = []
+    let frames = 0
+    let running = true
+    const tick = () => {
+      frames++
+      const scRect = el.getBoundingClientRect()
+      const stuck = [...el.querySelectorAll('tbody tr.stuck')]
+      const depths = new Set<string>()
+      for (const r of stuck) {
+        const th = r.querySelector('th')!
+        const cs = getComputedStyle(th)
+        const d = (r as HTMLElement).style.getPropertyValue('--depth')
+        if (cs.backgroundColor === 'transparent' || /\/\s*0(?:\.\d+)?\s*\)/.test(cs.backgroundColor) || /^rgba\([^)]+,\s*0(?:\.\d+)?\s*\)$/.test(cs.backgroundColor)) {
+          issues.push({ type: 'translucent', scrollTop: el.scrollTop, detail: `${th.textContent}: ${cs.backgroundColor}` })
+        }
+        if (depths.has(d)) {
+          issues.push({ type: 'dup-depth', scrollTop: el.scrollTop, detail: `${th.textContent}: depth=${d}` })
+        }
+        depths.add(d)
+        const expected = parseFloat((r as HTMLElement).style.getPropertyValue('--stuck-top'))
+        const actual = th.getBoundingClientRect().top - scRect.top
+        if (Math.abs(actual - expected) > 1.5) {
+          issues.push({ type: 'misaligned', scrollTop: el.scrollTop, detail: `${th.textContent}: actual=${actual} expected=${expected}` })
+        }
+      }
+      if (running) requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+    return { stop: () => { running = false; return { frames, issues } } }
+  })
+
+  const box = (await sc.boundingBox())!
+  await page.mouse.move(box.x + 8, box.y + 8)
+  for (let cycle = 0; cycle < 3; cycle++) {
+    for (let i = 0; i < 8; i++) {
+      await page.mouse.wheel(0, 150)
+      await page.waitForTimeout(12)
+    }
+    for (let i = 0; i < 8; i++) {
+      await page.mouse.wheel(0, -150)
+      await page.waitForTimeout(12)
+    }
+  }
+  await page.waitForTimeout(80)
+  const audit = await monitor.evaluate((m) => m.stop())
+  await monitor.dispose()
+  expect(audit.frames).toBeGreaterThan(0)
+  expect(audit.issues).toEqual([])
+})
+
 test('DataTable: ホバーは行見出しを含む行全体の地を変え、選んだ行は灰色にしない', async ({ page }) => {
   await open(page, 'data')
   const table = page.getByRole('table', { name: '並べ替えと選択' })

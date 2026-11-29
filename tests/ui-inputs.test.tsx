@@ -186,3 +186,56 @@ it('表の選択・全選択・並べ替えを通知し、空と読込中の状�
     expect(el('table').getAttribute('aria-busy')).toBe('true');
     expect(document.querySelector('[role=status]')).not.toBeNull();
 });
+it('階層の表はスクロール直後に固定クラスを同期反映し、再描画や読込中への切り替えでも整合を保つ', () => {
+    const depths = [0, 1, 2, 2, 1];
+    const rows = depths.map((_, i) => [{ content: `行${i}` }, { content: i }]);
+    const keys = ['a', 'b', 'c', 'd', 'e'];
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        const tag = this.tagName;
+        const st = tag === 'TBODY' ? (this.closest('.data-table-scroll')?.scrollTop ?? 0) : 0;
+        const top = tag === 'TBODY' ? 30 - st : 0;
+        const height = tag === 'THEAD' || tag === 'TR' ? 30 : tag === 'TBODY' ? 150 : 120;
+        return { top, left: 0, right: 200, bottom: top + height, width: 200, height, x: 0, y: top, toJSON: () => ({}) };
+    });
+    try {
+        render(<DataTable label="階層" stickyHead depths={depths} columns={['名前', '値']} rows={rows} rowKeys={keys} selected={['a']} onSelect={() => undefined}/>);
+        const sc = el('.data-table-scroll');
+        const trs = () => [...document.querySelectorAll<HTMLTableRowElement>('tbody tr')];
+        expect(document.querySelectorAll('tbody tr.stuck')).toHaveLength(0);
+        // スクロールイベント直後に React の再描画を待たず同期的に固定クラスと位置が反映される
+        Object.defineProperty(sc, 'scrollTop', { configurable: true, writable: true, value: 45 });
+        sc.dispatchEvent(new Event('scroll'));
+        expect(trs()[0].classList.contains('stuck')).toBe(true);
+        expect(trs()[0].classList.contains('stuck-last')).toBe(false);
+        expect(trs()[0].style.getPropertyValue('--stuck-top')).toBe('30px');
+        expect(trs()[0].style.getPropertyValue('--stuck-z')).toBe('10');
+        expect(trs()[1].classList.contains('stuck')).toBe(true);
+        expect(trs()[1].classList.contains('stuck-last')).toBe(true);
+        expect(trs()[1].style.getPropertyValue('--stuck-top')).toBe('60px');
+        expect(trs()[1].style.getPropertyValue('--stuck-z')).toBe('9');
+        // 選択変更で React が className を描き直しても固定クラスが維持される
+        render(<DataTable label="階層" stickyHead depths={depths} columns={['名前', '値']} rows={rows} rowKeys={keys} selected={['b']} onSelect={() => undefined}/>);
+        expect(trs()[0].classList.contains('stuck')).toBe(true);
+        expect(trs()[1].classList.contains('stuck')).toBe(true);
+        expect(trs()[1].classList.contains('stuck-last')).toBe(true);
+        expect(trs()[1].classList.contains('sel')).toBe(true);
+        // 先頭へ戻すと固定クラスと CSS 変数が外れる
+        sc.scrollTop = 0;
+        sc.dispatchEvent(new Event('scroll'));
+        expect(document.querySelectorAll('tbody tr.stuck')).toHaveLength(0);
+        expect(trs()[0].style.getPropertyValue('--stuck-top')).toBe('');
+        expect(trs()[0].style.getPropertyValue('--stuck-z')).toBe('');
+        // 再び固定してから loading・stickyHead 解除に切り替えると固定状態が掃除される
+        sc.scrollTop = 45;
+        sc.dispatchEvent(new Event('scroll'));
+        expect(document.querySelectorAll('tbody tr.stuck')).toHaveLength(2);
+        const firstRow = trs()[0];
+        render(<DataTable label="階層" stickyHead={false} depths={depths} columns={['名前', '値']} rows={rows} rowKeys={keys} selected={['b']} onSelect={() => undefined}/>);
+        expect(firstRow.classList.contains('stuck')).toBe(false);
+        expect(firstRow.style.getPropertyValue('--stuck-top')).toBe('');
+        render(<DataTable label="階層" stickyHead loading depths={depths} columns={['名前', '値']} rows={rows} rowKeys={keys} selected={['b']} onSelect={() => undefined}/>);
+        expect(document.querySelectorAll('tbody tr.stuck')).toHaveLength(0);
+    } finally {
+        rect.mockRestore();
+    }
+});

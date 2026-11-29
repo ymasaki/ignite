@@ -3,7 +3,7 @@
 // stickyHead は表の枠を親の高さいっぱいの縦スクロールにし、列見出しを上に残す。depths（各行の深さ）は先頭の列を字下げし、
 // stickyHead と一緒に渡すと、スクロールで見ている行の上位の行を見出しの下に積み、配下が流れ切ったら次の上位の行と入れ替える（tableSticky.ts）。
 import { IconChevronDown, IconChevronUp, IconSelector } from '@tabler/icons-react'
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
 
 import { useScrollFocus } from './A11y'
 import { Checkbox } from './Form'
@@ -15,52 +15,97 @@ export type TableColumn = string | { label: string; sortable?: boolean }
 export interface TableSort { column: number; dir: 'asc' | 'desc' }
 const colLabel = (c: TableColumn) => (typeof c === 'string' ? c : c.label)
 const SORT_NAME = { asc: 'ascending', desc: 'descending' } as const
-const NONE = new Map<number, number>()
 
-/** 階層の表で、見出しの下に積む行（行番号 → 固定する位置）。depthKey が空なら積まない */
+type StuckRow = { top: number; z: number; last: boolean }
+
+/** 積んだ行に付けていた固定用のクラスと CSS 変数を外す */
+function clearStuck(row: HTMLTableRowElement) {
+  row.classList.remove('stuck', 'stuck-last')
+  row.style.removeProperty('--stuck-top')
+  row.style.removeProperty('--stuck-z')
+}
+
+/** 積んだ行に固定用のクラスと CSS 変数を反映する（変化がない行は DOM を書き換えない） */
+function syncStuck(row: HTMLTableRowElement, st: StuckRow, old: StuckRow | undefined, force: boolean) {
+  if (force || !old) row.classList.add('stuck')
+  if (force || !old || old.last !== st.last) row.classList.toggle('stuck-last', st.last)
+  if (force || !old || old.top !== st.top) row.style.setProperty('--stuck-top', `${st.top}px`)
+  if (force || !old || old.z !== st.z) row.style.setProperty('--stuck-z', String(st.z))
+}
+
+/** 階層の表で、見出しの下に積む行をスクロールに同期して DOM へ直接反映する（再描画待ちの 1 フレーム遅れを防ぐ）。depthKey が空なら積まない */
 function useStuckRows(ref: RefObject<HTMLDivElement | null>, depthKey: string) {
-  const [stuck, setStuck] = useState(NONE)
-  // 描き直したら（並べ替えなどで行の中身が替わったら）、次に使うときに測り直す
-  const stale = useRef(true)
-  useLayoutEffect(() => {
-    stale.current = true
-  })
+  const applyRef = useRef<((remeasure: boolean) => void) | null>(null)
+  const justMeasured = useRef(false)
   useLayoutEffect(() => {
     const sc = ref.current
     const table = sc?.querySelector('table')
-    if (!sc || !table || !depthKey) return setStuck(NONE)
+    if (!sc || !table || !depthKey) {
+      applyRef.current = null
+      return
+    }
     const depths = depthKey.split(',').map(Number)
     // 行の本来の位置と高さ。スクロールでは変わらないので、枠か表の大きさが変わったとき・描き直したときだけ測り直す（スクロールのたびに全行を測らない）
     let geo: { tops: number[]; hs: number[]; head: number } | null = null
-    const update = () => {
+    let prev = new Map<HTMLTableRowElement, StuckRow>()
+
+    const clearAll = () => {
+      for (const row of prev.keys()) clearStuck(row)
+      prev = new Map()
+    }
+
+    const update = (remeasure = false) => {
       const body = table.tBodies[0]
       const head = table.tHead
-      if (!body || !head || body.rows.length !== depths.length) return setStuck(NONE)
-      if (!geo || stale.current) {
-        stale.current = false
+      if (!body || !head || body.rows.length !== depths.length) {
+        clearAll()
+        return
+      }
+      if (!geo || remeasure) {
         const hs = [...body.rows].map((r) => r.getBoundingClientRect().height)
         const tops: number[] = []
         hs.reduce((y, h, i) => ((tops[i] = y), y + h), body.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop)
         geo = { tops, hs, head: head.getBoundingClientRect().height }
       }
-      const m = new Map(stickyRows(depths, geo.tops, geo.hs, sc.scrollTop + geo.head, sc.scrollTop).map((r) => [r.i, r.top]))
-      setStuck((cur) => ([...cur].join() === [...m].join() ? cur : m))
+      const list = stickyRows(depths, geo.tops, geo.hs, sc.scrollTop + geo.head, sc.scrollTop)
+      const last = list.length ? list[list.length - 1].i : -1
+      const next = new Map<HTMLTableRowElement, StuckRow>()
+      for (const r of list) {
+        const row = body.rows[r.i]
+        if (row) next.set(row, { top: r.top, z: Math.max(1, 10 - (depths[r.i] ?? 0)), last: r.i === last })
+      }
+      for (const row of prev.keys()) {
+        if (!next.has(row)) clearStuck(row)
+      }
+      for (const [row, st] of next) syncStuck(row, st, prev.get(row), remeasure)
+      prev = next
     }
-    const remeasure = () => {
-      geo = null
-      update()
-    }
-    update()
-    sc.addEventListener('scroll', update, { passive: true })
-    const ro = new ResizeObserver(remeasure)
+
+    const onScroll = () => update(false)
+    const onResize = () => update(true)
+    applyRef.current = update
+    update(true)
+    justMeasured.current = true
+    sc.addEventListener('scroll', onScroll, { passive: true })
+    const ro = new ResizeObserver(onResize)
     ro.observe(sc)
     ro.observe(table)
     return () => {
-      sc.removeEventListener('scroll', update)
+      applyRef.current = null
+      sc.removeEventListener('scroll', onScroll)
       ro.disconnect()
+      clearAll()
     }
   }, [ref, depthKey])
-  return stuck
+
+  // 並べ替えや選択の切り替えで React が描き直した直後は、行のクラス・高さを描画前に反映し直す
+  useLayoutEffect(() => {
+    if (justMeasured.current) {
+      justMeasured.current = false
+      return
+    }
+    applyRef.current?.(true)
+  })
 }
 
 export function DataTable({ label, columns, rows, dense = false, sort, onSort, rowKeys, selected, onSelect, empty, loading = false, stickyHead = false, depths }: { label: string; columns: TableColumn[]; rows: TableCell[][]; dense?: boolean; sort?: TableSort; onSort?: (column: number) => void; rowKeys?: string[]; selected?: string[]; onSelect?: (keys: string[]) => void; empty?: ReactNode; loading?: boolean; stickyHead?: boolean; depths?: number[] }) {
@@ -73,8 +118,7 @@ export function DataTable({ label, columns, rows, dense = false, sort, onSort, r
   const toggle = (key: string) => onSelect?.(picked.has(key) ? selected!.filter((k) => k !== key) : [...selected!, key])
   const span = columns.length + (selecting ? 1 : 0)
   const stack = stickyHead && !loading && !!depths && depths.length === rows.length
-  const stuck = useStuckRows(ref, stack ? depths.join(',') : '')
-  const lastStuck = Math.max(-1, ...stuck.keys())
+  useStuckRows(ref, stack ? depths.join(',') : '')
   return <div ref={ref} className={`data-table-scroll${stickyHead ? ' sticky' : ''}`}><table className={`data-table${dense ? ' dense' : ''}${selecting ? ' has-select' : ''}`} aria-label={label} aria-busy={loading || undefined}>
     <thead><tr>
       {selecting && <th scope="col" className="sel-cell"><Checkbox hideLabel label="すべて選ぶ" checked={allOn} indeterminate={!allOn && rowKeys!.some((k) => picked.has(k))} onChange={(on) => onSelect!(on ? rowKeys! : [])} /></th>}
@@ -91,14 +135,9 @@ export function DataTable({ label, columns, rows, dense = false, sort, onSort, r
           const key = rowKeys?.[i]
           const name = typeof row[0]?.content === 'string' ? row[0].content : `${i + 1}行目`
           const d = depths?.[i]
-          // 積んだ行は位置を --stuck-top で渡し、浅い段ほど手前に置く（押し上げた行は上の段の下へ潜る）
-          const top = stuck.get(i)
-          const vars: Record<string, string | number> = {}
-          if (d != null) vars['--depth'] = d
-          if (top != null) Object.assign(vars, { '--stuck-top': `${top}px`, '--stuck-z': Math.max(1, 10 - (d ?? 0)) })
-          const style = Object.keys(vars).length ? (vars as CSSProperties) : undefined
-          const cls = [key != null && picked.has(key) ? 'sel' : '', top != null ? 'stuck' : '', i === lastStuck ? 'stuck-last' : ''].filter(Boolean).join(' ')
-          return <tr key={key ?? i} className={cls || undefined} style={style}>
+          const style = d != null ? ({ '--depth': d } as CSSProperties) : undefined
+          const cls = key != null && picked.has(key) ? 'sel' : undefined
+          return <tr key={key ?? i} className={cls} style={style}>
             {selecting && <td className="sel-cell"><Checkbox hideLabel label={`${name}を選ぶ`} checked={picked.has(key!)} onChange={() => toggle(key!)} /></td>}
             {row.map((cell, j) => j === 0 ? <th key={j} scope="row">{cell.content}{d != null && <span className="sr-only">（第{d + 1}階層）</span>}</th> : <td key={j} className={cell.ratio == null ? '' : `heat-${Math.min(4, Math.max(0, Math.ceil(cell.ratio * 4)))}`}><span className="num">{cell.content}</span></td>)}
           </tr>

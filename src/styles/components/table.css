@@ -42,9 +42,9 @@
 .data-table-scroll.sticky{overflow:auto;height:100%;max-height:100%;overscroll-behavior:contain}
 .data-table-scroll.sticky .data-table{border-collapse:separate;border-spacing:0}
 .data-table-scroll.sticky thead th{position:sticky;top:0;z-index:20;background:var(--panel-2)}
-/* 見出しの下に積んだ上位の行（位置は --stuck-top）。見出しと同じ地で見出しの続きに見せ、帯の下端（最後の行）にだけ影を付けて流れる行と分ける */
-.data-table tr.stuck > :is(th,td){position:sticky;top:var(--stuck-top);z-index:var(--stuck-z);background-color:var(--panel-2);transition:background-color .2s ease-out,box-shadow .2s ease-out}
+/* 見出しの下に積んだ上位の行（位置は --stuck-top）。見出しと同じ地で見出しの続きに見せ、帯の下端（最後の行）にだけ影を付けて流れる行と分ける。
+   通常の行の地は透明なので、背景色にトランジションを付けると固定へ切り替わるあいだ半透明になり背後の行が透けて重なるため即時で塗る */
+.data-table tr.stuck > :is(th,td){position:sticky;top:var(--stuck-top);z-index:var(--stuck-z);background-color:var(--panel-2)}
 /* 影はセルの真下に薄れていく帯で描く（セルごとの box-shadow は左右へにじみ、セルの境目に縦の筋が出る）。色は --scrim から作り、ダークでは濃くなる */
 .data-table tr.stuck-last > :is(th,td)::after{content:'';position:absolute;left:0;right:0;top:100%;height:4px;background:linear-gradient(color-mix(in srgb,var(--scrim) 30%,transparent),transparent);pointer-events:none}
 .data-table tr.stuck.sel > :is(th,td){background-color:var(--pri-soft)}
-@media (prefers-reduced-motion:reduce){.data-table tr.stuck > :is(th,td){transition:none}}
