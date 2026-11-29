@@ -3,7 +3,7 @@
 // stickyHead は表の枠を親の高さいっぱいの縦スクロールにし、列見出しを上に残す。depths（各行の深さ）は先頭の列を字下げし、
 // stickyHead と一緒に渡すと、スクロールで見ている行の上位の行を見出しの下に積み、配下が流れ切ったら次の上位の行と入れ替える（tableSticky.ts）。
 import { IconChevronDown, IconChevronUp, IconSelector } from '@tabler/icons-react'
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from 'react'
 
 import { useScrollFocus } from './A11y'
 import { Checkbox } from './Form'
@@ -108,6 +108,9 @@ function useStuckRows(ref: RefObject<HTMLDivElement | null>, depthKey: string) {
   })
 }
 
+// 行内の独立した操作（チェックボックス自身・ボタン・リンク・入力欄・開いたポップオーバーなど）では、行クリックで二重・誤って切り替えない
+const ROW_INTERACTIVE = 'a[href], button, input, textarea, select, summary, label, [role="button"], [role="link"], [role="checkbox"], [role="radio"], [role="switch"], [role="menuitem"], [role="option"], [role="tab"], [role="slider"], [role="combobox"], [role="menu"], [role="listbox"], [role="dialog"], [contenteditable=""], [contenteditable="true"], .popover-body'
+
 export function DataTable({ label, columns, rows, dense = false, sort, onSort, rowKeys, selected, onSelect, empty, loading = false, stickyHead = false, depths }: { label: string; columns: TableColumn[]; rows: TableCell[][]; dense?: boolean; sort?: TableSort; onSort?: (column: number) => void; rowKeys?: string[]; selected?: string[]; onSelect?: (keys: string[]) => void; empty?: ReactNode; loading?: boolean; stickyHead?: boolean; depths?: number[] }) {
   // 狭い幅で横にスクロールするときは、キーボードでも送れるようにする
   const ref = useRef<HTMLDivElement>(null)
@@ -116,6 +119,18 @@ export function DataTable({ label, columns, rows, dense = false, sort, onSort, r
   const picked = new Set(selected)
   const allOn = !!rowKeys?.length && rowKeys.every((k) => picked.has(k))
   const toggle = (key: string) => onSelect?.(picked.has(key) ? selected!.filter((k) => k !== key) : [...selected!, key])
+  const onRowClick = (e: MouseEvent<HTMLTableRowElement>, key: string) => {
+    if (e.defaultPrevented || e.button) return
+    const target = e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement
+    // ポータル（Dialog など）からの React バブルは DOM 上この行の外なので無視する
+    if (!target || !e.currentTarget.contains(target)) return
+    const hit = target.closest(ROW_INTERACTIVE)
+    if (hit && e.currentTarget.contains(hit)) return
+    // 行内の文字をドラッグで選んだ直後のクリックでは切り替えない
+    const sel = window.getSelection()
+    if (sel && !sel.isCollapsed && sel.toString().length > 0 && (e.currentTarget.contains(sel.anchorNode) || e.currentTarget.contains(sel.focusNode))) return
+    toggle(key)
+  }
   const span = columns.length + (selecting ? 1 : 0)
   const stack = stickyHead && !loading && !!depths && depths.length === rows.length
   useStuckRows(ref, stack ? depths.join(',') : '')
@@ -136,8 +151,9 @@ export function DataTable({ label, columns, rows, dense = false, sort, onSort, r
           const name = typeof row[0]?.content === 'string' ? row[0].content : `${i + 1}行目`
           const d = depths?.[i]
           const style = d != null ? ({ '--depth': d } as CSSProperties) : undefined
-          const cls = key != null && picked.has(key) ? 'sel' : undefined
-          return <tr key={key ?? i} className={cls} style={style}>
+          const canPick = selecting && key != null
+          const cls = [canPick ? 'pick' : '', key != null && picked.has(key) ? 'sel' : ''].filter(Boolean).join(' ')
+          return <tr key={key ?? i} className={cls || undefined} style={style} onClick={canPick ? (e) => onRowClick(e, key) : undefined}>
             {selecting && <td className="sel-cell"><Checkbox hideLabel label={`${name}を選ぶ`} checked={picked.has(key!)} onChange={() => toggle(key!)} /></td>}
             {row.map((cell, j) => j === 0 ? <th key={j} scope="row">{cell.content}{d != null && <span className="sr-only">（第{d + 1}階層）</span>}</th> : <td key={j} className={cell.ratio == null ? '' : `heat-${Math.min(4, Math.max(0, Math.ceil(cell.ratio * 4)))}`}><span className="num">{cell.content}</span></td>)}
           </tr>

@@ -10,6 +10,7 @@
 @media (hover:hover){
   .data-table tbody tr:hover > :is(th,td){background-image:linear-gradient(var(--hover-layer),var(--hover-layer))}
   .data-table tbody tr.sel:hover > :is(th,td){background-image:none;background-color:var(--pri-soft-2)}
+  :where(.data-table tbody tr.pick:not(.sel):hover:not(:has(:is(a[href],button,input,textarea,select,summary,label,[role="button"],[role="link"],[role="checkbox"],[role="radio"],[role="switch"],[role="menuitem"],[role="option"],[role="tab"],[role="slider"],[role="combobox"],[role="menu"],[role="listbox"],[role="dialog"],[contenteditable=""],[contenteditable="true"],.popover-body):hover))) .sel-cell .check-box{border-color:var(--pri)}
 }
 .data-table .heat-0{background:var(--panel)}
 .data-table .heat-1{background:color-mix(in srgb,var(--chart-1) 10%,var(--panel))}
@@ -31,6 +32,10 @@
 .data-table.has-select th:nth-child(2){text-align:left}
 .data-table .sel-cell{width:1%;padding-right:0;text-align:left}
 .data-table tr.sel th,.data-table tr.sel td{background:var(--pri-soft)}
+/* 選択できる行は行全体のクリックでチェックを切り替えられる（Table.tsx の DataTable）。押している間はホバーからもう一段進め、行内の独立した操作を押しているときは行の反応を重ねない */
+.data-table tbody tr.pick{cursor:pointer}
+.data-table tbody tr.pick:active:where(:not(:has(:is(a[href],button,input,textarea,select,summary,label,[role="button"],[role="link"],[role="checkbox"],[role="radio"],[role="switch"],[role="menuitem"],[role="option"],[role="tab"],[role="slider"],[role="combobox"],[role="menu"],[role="listbox"],[role="dialog"],[contenteditable=""],[contenteditable="true"],.popover-body):active))) > :is(th,td){background-image:linear-gradient(var(--hover-layer),var(--hover-layer)),linear-gradient(var(--hover-layer),var(--hover-layer));transition-duration:0s}
+.data-table tbody tr.pick.sel:active:where(:not(:has(:is(a[href],button,input,textarea,select,summary,label,[role="button"],[role="link"],[role="checkbox"],[role="radio"],[role="switch"],[role="menuitem"],[role="option"],[role="tab"],[role="slider"],[role="combobox"],[role="menu"],[role="listbox"],[role="dialog"],[contenteditable=""],[contenteditable="true"],.popover-body):active))) > :is(th,td){background-image:none;background-color:var(--pri-press);transition-duration:0s}
 .data-table .table-note{padding:24px 16px;text-align:center;white-space:normal;color:var(--ink-3)}
 
 /* 階層の字下げ（DataTable の depths。--depth は行の深さ） */

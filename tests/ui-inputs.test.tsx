@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { useState } from 'react';
+import { act, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { expect, it, vi } from 'vitest';
 import { Checkbox, RadioGroup, Switch, NumberField, Combobox } from '../src/ui/Form';
 import { FormField } from '../src/ui/Field';
@@ -238,4 +239,99 @@ it('階層の表はスクロール直後に固定クラスを同期反映し、�
     } finally {
         rect.mockRestore();
     }
+});
+it('表の行全体のクリックでチェックを切り替え、行内の操作やテキスト選択では切り替えない', () => {
+    const select = vi.fn(), rowBtn = vi.fn(), rowLink = vi.fn(), roleBtn = vi.fn(), popItem = vi.fn();
+    function RowTable() {
+        const [picked, setPicked] = useState<string[]>(['a']);
+        const [portalOpen, setPortalOpen] = useState(true);
+        const rows = [
+            [
+                { content: '行A' },
+                { content: <>
+                    <span>値A</span>
+                    <button type="button" onClick={rowBtn}>行内ボタン</button>
+                    <a href="#row-a" onClick={e => { e.preventDefault(); rowLink(); }}>リンク</a>
+                    <input type="text" aria-label="メモ" />
+                    <span role="button" tabIndex={0} onClick={roleBtn}>独自ボタン</span>
+                    <div className="popover-body" onClick={popItem}>ポップ項目</div>
+                    {portalOpen && createPortal(<div id="table-portal">ポータル内容</div>, document.body)}
+                </> },
+            ],
+            [{ content: '行B' }, { content: 2 }],
+        ];
+        return <>
+            <div id="outside-text">表の外の文字列</div>
+            <button type="button" onClick={() => setPortalOpen(false)}>閉じる</button>
+            <DataTable label="行選択表" columns={['名前', '操作']} rows={rows} rowKeys={['a', 'b']} selected={picked} onSelect={keys => { setPicked(keys); select(keys); }}/>
+        </>;
+    }
+    render(<RowTable />);
+    const rowA = el('tbody tr:nth-child(1)');
+    const rowB = el('tbody tr:nth-child(2)');
+    expect(rowA.classList.contains('pick')).toBe(true);
+    expect(rowB.classList.contains('pick')).toBe(true);
+    expect(el('thead tr').classList.contains('pick')).toBe(false);
+    expect(rowA.getAttribute('role')).toBeNull();
+    expect(rowA.getAttribute('tabindex')).toBeNull();
+    // 行見出しセル・値セル・チェック列セル余白のクリックでトグルする
+    click('tbody tr:nth-child(2) th');
+    expect(select).toHaveBeenCalledTimes(1);
+    expect(select).toHaveBeenLastCalledWith(['a', 'b']);
+    expect(el<HTMLInputElement>('tbody tr:nth-child(2) input[type=checkbox]').checked).toBe(true);
+    click('tbody tr:nth-child(2) td:last-child');
+    expect(select).toHaveBeenCalledTimes(2);
+    expect(select).toHaveBeenLastCalledWith(['a']);
+    click('tbody tr:nth-child(2) td.sel-cell');
+    expect(select).toHaveBeenCalledTimes(3);
+    expect(select).toHaveBeenLastCalledWith(['a', 'b']);
+    // チェックボックス本体・装飾ボックス・label クリックでは二重トグルせず 1 回だけ切り替わる
+    select.mockClear();
+    click('tbody tr:nth-child(2) td.sel-cell input[type=checkbox]');
+    expect(select).toHaveBeenCalledTimes(1);
+    expect(select).toHaveBeenLastCalledWith(['a']);
+    click('tbody tr:nth-child(2) td.sel-cell .check-box');
+    expect(select).toHaveBeenCalledTimes(2);
+    expect(select).toHaveBeenLastCalledWith(['a', 'b']);
+    click('tbody tr:nth-child(2) td.sel-cell label.check');
+    expect(select).toHaveBeenCalledTimes(3);
+    expect(select).toHaveBeenLastCalledWith(['a']);
+    // 行内の別操作・ポップオーバー・ポータル・右クリック・preventDefault 済みでは切り替えない
+    select.mockClear();
+    click('tbody tr:nth-child(1) button');
+    expect(rowBtn).toHaveBeenCalledOnce();
+    click('tbody tr:nth-child(1) a[href]');
+    expect(rowLink).toHaveBeenCalledOnce();
+    click('tbody tr:nth-child(1) input[aria-label="メモ"]');
+    click('tbody tr:nth-child(1) [role=button]');
+    expect(roleBtn).toHaveBeenCalledOnce();
+    click('tbody tr:nth-child(1) .popover-body');
+    expect(popItem).toHaveBeenCalledOnce();
+    click('#table-portal');
+    event(rowB, 'click', { button: 2 });
+    const canceled = new MouseEvent('click', { bubbles: true, cancelable: true });
+    canceled.preventDefault();
+    act(() => { rowB.dispatchEvent(canceled); });
+    expect(select).not.toHaveBeenCalled();
+    // 行内のテキストを選択中はクリックしても切り替わらず、表外の選択時は切り替わる
+    const rowATitle = el('tbody tr:nth-child(1) th').firstChild!;
+    const outside = el('#outside-text').firstChild!;
+    const getSel = vi.spyOn(window, 'getSelection').mockReturnValue({ isCollapsed: false, toString: () => '行A', anchorNode: rowATitle, focusNode: rowATitle } as unknown as Selection);
+    click('tbody tr:nth-child(1) td:last-child span');
+    expect(select).not.toHaveBeenCalled();
+    getSel.mockReturnValue({ isCollapsed: false, toString: () => '表の外', anchorNode: outside, focusNode: outside } as unknown as Selection);
+    click('tbody tr:nth-child(2) th');
+    expect(select).toHaveBeenCalledTimes(1);
+    expect(select).toHaveBeenLastCalledWith(['a', 'b']);
+    getSel.mockRestore();
+    // 選択不可の表・見出し行・空・読込中行には .pick が付かず切り替わらない
+    const plainSelect = vi.fn();
+    render(<DataTable label="通常表" columns={['名前']} rows={[[{ content: 'X' }]]} onSelect={plainSelect}/>);
+    expect(el('tbody tr').classList.contains('pick')).toBe(false);
+    click('tbody tr th');
+    expect(plainSelect).not.toHaveBeenCalled();
+    render(<DataTable label="空表" columns={['名前']} rows={[]} rowKeys={[]} selected={[]} onSelect={plainSelect} empty="空"/>);
+    expect(el('tbody tr').classList.contains('pick')).toBe(false);
+    render(<DataTable label="読込表" columns={['名前']} rows={[]} rowKeys={[]} selected={[]} onSelect={plainSelect} loading/>);
+    expect(el('tbody tr').classList.contains('pick')).toBe(false);
 });
