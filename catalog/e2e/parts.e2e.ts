@@ -1426,6 +1426,91 @@ test('グラフ共通: レーダーは面の中でもポインタの向きの項
   await expect(tip).toContainText('今期 4')
 })
 
+test('レーダー: 点・面・項目名のホバーとフォーカスで該当軸の点と軸線が強調され、離脱・Escで戻る', async ({ page }) => {
+  await open(page, 'charts')
+  const fig = page.locator('[data-spec="radar"] .plot').first()
+  await fig.scrollIntoViewIfNeeded()
+  const labels = fig.locator('.radar-l')
+  const mainPts = fig.locator('.radar-pt:not(.soft)')
+  const softPts = fig.locator('.radar-pt.soft')
+  const axes = fig.locator('.radar-axis')
+  const tip = page.getByRole('tooltip')
+
+  const normalStyle = await mainPts.nth(0).evaluate((el) => {
+    const cs = getComputedStyle(el)
+    return { width: cs.width, height: cs.height, zIndex: cs.zIndex, boxShadow: cs.boxShadow }
+  })
+  expect(normalStyle.width).toBe('6px')
+  expect(normalStyle.height).toBe('6px')
+  await expect(softPts.nth(0)).toHaveCSS('opacity', '0')
+  await expect(softPts.nth(0)).toHaveCSS('width', '0px')
+
+  // 主系列の点に直接ホバーすると、該当軸の主・soft点と軸線が強調され、吹き出しが出る
+  await mainPts.nth(1).hover()
+  await expect(tip).toBeVisible()
+  await expect(tip).toHaveText((await labels.nth(1).getAttribute('data-chart-tip'))!)
+  await expect(mainPts.nth(1)).toHaveClass(/\bon\b/)
+  await expect(softPts.nth(1)).toHaveClass(/\bon\b/)
+  await expect(axes.nth(1)).toHaveClass(/\bon\b/)
+  await expect(mainPts.nth(0)).not.toHaveClass(/\bon\b/)
+  await expect(softPts.nth(0)).toHaveCSS('opacity', '0')
+  await expect(softPts.nth(0)).toHaveCSS('width', '0px')
+
+  await expect(mainPts.nth(1)).toHaveCSS('width', '10px')
+  await expect(mainPts.nth(1)).toHaveCSS('height', '10px')
+  await expect(mainPts.nth(1)).toHaveCSS('z-index', '2')
+  await expect(mainPts.nth(1)).not.toHaveCSS('box-shadow', normalStyle.boxShadow)
+  await expect(softPts.nth(1)).toHaveCSS('width', '8px')
+  await expect(softPts.nth(1)).toHaveCSS('opacity', '1')
+  await expect(softPts.nth(1)).toHaveCSS('z-index', '1')
+
+  // 項目名へホバーし、吹き出し上へ移動しても強調が維持される
+  await labels.nth(2).hover()
+  await expect(mainPts.nth(2)).toHaveClass(/\bon\b/)
+  await expect(softPts.nth(2)).toHaveClass(/\bon\b/)
+  await expect(axes.nth(2)).toHaveClass(/\bon\b/)
+  await expect(mainPts.nth(1)).not.toHaveClass(/\bon\b/)
+  await expect(tip).toBeVisible()
+  await tip.hover()
+  await page.waitForTimeout(150)
+  await expect(mainPts.nth(2)).toHaveClass(/\bon\b/)
+  await expect(softPts.nth(2)).toHaveClass(/\bon\b/)
+  await expect(axes.nth(2)).toHaveClass(/\bon\b/)
+
+  // 輪の内側をホバーしても該当軸の点と軸線が強調される
+  const spot = await fig.evaluate((el) => {
+    const svg = el.querySelector('svg')!.getBoundingClientRect()
+    const ring = [...el.querySelectorAll('.plot-ring')].at(-1)!.getBoundingClientRect()
+    const r = Math.max(ring.width, ring.height) / 2, a = (4 / 6) * Math.PI * 2
+    return { x: svg.left + svg.width / 2 + r * 0.4 * Math.sin(a), y: svg.top + svg.height / 2 - r * 0.4 * Math.cos(a) }
+  })
+  await page.mouse.move(spot.x, spot.y, { steps: 3 })
+  await expect(mainPts.nth(4)).toHaveClass(/\bon\b/)
+  await expect(softPts.nth(4)).toHaveClass(/\bon\b/)
+  await expect(axes.nth(4)).toHaveClass(/\bon\b/)
+
+  // 輪の外へ離脱すると元に戻る
+  const box = (await fig.locator('svg').boundingBox())!
+  await page.mouse.move(box.x + 4, box.y + 4, { steps: 4 })
+  await expect(tip).toHaveCount(0)
+  await expect(fig.locator('.radar-pt.on, .radar-axis.on')).toHaveCount(0)
+  await expect(mainPts.nth(4)).toHaveCSS('width', '6px')
+
+  // キーボードフォーカスで強調され、Esc で戻る
+  await labels.nth(0).focus()
+  await expect(mainPts.nth(0)).toHaveClass(/\bon\b/)
+  await expect(softPts.nth(0)).toHaveClass(/\bon\b/)
+  await expect(axes.nth(0)).toHaveClass(/\bon\b/)
+  await page.keyboard.press('Escape')
+  await expect(tip).toHaveCount(0)
+  await expect(fig.locator('.radar-pt.on, .radar-axis.on')).toHaveCount(0)
+
+  // 動きを減らす設定ではトランジションを止める
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect.poll(() => mainPts.nth(0).evaluate((el) => getComputedStyle(el).transitionProperty)).toBe('none')
+  await expect.poll(() => axes.nth(0).evaluate((el) => getComputedStyle(el).transitionProperty)).toBe('none')
+})
+
 test('グラフ共通: 散布図は点の近くでも一番近い点の値を出し、離れると閉じる', async ({ page }) => {
   await open(page, 'charts')
   const fig = page.locator('[data-spec="scatter"] .plot').first()

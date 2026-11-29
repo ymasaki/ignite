@@ -103,3 +103,37 @@ it('通知は3件までで、待機中のタイマー停止・再開と手動閉
     click('[data-toast-close]');
     expect(el('.toast').classList.contains('closing')).toBe(true);
 });
+it('レーダーはホバーとフォーカスで該当軸の点と軸線を強調し、移動・Esc・離脱で切り替える', () => {
+    render(<RadarChart axes={['A', 'B', 'C']} series={[{ label: '今回', values: [3, 4, 5] }, { label: '以前', values: [1, 2, 3], soft: true }]}/>);
+    const labels = [...document.querySelectorAll<HTMLElement>('.radar-l')];
+    const mainPts = [...document.querySelectorAll<HTMLElement>('.radar-pt:not(.soft)')];
+    const softPts = [...document.querySelectorAll<HTMLElement>('.radar-pt.soft')];
+    const axes = [...document.querySelectorAll<SVGLineElement>('.radar-axis')];
+    expect(labels).toHaveLength(3);
+    expect(mainPts).toHaveLength(3);
+    expect(softPts).toHaveLength(3);
+    expect(axes).toHaveLength(3);
+    expect(document.querySelectorAll('.radar-pt.on, .radar-axis.on')).toHaveLength(0);
+
+    event(labels[0], 'focusin');
+    expect(mainPts.map(p => p.classList.contains('on'))).toEqual([true, false, false]);
+    expect(softPts.map(p => p.classList.contains('on'))).toEqual([true, false, false]);
+    expect(axes.map(a => a.classList.contains('on'))).toEqual([true, false, false]);
+
+    event(labels[1], 'focusin');
+    expect(mainPts.map(p => p.classList.contains('on'))).toEqual([false, true, false]);
+    expect(softPts.map(p => p.classList.contains('on'))).toEqual([false, true, false]);
+    expect(axes.map(a => a.classList.contains('on'))).toEqual([false, true, false]);
+
+    event(document, 'keydown', { key: 'Escape' });
+    expect(document.querySelectorAll('.radar-pt.on, .radar-axis.on')).toHaveLength(0);
+
+    event(labels[2], 'mouseover');
+    expect(mainPts.map(p => p.classList.contains('on'))).toEqual([false, false, true]);
+    expect(softPts.map(p => p.classList.contains('on'))).toEqual([false, false, true]);
+    expect(axes.map(a => a.classList.contains('on'))).toEqual([false, false, true]);
+
+    event(labels[2], 'mouseout', { relatedTarget: document.body });
+    advance(120);
+    expect(document.querySelectorAll('.radar-pt.on, .radar-axis.on')).toHaveLength(0);
+});

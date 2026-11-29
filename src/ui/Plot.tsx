@@ -407,6 +407,7 @@ export interface RadarSeries {
 /** レーダー（項目ごとの数の釣り合い）。中心が 0、外周が max（省略時は最大値を切り上げた目盛り）。主な系列は --chart-1 の面、soft は淡い線 */
 export function RadarChart({ axes, series, max, unit = '', height = 260 }: { axes: string[]; series: RadarSeries[]; max?: number; unit?: string; height?: number }) {
   const [ref, W] = useWidth()
+  const [active, setActive] = useState<number | null>(null)
   const top = max ?? axisTicks(0, Math.max(0, ...series.flatMap((s) => s.values)), 4).at(-1)!
   const H = height, cx = W / 2, cy = H / 2, R = Math.max(20, Math.min(W / 2 - 64, H / 2 - 24))
   const n = Math.max(3, axes.length)
@@ -425,22 +426,31 @@ export function RadarChart({ axes, series, max, unit = '', height = 260 }: { axe
     const i = ((Math.round((Math.atan2(dx, -dy) / (Math.PI * 2)) * n) % n) + n) % n
     return ref.current?.querySelectorAll<HTMLElement>('.radar-l')[i] ?? null
   }
+  const onTarget = (el: HTMLElement | SVGElement | null) => {
+    const raw = el?.getAttribute('data-axis')
+    setActive(raw != null && raw !== '' ? Number(raw) : null)
+  }
   return (
-    <ChartTooltip nearest={nearest}>
+    <ChartTooltip nearest={nearest} onTarget={onTarget}>
     <div className="plot" ref={ref}>
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={series.map((s) => `${s.label} ${axes.map((a, i) => `${a} ${valueText(s.values[i], unit)}`).join('・')}`).join('、')}>
         {[0.25, 0.5, 0.75, 1].map((f) => <polygon key={f} className="line-grid plot-ring" points={poly(axes.map(() => top * f))} />)}
-        {axes.map((_, i) => <line key={i} className="line-grid" x1={cx} y1={cy} x2={at(i, top)[0]} y2={at(i, top)[1]} />)}
+        {axes.map((_, i) => <line key={i} className={`line-grid radar-axis${active === i ? ' on' : ''}`} x1={cx} y1={cy} x2={at(i, top)[0]} y2={at(i, top)[1]} />)}
         <text className="line-ax" x={cx + 5} y={cy - R + 14}>{tick(top)}</text>
         {ordered.map((s) => <polygon key={s.label} className={`plot-radar${s.soft ? ' soft' : ''}`} points={poly(s.values)} />)}
-        {ordered.filter((s) => !s.soft).map((s) => axes.map((_, i) => <circle key={`${s.label}-${i}`} className="line-dot" cx={at(i, s.values[i] ?? 0)[0]} cy={at(i, s.values[i] ?? 0)[1]} r={3} />))}
       </svg>
+      <div className="radar-pts" aria-hidden="true">
+        {ordered.map((s) => axes.map((_, i) => {
+          const [x, y] = at(i, s.values[i] ?? 0)
+          return <i key={`${s.label}-${i}`} className={`radar-pt${s.soft ? ' soft' : ''}${active === i ? ' on' : ''}`} style={{ left: x, top: y }} />
+        }))}
+      </div>
       <div className="radar-axes">
         {axes.map((a, i) => {
           const ang = (i / n) * Math.PI * 2, s = Math.sin(ang), c = Math.cos(ang)
           const side = Math.abs(s) < 0.2 ? 'mid' : s > 0 ? 'right' : 'left'
           return (
-            <span key={i} className={`radar-l ${side}`} style={{ left: cx + (R + 10) * s, top: cy - (R + 10) * c - (c < -0.2 ? -8 : c > 0.2 ? 8 : 0) }} {...chartTip([a, ...series.map((x) => `${series.length > 1 ? `${x.label} ` : ''}${valueText(x.values[i], unit)}`)].join('　'))}>{a}</span>
+            <span key={i} className={`radar-l ${side}`} data-axis={i} style={{ left: cx + (R + 10) * s, top: cy - (R + 10) * c - (c < -0.2 ? -8 : c > 0.2 ? 8 : 0) }} {...chartTip([a, ...series.map((x) => `${series.length > 1 ? `${x.label} ` : ''}${valueText(x.values[i], unit)}`)].join('　'))}>{a}</span>
           )
         })}
       </div>

@@ -16,9 +16,10 @@ let dismissCurrent: (() => void) | undefined
 
 /**
  * nearest は、ポインタの下に吹き出しのある要素がないときに対象を選ぶ（散布図の近くの点、レーダーの面の中の項目など）。
- * 画面の座標を受け取り、data-chart-tip を持つ要素か null を返す。選ばれた要素には data-chart-on を付けてホバーと同じ強調にする
+ * 画面の座標を受け取り、data-chart-tip を持つ要素か null を返す。選ばれた要素には data-chart-on を付けてホバーと同じ強調にする。
+ * onTarget は、現在の対象要素が変わったときに通知する（レーダーの頂点など、別の要素も連動して強調するときに使う）
  */
-export function ChartTooltip({ children, inline = false, nearest }: { children: ReactNode; inline?: boolean; nearest?: (x: number, y: number) => HTMLElement | SVGElement | null }) {
+export function ChartTooltip({ children, inline = false, nearest, onTarget }: { children: ReactNode; inline?: boolean; nearest?: (x: number, y: number) => HTMLElement | SVGElement | null; onTarget?: (target: HTMLElement | SVGElement | null) => void }) {
   const Tag = inline ? 'span' : 'div'
   const [revision, setRevision] = useState(0)
   const [target, setTarget] = useState<HTMLElement | SVGElement | null>(null)
@@ -26,6 +27,8 @@ export function ChartTooltip({ children, inline = false, nearest }: { children: 
   const tip = useRef<HTMLSpanElement>(null)
   const dismissedFocus = useRef<HTMLElement | SVGElement | null>(null)
   const leaving = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const onTargetRef = useRef(onTarget)
+  onTargetRef.current = onTarget
   // nearest で選んだ対象（ポインタが要素の上にないので、mouseout ではなく移動で離脱を判断する）
   const near = useRef<HTMLElement | SVGElement | null>(null)
   const cancelLeave = () => clearTimeout(leaving.current)
@@ -40,6 +43,9 @@ export function ChartTooltip({ children, inline = false, nearest }: { children: 
     leaving.current = setTimeout(() => setTarget(focused()), 100)
   }
   useLayoutEffect(() => cancelLeave, [])
+  useLayoutEffect(() => {
+    onTargetRef.current?.(target)
+  }, [target])
   useLayoutEffect(() => {
     if (!target) return
     const close = () => {

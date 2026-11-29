@@ -260,6 +260,20 @@ it('グラフの吹き出しはフォーカスと更新に追随し、Escapeとr
     event(window, 'resize');
     expect(document.querySelector('[role=tooltip]')).toBeNull();
 });
+it('グラフの吹き出しはonTargetへ現在の対象を通知し、離脱・Escape・resizeでnullに戻す', () => {
+    const onTarget = vi.fn();
+    render(<ChartTooltip onTarget={onTarget}><button {...chartTip('値')}>確認</button></ChartTooltip>);
+    const btn = el('button');
+    expect(onTarget).toHaveBeenLastCalledWith(null);
+    event(btn, 'focusin');
+    expect(onTarget).toHaveBeenLastCalledWith(btn);
+    event(document, 'keydown', { key: 'Escape' });
+    expect(onTarget).toHaveBeenLastCalledWith(null);
+    event(btn, 'mouseover');
+    expect(onTarget).toHaveBeenLastCalledWith(btn);
+    event(window, 'resize');
+    expect(onTarget).toHaveBeenLastCalledWith(null);
+});
 it('高さの開閉は縮小設定で中身を外し、Expandableは長い中身だけを開く', () => {
     render(<Collapse open><button>内容</button></Collapse>);
     expect(host.textContent).toBe('内容');
