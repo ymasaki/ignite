@@ -2414,3 +2414,84 @@ test('BarList: ホバー外の行はフェードして薄くなり、行間や�
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect.poll(() => rows.nth(0).evaluate((el) => getComputedStyle(el).transitionProperty)).toBe('none')
 })
+
+test('セクション見出し: 左メニュー・詳細パネル・設定・検索候補で見出しとアイコンの左端がそろう', async ({ page }) => {
+  const diff = (a: number | null, b: number | null) => (a == null || b == null ? Infinity : Math.abs(a - b))
+
+  await open(page, 'list&open=p1')
+  const sideDiffs = await page.evaluate(() => {
+    const textLeft = (el: Element) => {
+      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) })
+      const t = w.nextNode()
+      if (!t) return null
+      const r = document.createRange()
+      r.selectNodeContents(t)
+      return r.getClientRects()[0]?.left ?? null
+    }
+    return [...document.querySelectorAll('.nav > .nav-h')].map((h) => {
+      const btn = h.nextElementSibling
+      const svg = btn?.querySelector('svg')
+      return { text: h.textContent, hLeft: textLeft(h), iconLeft: svg?.getBoundingClientRect().left ?? null }
+    })
+  })
+  expect(sideDiffs.length).toBeGreaterThan(0)
+  for (const d of sideDiffs) expect(diff(d.hLeft, d.iconLeft)).toBeLessThanOrEqual(1)
+
+  const detailOverview = await page.evaluate(() => {
+    const panel = document.querySelector('.panel')!
+    const sec = [...panel.querySelectorAll('.section')].find((s) => s.querySelector('.erow'))!
+    const head = sec.querySelector('.section-t')!
+    const ico = sec.querySelector('.erow .ico')!
+    const r = document.createRange()
+    r.selectNodeContents(head.firstChild!)
+    return {
+      hLeft: r.getClientRects()[0].left,
+      icoLeft: ico.getBoundingClientRect().left,
+      overflowX: panel.scrollWidth - panel.clientWidth,
+    }
+  })
+  expect(Math.abs(detailOverview.hLeft - detailOverview.icoLeft)).toBeLessThanOrEqual(1)
+  expect(detailOverview.overflowX).toBeLessThanOrEqual(1)
+
+  await page.locator('.panel').getByRole('tab', { name: /関連/ }).click()
+  const detailRelated = await page.evaluate(() => {
+    const sec = document.querySelector('.panel .section')!
+    const head = sec.querySelector('.section-t')!
+    const ico = sec.querySelector('.erow .ico')!
+    const r = document.createRange()
+    r.selectNodeContents(head.firstChild!)
+    return { hLeft: r.getClientRects()[0].left, icoLeft: ico.getBoundingClientRect().left }
+  })
+  expect(Math.abs(detailRelated.hLeft - detailRelated.icoLeft)).toBeLessThanOrEqual(1)
+
+  await open(page, 'settings')
+  const settingsCheck = await page.evaluate(() => {
+    const scroller = document.querySelector('.settings')!
+    const group = [...scroller.querySelectorAll('.setting-group')].find((g) => g.querySelector('.erow'))!
+    const h2 = group.querySelector('.setting-h h2')!
+    const av = group.querySelector('.setting-body .erow .av')!
+    const r = document.createRange()
+    r.selectNodeContents(h2.firstChild!)
+    return {
+      hLeft: r.getClientRects()[0].left,
+      avLeft: av.getBoundingClientRect().left,
+      overflowX: scroller.scrollWidth - scroller.clientWidth,
+    }
+  })
+  expect(Math.abs(settingsCheck.hLeft - settingsCheck.avLeft)).toBeLessThanOrEqual(1)
+  expect(settingsCheck.overflowX).toBeLessThanOrEqual(1)
+
+  await open(page, 'overview')
+  await page.getByRole('combobox', { name: '部品を探す' }).fill('ぼたん')
+  await expect(page.locator('.suggest .popover-body')).toBeVisible()
+  const suggestDiffs = await page.locator('.suggest .subhead').evaluateAll((heads) => heads.map((sh) => {
+    const t = sh.querySelector('.sh-t')!
+    const r = document.createRange()
+    r.selectNodeContents(t.firstChild!)
+    const row = sh.parentElement!.nextElementSibling!
+    const ico = row.querySelector('.ico')!
+    return { hLeft: r.getClientRects()[0].left, icoLeft: ico.getBoundingClientRect().left }
+  }))
+  expect(suggestDiffs.length).toBeGreaterThan(0)
+  for (const d of suggestDiffs) expect(Math.abs(d.hLeft - d.icoLeft)).toBeLessThanOrEqual(1)
+})

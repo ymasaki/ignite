@@ -4,6 +4,13 @@
 
 採用アプリは `npx ignite upgrade ./vendor/次の版.tgz`（[採用手順](docs/adopting.md#更新を取り込む)）でこの内容を確かめて取り込む。形式は [docs/releasing.md](docs/releasing.md)。
 
+## 1.27.0（2026-11-29）
+
+### 変更
+
+- セクション見出しの左端を、項目のホバー・選択の背景の外端ではなくアイコン・中身の左端にそろえる決まりを `docs/design/layout.md`・`docs/design/parts-layout.md` と監査（`audit/measure.ts`）に追加した。
+- `Section` と `SettingGroup`（`SettingBody`）の中の `EntityRow` はホバー・選択の背景だけを左右へ 8px 広げて先頭のアイコンを見出しの左端にそろえ、`SubHeading` の既定の左余白を 0px、`SideStatus`・`.side-foot` の左右余白を 24px にして左メニューのアイコン列にそろえた。公開 API やクラス名の変更はなく、採用アプリの対応は要らない（既存の画面で独自にずれていた見出しがあれば監査が検出する）。
+
 ## 1.26.1（2026-11-29）
 
 ### 修正

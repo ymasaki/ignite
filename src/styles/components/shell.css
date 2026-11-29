@@ -16,6 +16,7 @@
 .brand-txt small{font-size:var(--fs-11);font-weight:600;letter-spacing:.04em;color:var(--ink-3)}
 /* 項目の間に隙間を作らない（隙間でカーソルが矢印に戻り、なぞるとちらつくため） */
 .nav{position:relative;display:grid;padding:4px 12px 14px;border-bottom:1px solid var(--line)}
+/* セクション見出しは、選択・ホバーの背景の外端ではなく、項目のアイコンの左端（.nav button の左余白 12px）にそろえる */
 .nav-h{height:28px;padding:10px 12px 0;font-size:var(--fs-11);font-weight:600;line-height:18px;white-space:nowrap;color:var(--ink-3)}
 .side-min .nav-h{opacity:0}
 .nav button{position:relative;display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;text-align:left;color:var(--ink-2)}
@@ -33,7 +34,7 @@
 .side-set + .side-foot{margin-top:0}
 .side-set.joined{padding-bottom:0}
 /* 一番下の欄（最終更新・集計日など） */
-.side-foot{margin-top:auto;padding:14px 20px;border-top:1px solid var(--line);font-size:var(--fs-12);color:var(--ink-3)}
+.side-foot{margin-top:auto;padding:14px 24px;border-top:1px solid var(--line);font-size:var(--fs-12);color:var(--ink-3)}
 .side-scrim{display:none}
 /* 本文へ移る（スキップリンク）。Tab でフォーカスしたときだけ画面の左上に出す */
 .skip-link{position:fixed;left:8px;top:8px;z-index:var(--z-skip);padding:8px 12px;border-radius:8px;background:var(--solid);color:var(--on-solid);font-size:var(--fs-13);font-weight:700;transform:translateY(calc(-100% - 16px))}
@@ -90,7 +91,7 @@
 }
 
 /* 左メニューの下の状態の 1 行（SideStatus）。一番下の欄（.side-foot）と同じ位置・余白・文字 */
-.side-status{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding:14px 20px;border-top:1px solid var(--line);font-size:var(--fs-12);color:var(--ink-3);white-space:nowrap}
+.side-status{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding:14px 24px;border-top:1px solid var(--line);font-size:var(--fs-12);color:var(--ink-3);white-space:nowrap}
 .side-status.joined{margin-top:0;padding-top:8px;border-top:0} /* 上の「設定」と同じまとまり。線を引かず、間を詰める */
 .side-status-l{display:flex;animation:fadeIn .2s ease-out}
 .side-status b{font-weight:600;color:var(--ink-2);border-radius:6px;transition:color .3s,background .3s}

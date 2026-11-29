@@ -36,6 +36,11 @@
 .setting-key{min-width:24px;padding:0 6px;border:1px solid var(--line-2);border-radius:6px;background:var(--panel-2);font:inherit;font-size:var(--fs-12);line-height:20px;text-align:center;color:var(--ink-2)}
 /* まとまりの中の自由な中身（入力欄と送信のボタン、カードなど）。行と同じく上に線を引く */
 .setting-body{display:grid;gap:8px;padding:12px 0 8px;border-top:1px solid var(--line)}
+/* 設定のまとまりの中の行（EntityRow）も、押せる行と同じく背景だけ左右へ広げて先頭のアイコンを見出し（.setting-h）の左端にそろえる */
+.setting-body .erow:not(.lg){width:calc(100% + 16px);margin-inline:-8px}
+.setting-body :is(.suggest,.expand-body) .erow:not(.lg){width:100%;margin-inline:0}
+.setting-body .subhead.inset{padding-inline:var(--subhead-pl,0px) 0}
+.setting-body .suggest .subhead.inset{padding-inline:var(--subhead-pl,8px) 8px}
 .setting-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-height:34px;font-size:var(--fs-12);color:var(--ink-3)}
 .setting-note{margin-right:auto}
 /* テーマカラーの見本（実際の色の丸で選ぶ）。選んでいるものは枠と地で示す */

@@ -451,6 +451,73 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
     }
     buttonLabels()
 
+    const sectionHeadingAlignment = () => {
+      // 5 章: セクション見出しの左端は、項目のホバー・選択の背景の外端ではなくアイコン・中身の左端にそろえる
+      const textLeft = (el: Element) => {
+        const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) })
+        const t = w.nextNode()
+        if (!t) return null
+        const r = document.createRange()
+        r.selectNodeContents(t)
+        return r.getClientRects()[0]?.left ?? null
+      }
+      const headingLeft = (el: Element) => {
+        const tl = textLeft(el)
+        const first = el.firstElementChild
+        if (first && !first.matches('.section-c, .sh-t, .sh-c') && visible(first)) {
+          const fl = first.getBoundingClientRect().left
+          return tl == null ? fl : Math.min(fl, tl)
+        }
+        return tl
+      }
+      const rowLead = (row: Element) => {
+        const first = row.firstElementChild
+        return first && !first.classList.contains('er-b') && visible(first) ? first : null
+      }
+      const unindented = (el: Element, stop: Element) => {
+        for (let a = el.parentElement; a && a !== stop; a = a.parentElement) {
+          const cs = getComputedStyle(a)
+          if (parseFloat(cs.paddingLeft) > 0.5 || parseFloat(cs.marginLeft) > 0.5) return false
+        }
+        return true
+      }
+      const check = (heading: Element, hLeft: number | null, icon: Element | null) => {
+        if (hLeft == null || !icon) return
+        const iconLeft = icon.getBoundingClientRect().left
+        if (!near(hLeft, iconLeft)) {
+          out.push({ rule: 'セクション見出しの左端（5 章）', where: parentWho(heading), expected: `下のアイコンの左端 ${Math.round(iconLeft)}px にそろえる`, actual: `${Math.round(hLeft)}px` })
+        }
+      }
+      for (const h of document.querySelectorAll('.nav > .nav-h')) {
+        if (!visible(h) || h.closest('.side-min, [inert]') || parseFloat(getComputedStyle(h).opacity) < 0.5) continue
+        let next = h.nextElementSibling
+        while (next && !(next.tagName === 'BUTTON' && visible(next))) next = next.nextElementSibling
+        if (!next) continue
+        const icon = [...next.children].find((c) => !c.classList.contains('side-t') && visible(c)) || null
+        check(h, textLeft(h), icon)
+      }
+      for (const [wrapSel, headSel, titleSel] of [['.section', ':scope > .section-h', '.section-t'], ['.setting-group', ':scope > .setting-h', 'h2']] as const) {
+        for (const box of document.querySelectorAll(wrapSel)) {
+          if (!visible(box) || box.closest('[inert]')) continue
+          const head = box.querySelector(headSel)?.querySelector(titleSel)
+          if (!head || !visible(head)) continue
+          const row = [...box.querySelectorAll('.erow:not(.lg):not(.branch)')].find((r) => visible(r) && !r.closest('.popover-body, .expand-body, .chain') && unindented(r, box) && rowLead(r))
+          if (row) check(head, headingLeft(head), rowLead(row))
+        }
+      }
+      for (const sh of document.querySelectorAll('.subhead')) {
+        if (!visible(sh) || sh.closest('[inert]')) continue
+        const parent = sh.parentElement
+        const anchor = parent && parent.getAttribute('aria-hidden') === 'true' && parent.children.length === 1 ? parent : sh
+        const next = anchor.nextElementSibling
+        if (!next || !next.matches('.erow:not(.branch)') || !visible(next) || next.closest('.chain')) continue
+        const lead = sh.firstElementChild
+        const hLeft = lead && !lead.matches('.sh-t, .sh-c') && visible(lead) ? lead.getBoundingClientRect().left : textLeft(sh.querySelector('.sh-t') || sh)
+        check(sh, hLeft, rowLead(next))
+      }
+    }
+    sectionHeadingAlignment()
+
     return out
   }, args)
 }

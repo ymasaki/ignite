@@ -5,10 +5,16 @@
 .section-h{display:flex;align-items:center;justify-content:space-between;margin:18px 0 8px;padding-bottom:6px;border-bottom:2px solid var(--pri-soft-2);font-size:var(--fs-14);font-weight:700}
 .section-t{margin:0;font:inherit}
 .section-c{margin-left:6px;font-size:var(--fs-12);font-weight:400;color:var(--ink-3)}
+/* まとまりの中の行（EntityRow）は、ホバー・選択の背景だけ左右へ 8px 広げ、先頭のアイコン・顔を見出し（.section-h）の左端にそろえる */
+.section .erow:not(.lg){width:calc(100% + 16px);margin-inline:-8px}
+.section :is(.suggest,.expand-body) .erow:not(.lg){width:100%;margin-inline:0}
+.section > .chain{padding-left:0}
 
-/* 一覧の中の小見出し。.inset は行（.erow）と左端をそろえる */
-.subhead{display:flex;align-items:center;gap:6px;padding:10px 2px 4px var(--subhead-pl,2px);font-size:var(--fs-12);font-weight:700;color:var(--ink-2)} /* 左の余白は置き場所で変えられる（--subhead-pl） */
+/* 一覧の中の小見出し。既定はまとまりの左端にそろえ、.inset は余白 8px の行（.erow）のアイコンの左端にそろえる */
+.subhead{display:flex;align-items:center;gap:6px;padding:10px 0 4px var(--subhead-pl,0px);font-size:var(--fs-12);font-weight:700;color:var(--ink-2)} /* 左の余白は置き場所で変えられる（--subhead-pl） */
 .subhead.inset{padding:8px 8px 4px var(--subhead-pl,8px)}
+.section .subhead.inset{padding-inline:var(--subhead-pl,0px) 0}
+.section .suggest .subhead.inset{padding-inline:var(--subhead-pl,8px) 8px}
 .subhead .sh-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .subhead .sh-t button:hover{color:var(--pri-ink)}
 .subhead .sh-t button:active{color:var(--link-press)}
@@ -74,11 +80,11 @@
 .lscreen-list.comparison{width:100%}
 
 /* まとまり（Section）を横に並べ、縦の線で区切る。線は置き場所で --section-divider に 0 を入れると消せる（折り返して積むときなど）。
-   上限を超えた行の「ほか N行」（まとまりの直下の LinkButton）は、行（.erow）の文字の左端にそろえる */
+   上限を超えた行の「ほか N行」（まとまりの直下の LinkButton）は、見出しと行（.erow）のアイコンの左端にそろえる */
 .section-cols > .section{margin:0;padding:0 16px;border-left:var(--section-divider,1px solid var(--line));min-width:0}
 .section-cols > .section:first-child{border-left:0}
 .section-cols .section-h{margin-top:14px}
-.section-cols > .section > .linkbtn{display:block;padding:2px 8px 6px}
+.section-cols > .section > .linkbtn{display:block;padding:2px 0 6px}
 
 /* 内容の面（Board）の中身。ListScreen などの全面に敷く部品の基準になる */
 .view{position:relative;flex:1;min-height:0}

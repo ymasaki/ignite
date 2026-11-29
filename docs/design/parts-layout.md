@@ -1,7 +1,7 @@
 # Ignite デザインシステム：部品：枠・配置・動き
 
 <!-- 読むとき: 画面の枠・面・まとまり・詰め方・動きの部品、見出しの段、状態で表示が変わる部品を使う・足す・直すとき -->
-<!-- 見直した日: 2026-11-28 -->
+<!-- 見直した日: 2026-11-29 -->
 
 [DESIGN.md](../../DESIGN.md) の 7 章。層・原則・文言など全体の決まりと章の一覧は DESIGN.md にある。
 
@@ -15,14 +15,15 @@
 | `Board` / `DashboardScreen` | `Layout.tsx` / `layout.css` | 内容の 1 枚の面 / ダッシュボードの型（中をスクロールする。送ると上端を送った量に合わせて最大 28px ぼかし、カードを KPI の帯の下で断ち切らずに溶かして消す）。`AppShell` の `children` に置く。`panel` の有無によらず余白は同じ |
 | `ScrollBar` | `ScrollBar.tsx` / `scrollbar.css` | タッチ端末（`pointer: coarse`）でコンテンツが縦にはみ出すとき、右端へ細いバーを重ねて出し、つまみのドラッグでも送れる（デスクトップでは何も描かない）。`ListScreen`・`DashboardScreen`・`SettingsScreen`・`AuthScreen` に標準で付き、独自のスクロール枠には `target` を渡して兄弟に置く |
 | `ListScreen` / `ScreenBar` | `Layout.tsx` / `layout.css` | 一覧の画面の型（`Board` の中に置く） / 内容の枠の上の絞り込みの帯（余白と間は `--bar-*` で窓に合わせて詰める。詰める順番は中に `FitBar` を置く。画面ごとに帯を作らない） |
-| `Section` / `SubHeading` / `KeyValues` / `Prose` / `Crumbs` | 同上 | まとまりの見出し（下に薄い青の線、`count` で件数。既定は `h3`、画面の直下に置くときは `level={2}`）/ まとまりの中の小見出し（線なし）/ 「ラベル：値」の 2 列 / 人が書いた本文 / パンくず（`name` は読み上げ名。`.crumbs.inline` は文中に 1 行で置く。`current` で今いる場所を最後に押せない形で添える。設定の画面から開いた画面（管理設定など）の上に置き、元の画面へ戻れるようにする）。まとまりを横に並べるときは `.section-cols`（間の線は `--section-divider`）、小見出しの左の余白は置き場所で `--subhead-pl`。見出しの使い分けは下の「見出しの段」 |
+| `Section` / `SubHeading` / `KeyValues` / `Prose` / `Crumbs` | 同上 | まとまりの見出し（下に薄い青の線、`count` で件数。既定は `h3`、画面の直下に置くときは `level={2}`。中の `EntityRow` は背景だけ左右へ 8px 広げて先頭のアイコンを見出し左端にそろえる）/ まとまりの中の小見出し（線なし。既定の左余白は 0px、`inset` は 8px、まとまりの中では 0px）/ 「ラベル：値」の 2 列 / 人が書いた本文 / パンくず（`name` は読み上げ名。`.crumbs.inline` は文中に 1 行で置く。`current` で今いる場所を最後に押せない形で添える。設定の画面から開いた画面（管理設定など）の上に置き、元の画面へ戻れるようにする）。まとまりを横に並べるときは `.section-cols`（間の線は `--section-divider`）、小見出しの左の余白は置き場所で `--subhead-pl`。見出しの使い分けは下の「見出しの段」 |
 | `Notice` / `EmptyState` | 同上 | 普段と違う状態の知らせ（既定は `--warn` の帯、`tone` で `danger`・`ok`・`info`。`warn` 以外はアイコンが付く。`info` は主要色にせず灰色（赤のスキンで危険の知らせと見分けられなくなるため）。1 文 32 字まで）/ 該当なし（`title` ありは画面いっぱいの案内） |
 | `DangerZone` / `DangerRow` | `Danger.tsx` / `danger.css` | 取り消せない操作をまとめて隔離する枠。上端の斜線ハザード帯・三角の警告アイコン・角丸 10px の危険色の枠を持ち、中に `DangerRow` で操作名・補足と危険ボタンを並べる。見出しの `level` は既定 2（詳細パネルや `h2` の見出しの下では 3） |
 | `CollapseInline` | `Motion.tsx` / `motion.css` | 帯の中の操作を、中身の実際の幅でなめらかに出し入れする（`Collapse` の横向き） |
 | `Skeleton` / `Appear` / `Collapse` / `AnimatedList` / `RollingNumber` / `Expandable` | `Motion.tsx` / `motion.css` | 6 章の動き。`Skeleton` の `variant`: `compact`（一覧の中の短い読み込み）/ `row`（顔と 1 行の読み込み） |
 | `RollingWord` / `WaveText` | `Motion.tsx` / `motion.css` | 数字でない短い語の入れ替え（「保存中」→「保存しました」など。前の語を上へ、新しい語を下から回して入れ、幅も動かす。数字は `RollingNumber`）/ 待ちの文（「読み込んでいます」。太さは変えず、落ち着いた文字の上を主要色の淡い光が左から右へなめらかに流れ続ける。`role="status"`。領域の読み込みは `Skeleton` で、これは文だけで待ちを伝える場所に 1 つだけ） |
-| `SideStatus` / `SideAccount` / `SideIconButton` | `Shell.tsx` / `shell.css` | 左メニューの下の状態の 1 行（最終同期など。`state` で更新中・更新済みを見出しと入れ替え、畳むとアイコンと吹き出し。「更新しました」はしばらくで消え、動きを減らす設定でも薄れさせずに同じ時間だけ見せる）/ 一番下のアカウントの欄（`EntityRow` を置く）/ 畳んだ列のアイコンのボタン（高さは `SIDE_ICON_SIZE`。`useFitCount` と `fitSlots` で入る数だけ並べ、残りは「+N」） |
-| `AppShell` / `Brand` / `SideNav` | `Shell.tsx` / `shell.css` | アプリの枠。領域で組む（5 章の手順 1）: `side`（左メニューの中身。`close` と畳み方の状態を受け取る）・`foot`（一番下の欄。畳むと出さない）・`collapse`（渡すとアイコンの列に畳める。つまみ・`[` キー・動きは枠が持つ）・`title` / `titleAfter`・`search` / `tools`（ヘッダーの右。860px 以下で検索は入らないときだけ 2 段目へ。検索欄がなければ範囲選択を詰めて道具を 1 段目の右端に保つ。狭いと道具の `data-fit="extra"` を落とす）・`actions`（詰めない右の要素）・`aux`（補助の帯。低い横長で出さない）・`band`・`children`（主役）・`panel`（詳細パネル。`id` は中身の別、`peek` は畳んだときの 1 行。中から `useShell().revealMain()` で畳む。`pinned` で閉じない常時表示、`resize` で境目をドラッグして幅を変える。振る舞いは [responsive.md](responsive.md) の「重ねた周りの枠」と「区切りの値」）・`sizes`（寸法）。600px 以下で左メニューを引き出しに（影は開いているときだけ。左へ払う・Esc で閉じる。中の一覧・ポップオーバーが先に Esc を受けたら閉じない）し、メニューのボタンと画面名を 1 つのボタンにまとめる、詳細パネルを詰める・左メニューを畳む・重ねるは `shellLayout`（窓の幅と寸法から決める純粋な関数）。ヘッダーの高さは右に操作がなくても `--control-h` の段にそろえる / 左メニューの一番上（`onClick` で押せる。名前は畳むと消える）/ 左メニューの項目（選んでいる項目は `aria-current="page"`、`collapsed` で名前を吹き出しに。選択中の地は選んだ項目にその場で付け、項目の間をスライドさせない（左メニューは何度も押すので動きがうるさい）。項目の `group` でまとまりの見出しを出す。畳むと文字だけ消し、項目の位置は動かさない） |
+| `SideStatus` / `SideAccount` / `SideIconButton` | `Shell.tsx` / `shell.css` | 左メニューの下の状態の 1 行（最終同期など。左右余白 24px で項目のアイコン左端にそろえる。`state` で更新中・更新済みを見出しと入れ替え、畳むとアイコンと吹き出し。「更新しました」はしばらくで消え、動きを減らす設定でも薄れさせずに同じ時間だけ見せる）/ 一番下のアカウントの欄（`EntityRow` を置く）/ 畳んだ列のアイコンのボタン（高さは `SIDE_ICON_SIZE`。`useFitCount` と `fitSlots` で入る数だけ並べ、残りは「+N」） |
+| `AppShell` | `Shell.tsx` / `shell.css` | アプリの枠。領域で組む（5 章の手順 1）: `side`（左メニューの中身。`close` と畳み方の状態を受け取る）・`foot`（一番下の欄。畳むと出さない）・`collapse`（渡すとアイコンの列に畳める。つまみ・`[` キー・動きは枠が持つ）・`title` / `titleAfter`・`search` / `tools`（ヘッダーの右。860px 以下で検索は入らないときだけ 2 段目へ。検索欄がなければ範囲選択を詰めて道具を 1 段目の右端に保つ。狭いと道具の `data-fit="extra"` を落とす）・`actions`（詰めない右の要素）・`aux`（補助の帯。低い横長で出さない）・`band`・`children`（主役）・`panel`（詳細パネル。`id` は中身の別、`peek` は畳んだときの 1 行。中から `useShell().revealMain()` で畳む。`pinned` で閉じない常時表示、`resize` で境目をドラッグして幅を変える。振る舞いは [responsive.md](responsive.md) の「重ねた周りの枠」と「区切りの値」）・`sizes`（寸法）。600px 以下で左メニューを引き出しに（影は開いているときだけ。左へ払う・Esc で閉じる。中の一覧・ポップオーバーが先に Esc を受けたら閉じない）し、メニューのボタンと画面名を 1 つのボタンにまとめる。詳細パネルを詰める・左メニューを畳む・重ねるは `shellLayout`（窓の幅と寸法から決める純粋な関数）。ヘッダーの高さは右に操作がなくても `--control-h` の段にそろえる |
+| `Brand` / `SideNav` | 同上 | 左メニューの一番上（`onClick` で押せる。名前は畳むと消える）/ 左メニューの項目（選んでいる項目は `aria-current="page"`、`collapsed` で名前を吹き出しに。選択中の地は選んだ項目にその場で付け、項目の間をスライドさせない（左メニューは何度も押すので動きがうるさい）。項目の `group`（`.nav-h`）でまとまりの見出しを項目のアイコン左端（24px）にそろえて出し、畳むと文字だけ消し項目の位置は動かさない） |
 
 ### 見出しの段
 

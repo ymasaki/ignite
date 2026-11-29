@@ -168,3 +168,40 @@ test('回る数字の桁が字を切るのを拾い、収まる桁・消えて�
   const cut = (await measure(page, args)).filter((f) => f.expected === '数字の字が桁の枠に収まる')
   expect(cut.map((f) => f.where)).toEqual(['body > span.roll.cut'])
 })
+
+test('セクション見出しの左端が下のアイコンにそろっていない違反を検出し、そろう構成は通す', async ({ page }) => {
+  await page.setContent(`<style>
+    body{margin:0;font-size:16px}
+    .nav,.section,.setting-group,.suggest{width:240px}
+    .nav-h{display:block;height:24px}
+    .nav button,.erow{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:8px 12px;border:0;background:none;font:inherit}
+    .erow{padding:7px 8px}
+    .ic{display:block;flex:none;width:18px;height:18px}
+    .section-h,.setting-h{display:flex;align-items:center}
+    .section-t,.setting-h h2,.sh-t{margin:0;font:inherit}
+    .subhead{display:flex;align-items:center;padding:8px 0 4px 2px}
+    .subhead.inset{padding-left:6px}
+    .align-nav .nav-h{padding-left:12px}
+    .align-section .erow{width:calc(100% + 16px);margin-inline:-8px}
+    .align-section .subhead{padding-left:0}
+    .align-suggest .subhead.inset{padding-left:8px}
+  </style>
+    <div class="nav bad-nav"><span class="nav-h">基礎</span><button type="button"><span class="ic"></span><span class="side-t">色</span></button></div>
+    <div class="nav align-nav"><span class="nav-h">基礎</span><button type="button"><span class="ic"></span><span class="side-t">色</span></button></div>
+    <section class="section bad-sec"><div class="section-h"><h3 class="section-t">更新の記録</h3></div><div class="erow"><span class="ic"></span><span class="er-b">行</span></div></section>
+    <section class="section align-section"><div class="section-h"><h3 class="section-t">更新の記録</h3></div><div class="erow"><span class="ic"></span><span class="er-b">行</span></div></section>
+    <section class="setting-group bad-set"><div class="setting-h"><h2>開発者</h2></div><div class="setting-body"><div class="erow"><span class="ic"></span><span class="er-b">人</span></div></div></section>
+    <section class="setting-group align-section"><div class="setting-h"><h2>開発者</h2></div><div class="setting-body"><div class="erow"><span class="ic"></span><span class="er-b">人</span></div></div></section>
+    <div class="bad-sub"><div class="subhead"><span class="sh-t">メモ</span></div><div class="erow"><span class="ic"></span><span class="er-b">行</span></div></div>
+    <div class="align-section"><div class="subhead"><span class="sh-t">メモ</span></div><div class="erow"><span class="ic"></span><span class="er-b">行</span></div></div>
+    <div class="suggest bad-sug"><div aria-hidden="true"><div class="subhead inset"><span class="sh-t">部品</span></div></div><div class="erow"><span class="ic"></span><span class="er-b">Button</span></div></div>
+    <div class="suggest align-suggest"><div aria-hidden="true"><div class="subhead inset"><span class="sh-t">部品</span></div></div><div class="erow"><span class="ic"></span><span class="er-b">Button</span></div></div>`)
+  const align = (await measure(page, args)).filter((f) => f.rule === 'セクション見出しの左端（5 章）').map((f) => f.where)
+  expect(align).toEqual([
+    'div.nav.bad-nav > span.nav-h',
+    'div.section-h > h3.section-t',
+    'div.setting-h > h2',
+    'div.bad-sub > div.subhead',
+    'div > div.subhead.inset',
+  ])
+})
