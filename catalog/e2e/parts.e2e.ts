@@ -177,29 +177,47 @@ test('DatePicker: 矢印と PageDown で動かし、Enter で選んでボタン�
   await expect(btn).toBeFocused()
 })
 
-test('DatePicker: 月を送ると日付と見出しを送った向きから短く寄せ、キーの移動ではフォーカスを保つ', async ({ page }) => {
+test('DatePicker: 月を送ると日付を表の幅でスライドさせ、見出しの数字を回し、キーの移動ではフォーカスを保つ', async ({ page }) => {
   await open(page, 'forms')
   await page.getByRole('button', { name: /^期限/ }).click()
-  const body = page.getByRole('grid').locator('tbody')
-  const moves = () => body.evaluate((el) => el.getAnimations().map((a) => String(((a.effect as KeyframeEffect).getKeyframes()[0] as { transform?: string }).transform)))
-  await expect.poll(moves).toEqual([])
+  const grid = page.getByRole('grid')
+  const box = page.locator('.cal-grid')
+  // 本物の日付（入ってくる側）と前の月の写し（出ていく側）の動きの始まりと終わり
+  const moves = () => box.evaluate((el) => ({
+    in: el.querySelector('table:not(.cal-ghost) tbody')!.getAnimations().map((a) => String(((a.effect as KeyframeEffect).getKeyframes()[0] as { transform?: string }).transform)),
+    out: [...el.querySelectorAll('.cal-ghost tbody')].flatMap((b) => b.getAnimations().map((a) => String(((a.effect as KeyframeEffect).getKeyframes().at(-1) as { transform?: string }).transform))),
+  }))
+  const still = { in: [], out: [] }
+  await expect.poll(moves).toEqual(still)
+  // 開くときの動き（popIn）を終えてから測る
+  await page.locator('.datepicker .popover-body').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  const before = await box.boundingBox()
   await page.getByRole('button', { name: '次の月' }).click()
-  expect(await moves()).toEqual(['translateX(6px)'])
+  expect(await moves()).toEqual({ in: ['translateX(100%)'], out: ['translateX(-100%)'] })
+  // 送っている間も外枠の大きさは変わらず、写しは読み上げ・キー操作の対象にならない
+  expect(await box.boundingBox()).toEqual(before)
+  await expect(grid).toHaveCount(1)
+  await expect(page.locator('.cal-ghost')).toHaveAttribute('aria-hidden', 'true')
+  await expect(page.locator('.cal-ghost [tabindex]')).toHaveCount(0)
+  await expect(page.locator('.cal-head .roll-sr')).toHaveText(['2026', '11'])
+  // 途中で押し直しても写しは 1 枚だけ。終われば消える
   await page.getByRole('button', { name: '前の月' }).click()
-  expect((await moves()).at(-1)).toBe('translateX(-6px)')
+  expect(await moves()).toEqual({ in: ['translateX(-100%)'], out: ['translateX(100%)'] })
+  await expect(page.locator('.cal-ghost')).toHaveCount(0)
+  await expect(page.locator('.cal-head .roll-sr')).toHaveText(['2026', '10'])
   // 同じ月の中の移動は動かさず、月をまたいだキー操作でもフォーカスは日付に残る
   await page.getByRole('button', { name: '2026年10月15日 木曜日', exact: true }).focus()
-  await expect.poll(moves).toEqual([])
   await page.keyboard.press('ArrowRight')
-  expect(await moves()).toEqual([])
+  expect(await moves()).toEqual(still)
   await page.keyboard.press('PageDown')
-  expect(await moves()).toEqual(['translateX(6px)'])
+  expect((await moves()).in).toEqual(['translateX(100%)'])
   await expect(page.getByRole('button', { name: '2026年11月16日 月曜日', exact: true })).toBeFocused()
   // 動きを減らす設定では動かさない
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await expect.poll(moves).toEqual([])
+  await expect.poll(moves).toEqual(still)
   await page.getByRole('button', { name: '次の月' }).click()
-  expect(await moves()).toEqual([])
+  expect(await moves()).toEqual(still)
+  await expect(page.locator('.cal-ghost')).toHaveCount(0)
 })
 
 test('NumberField: 全角の数字を読み、離すと上限へ収め、↑↓ で増減する', async ({ page }) => {
