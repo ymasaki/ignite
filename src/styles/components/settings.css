@@ -44,8 +44,9 @@
 .setting-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-height:34px;font-size:var(--fs-12);color:var(--ink-3)}
 .setting-note{margin-right:auto}
 /* テーマカラーの見本（実際の色の丸で選ぶ）。選んでいるものは枠と地で示す */
+/* 色の丸（18px）は端の半円と同心（外から縦横とも 8px）。文字側は丸い端で欠ける面積ぶん 0.21r（r=17 で約 4px）足す（DESIGN.md 4 章「形」） */
 .swatches{display:flex;flex-wrap:wrap;gap:8px}
-.swatch{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px 0 8px;border:1px solid var(--line-2);border-radius:99px;background:var(--panel);font-size:var(--fs-13);color:var(--ink-2)}
+.swatch{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 16px 0 7px;border:1px solid var(--line-2);border-radius:99px;background:var(--panel);font-size:var(--fs-13);color:var(--ink-2)}
 .swatch:hover{background:var(--hover)}
 .swatch{transition:var(--press-back)}
 .swatch:active{background:var(--press);scale:var(--press-scale)}

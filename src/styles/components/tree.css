@@ -80,9 +80,10 @@
 .canvas-stage.lod .tree-card .tc-title{font-size:var(--fs-20)}
 
 /* ---------- 丸い節（TreePill）。枠はツリーの線と同じ色 ---------- */
-.tree-pill{position:relative;z-index:1;display:inline-flex;align-items:center;gap:8px;max-width:100%;height:36px;padding:4px 12px 4px 4px;
+/* 先頭の丸（顔アイコン 26px）は端の半円と同心（外から縦横とも 5px）。文字側は丸い端で欠ける面積ぶん 0.21r（r=18 で約 4px）足して 16px（DESIGN.md 4 章「形」） */
+.tree-pill{position:relative;z-index:1;display:inline-flex;align-items:center;gap:8px;max-width:100%;height:36px;padding:4px 16px 4px 4px;
   background:var(--panel);border:1px solid var(--edge);border-radius:99px;text-align:left;color:var(--ink);transition:opacity .24s ease-out,background .16s,border-color .16s}
-.tree-pill:not(:has(.tp-lead)){padding-left:12px}
+.tree-pill:not(:has(.tp-lead)){padding-left:16px}
 .tree-pill .tp-lead{display:inline-flex;flex:none}
 .tree-pill .tp-text{display:flex;flex-direction:column;min-width:0;line-height:1.25}
 .tree-pill .tp-label{overflow:hidden;font-size:var(--fs-11);color:var(--ink-3);text-overflow:ellipsis;white-space:nowrap}

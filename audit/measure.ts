@@ -317,6 +317,44 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
     }
     typographyAndRadius()
 
+    const pillInset = () => {
+      // 4 章: 角丸が高さの半分の横長の部品は、端に置いた丸いもの（顔アイコン・色の丸・×）を端の半円と同心にする（外枠からの横と縦の距離をそろえる）
+      const half = (el: Element, h: number) => {
+        const rad = getComputedStyle(el).borderTopLeftRadius
+        return rad.endsWith('%') ? parseFloat(rad) >= 50 : parseFloat(rad) >= h / 2 - 0.5
+      }
+      /** 端の子から 1 つだけの子をたどり、正方形で角丸が半分以上のもの */
+      const round = (start: Element | null) => {
+        for (let el = start; el; el = el.children.length === 1 ? el.children[0] : null) {
+          const r = el.getBoundingClientRect()
+          if (r.height >= 12 && Math.abs(r.width - r.height) <= 1 && half(el, r.height)) return el
+        }
+        return null
+      }
+      const textBeside = (el: Element, dir: 'previousSibling' | 'nextSibling') => {
+        for (let n = el[dir]; n; n = n[dir]) if (n.nodeType === Node.TEXT_NODE && n.textContent?.trim()) return true
+        return false
+      }
+      for (const pill of document.querySelectorAll('body *')) {
+        if (!visible(pill) || pill.closest('svg, canvas, #boot') || !pill.firstElementChild) continue
+        const p = pill.getBoundingClientRect()
+        if (p.width <= p.height + 4 || !half(pill, p.height)) continue
+        const ends = [
+          !textBeside(pill.firstElementChild, 'previousSibling') && pill.firstElementChild,
+          pill.lastElementChild !== pill.firstElementChild && !textBeside(pill.lastElementChild!, 'nextSibling') && pill.lastElementChild,
+        ]
+        for (const end of ends) {
+          const dot = end ? round(end) : null
+          if (!dot) continue
+          const d = dot.getBoundingClientRect()
+          const side = Math.min(d.left - p.left, p.right - d.right)
+          const top = d.top - p.top
+          if (Math.abs(side - top) > 1) out.push({ rule: '丸い部品の余白（4 章）', where: `${who(pill)} > ${who(dot)}`, expected: `端の半円と同心（横 ${Math.round(top * 10) / 10}px）`, actual: `横 ${Math.round(side * 10) / 10}px・縦 ${Math.round(top * 10) / 10}px` })
+        }
+      }
+    }
+    pillInset()
+
     const paintedCorners = () => {
       // 4 章: 角丸の枠の角を、中の子要素が四角い地で塗りつぶしていないか。角から 1.5px 内側の点にある要素から枠までたどる
       const CORNERS = [

@@ -202,4 +202,28 @@ describe('描画監査の境界と例外', () => {
         button.setAttribute('data-no-tip', '');
         expect(await run()).toEqual([]);
     });
+    it('丸い部品の端の丸が半円と同心かを測り、文字の後ろの丸と丸くない部品は見ない', async () => {
+        document.body.innerHTML = '<span class="pill" style="border-radius:99px"><span class="lead"><i class="dot" style="border-radius:50%"></i></span><b>名前</b><i class="x" style="border-radius:99px"></i></span>';
+        box('.pill', 0, 0, 120, 36);
+        box('.lead', 9, 5, 26, 26);
+        box('.dot', 9, 5, 26, 26);
+        box('b', 40, 9, 60, 18);
+        box('.x', 98, 10, 16, 16);
+        // 先頭の丸は横 9・縦 5 でずれ、末尾の × は横 6・縦 10 でずれる
+        expect((await run()).map(f => [f.rule, f.where, f.actual])).toEqual([
+            ['丸い部品の余白（4 章）', 'span.pill > i.dot', '横 9px・縦 5px'],
+            ['丸い部品の余白（4 章）', 'span.pill > i.x', '横 6px・縦 10px'],
+        ]);
+        box('.lead', 5, 5, 26, 26);
+        box('.dot', 5, 5, 26, 26);
+        box('.x', 94, 10, 16, 16);
+        expect(await run()).toEqual([]);
+        // 文字の後ろに続く丸（文の途中の印）と、角丸が半分に満たない枠は対象外
+        document.body.innerHTML = '<span class="pill" style="border-radius:99px">名前<i class="x" style="border-radius:99px"></i></span><span class="box" style="border-radius:10px"><i class="dot" style="border-radius:50%"></i></span>';
+        box('.pill', 0, 0, 120, 36);
+        box('.x', 112, 10, 16, 16);
+        box('.box', 0, 50, 120, 34);
+        box('.dot', 2, 58, 18, 18);
+        expect(await run()).toEqual([]);
+    });
 });

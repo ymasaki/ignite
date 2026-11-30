@@ -13,7 +13,8 @@
 .tag.link:active{box-shadow:var(--shadow-1);scale:var(--press-scale)}
 
 /* × で取り消せるタグ（絞り込みの差分・検索の絞り込み）。.strong は検索の絞り込み */
-.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 6px 2px 10px;border-radius:99px;background:var(--pri-soft);color:var(--pri-ink);font-size:var(--fs-12);animation:chipIn .24s var(--ease-spring)}
+/* 末尾の ×（16px）は端の半円と同心（外から縦横とも 3px）。文字側は丸い端で欠ける面積ぶん 0.21r（r=11 で約 2px）足す（DESIGN.md 4 章「形」） */
+.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 3px 2px 12px;border-radius:99px;background:var(--pri-soft);color:var(--pri-ink);font-size:var(--fs-12);animation:chipIn .24s var(--ease-spring)}
 @keyframes chipIn{from{opacity:0;transform:scale(.88)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){.chip{animation:none}}
 .chip.has-lead{padding-left:4px}
