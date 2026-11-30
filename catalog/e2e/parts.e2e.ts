@@ -1134,6 +1134,52 @@ test('常時表示の詳細: ×を出さずに並べ続け、重ねる幅では�
   await expect(drawer.locator('.drawer-peek-open')).toBeVisible()
 })
 
+test('詳細の幅: ドラッグ中につまみが消えても・放したことが届かなくても、ドラッグ中の状態が残らない', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/?nav=list&open=p1')
+  await expect(page.locator('.pslot .panel .prof-n')).toBeVisible({ timeout: 30000 })
+  await page.waitForFunction(() => document.querySelector('.pslot')!.getAnimations({ subtree: true }).every((a) => a.playState === 'finished'))
+  const app = page.locator('.app')
+  const handle = page.getByRole('separator', { name: '詳細の幅' })
+  const grab = async () => {
+    const box = (await handle.boundingBox())!
+    const x = box.x + box.width / 2, y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x - 40, y, { steps: 4 })
+    await expect(app).toHaveClass(/panel-resizing/)
+    return { x, y }
+  }
+  // 1) ドラッグ中に窓が狭まり、詳細が重ねる表示に変わってつまみが消える → 放して窓を戻しても残らない
+  await grab()
+  await page.setViewportSize({ width: 700, height: 900 })
+  await expect(handle).toHaveCount(0)
+  await expect(app).not.toHaveClass(/panel-resizing/)
+  await page.mouse.up()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(handle).toBeVisible()
+  await expect(app).not.toHaveClass(/panel-resizing/)
+  expect(await app.evaluate((el) => getComputedStyle(el).cursor)).not.toBe('col-resize')
+  // 2) 窓の外で放して pointerup が届かず、ボタンを離した状態の移動だけが来る → そこで終わる
+  await page.waitForFunction(() => document.querySelector('.pslot')!.getAnimations({ subtree: true }).every((a) => a.playState === 'finished'))
+  const { x, y } = await grab()
+  await handle.evaluate((el, [cx, cy]) => {
+    for (const p of [...document.querySelectorAll('*')].filter((n) => n.hasPointerCapture?.(1))) p.releasePointerCapture(1)
+    el.ownerDocument.body.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, isPrimary: true, pointerType: 'mouse', buttons: 0, clientX: cx - 60, clientY: cy, bubbles: true }))
+  }, [x, y])
+  await expect(app).not.toHaveClass(/panel-resizing/)
+  await page.mouse.up()
+  // 3) ドラッグ中に窓がフォーカスを失う → 終わる
+  await grab()
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await expect(app).not.toHaveClass(/panel-resizing/)
+  await page.mouse.up()
+  // 終わった後の移動で幅は変わらない
+  const w0 = await handle.getAttribute('aria-valuenow')
+  await page.mouse.move(x - 200, y, { steps: 4 })
+  await expect(handle).toHaveAttribute('aria-valuenow', w0!)
+})
+
 test('詳細の幅: 境目をドラッグすると広がり、最低幅より狭くならず、主役に 400px を残し、キー・吹き出し・非制御も動く', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/?nav=list&open=p1')

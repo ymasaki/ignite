@@ -448,26 +448,49 @@ export function AppShell({ side, foot, collapse, title, titleAfter, search, tool
     if (!controlled) setInnerWidth(next)
     resizeObj?.onChange?.(next)
   }
+  // ドラッグの後始末。つまみ自身の pointerup だけに頼ると、ドラッグ中につまみが消える（重ねる表示へ切り替わる・パネルを閉じる）・
+  // キャプチャが外れる・窓の外で放すときに解除が届かず、枠に残る resizing（col-resize のカーソル）が画面を移っても残る
+  const stopResize = useRef<(() => void) | null>(null)
   const onHandleDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
     e.preventDefault()
+    stopResize.current?.()
     const el = e.currentTarget
-    el.setPointerCapture(e.pointerId)
+    const id = e.pointerId
+    el.setPointerCapture(id)
     const startX = e.clientX
     const startW = layout.panelW
     setResizing(true)
-    // パネルは右にあるので、境目を左へ動かすと広がる
-    const move = (ev: PointerEvent) => setWidth(startW + startX - ev.clientX)
-    const up = () => {
-      setResizing(false)
-      el.removeEventListener('pointermove', move)
-      el.removeEventListener('pointerup', up)
-      el.removeEventListener('pointercancel', up)
+    // パネルは右にあるので、境目を左へ動かすと広がる。キャプチャが外れても窓で受けて追い続ける
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return
+      // 押していない移動（窓の外で放して戻った等）は終わりとみなす
+      if (!(ev.buttons & 1)) return stop()
+      setWidth(startW + startX - ev.clientX)
     }
-    el.addEventListener('pointermove', move)
-    el.addEventListener('pointerup', up)
-    el.addEventListener('pointercancel', up)
+    const end = (ev: PointerEvent) => ev.pointerId === id && stop()
+    const stop = () => {
+      if (stopResize.current !== stop) return
+      stopResize.current = null
+      setResizing(false)
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', end, true)
+      window.removeEventListener('pointercancel', end, true)
+      window.removeEventListener('blur', stop)
+      if (el.hasPointerCapture?.(id)) el.releasePointerCapture(id)
+    }
+    stopResize.current = stop
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', end, true)
+    window.addEventListener('pointercancel', end, true)
+    window.addEventListener('blur', stop)
   }
+  // つまみが消えたら（重ねる表示・パネルを閉じる・枠を外す）ドラッグを終える
+  const handleShown = Boolean(inline && panelOpen && resizeObj)
+  useEffect(() => {
+    if (!handleShown) stopResize.current?.()
+  }, [handleShown])
+  useEffect(() => () => stopResize.current?.(), [])
   const onHandleKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const step = e.shiftKey ? 64 : 16
     const { min, max } = widthRange()
