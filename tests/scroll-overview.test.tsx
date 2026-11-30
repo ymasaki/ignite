@@ -176,6 +176,23 @@ describe('ScrollOverview', () => {
         expect([...sizer.children].map((c) => c.textContent)).toEqual(['1960年代', '1970年代', '2020年代']);
     });
 
+    it('つないだ枠に data-scroll-overview を付けて OS のスクロールバーを隠し、外すと戻す', () => {
+        const marks: ScrollMark[] = [{ at: 0, label: '2000' }];
+        function Toggle({ on }: { on: boolean }) {
+            const ref = useRef<HTMLDivElement>(null);
+            return (
+                <div>
+                    <div className="area" ref={ref} />
+                    {on && <ScrollOverview target={ref} label="表示位置" marks={marks} />}
+                </div>
+            );
+        }
+        render(<Toggle on />);
+        expect(el('.area').hasAttribute('data-scroll-overview')).toBe(true);
+        render(<Toggle on={false} />);
+        expect(el('.area').hasAttribute('data-scroll-overview')).toBe(false);
+    });
+
     it('全体が表示に収まるときは操作を止め、Tab で止まらない', () => {
         function Short() {
             const ref = useRef<HTMLDivElement>(null);

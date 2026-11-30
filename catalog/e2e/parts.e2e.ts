@@ -2911,6 +2911,14 @@ test('ScrollOverview: 本文のスクロールと帯の窓・目盛り・キー�
   const scrollLeft = () => body.evaluate((el) => el.scrollLeft)
   const max = await body.evaluate((el) => el.scrollWidth - el.clientWidth)
   expect(max).toBeGreaterThan(0)
+  // 帯がスクロールバーの役を担うので、本文の枠に OS のスクロールバーは出ない（バーの分だけ表示が欠けない）
+  const bar = (el: Element) => {
+    const e = el as HTMLElement
+    const cs = getComputedStyle(e)
+    return { style: cs.scrollbarWidth, x: e.offsetHeight - e.clientHeight - parseFloat(cs.borderTopWidth) - parseFloat(cs.borderBottomWidth), y: e.offsetWidth - e.clientWidth - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth) }
+  }
+  expect(await body.evaluate(bar)).toEqual({ style: 'none', x: 0, y: 0 })
+  expect(await page.getByRole('region', { name: '年代の年表' }).evaluate(bar)).toEqual({ style: 'none', x: 0, y: 0 })
   // 本文を送ると窓と読み上げの値が付いていく
   await body.evaluate((el) => { el.scrollLeft = el.scrollWidth - el.clientWidth })
   await expect(ov).toHaveAttribute('aria-valuetext', years[years.length - 1])

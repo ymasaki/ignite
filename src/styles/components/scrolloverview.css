@@ -1,5 +1,8 @@
 /* スクロール枠と連動する概観の帯（ui/ScrollOverview.tsx）。淡い地に量の棒、見えている範囲の窓（主要色の枠と淡い塗り）、目盛りの名前を重ねる。
    いま見ている目盛りの名前と棒は主要色で強める。横（.x）は本文の下、縦（.y）は本文の横に置く */
+/* つないだスクロール枠（data-scroll-overview）は帯が位置を示すので、OS のスクロールバーを出さない */
+[data-scroll-overview]{scrollbar-width:none}
+[data-scroll-overview]::-webkit-scrollbar{display:none}
 .scroll-overview{position:relative;display:flex;gap:2px;user-select:none;-webkit-user-select:none;outline:none}
 .scroll-overview.x{flex-direction:column;width:100%}
 .scroll-overview.y{flex-direction:row;height:100%}

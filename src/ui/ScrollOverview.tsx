@@ -101,7 +101,7 @@ const sizeOf = (el: HTMLElement, axis: ScrollAxis) =>
   axis === 'x' ? { pos: el.scrollLeft, view: el.clientWidth, total: el.scrollWidth } : { pos: el.scrollTop, view: el.clientHeight, total: el.scrollHeight }
 
 /**
- * スクロール枠 target と連動する概観の帯。target の兄弟に置く（横なら下、縦なら横）。
+ * スクロール枠 target と連動する概観の帯。target の兄弟に置く（横なら下、縦なら横）。target には data-scroll-overview を付け、OS のスクロールバーを隠す。
  * 帯の上には、目盛りの value から作る量の棒と、children（アプリが描く縮図。帯いっぱいに広げる）を重ねる。
  * 窓をつかむとその位置関係のまま、窓の外を押すとそこが窓の中央になるように本文を送る。目盛りの名前を押すとその目盛りへ送る。
  * キーは ←→↑↓（前後の目盛り）・PageUp・PageDown・Home・End。読み上げは slider で、値はいま見ている目盛りの名前
@@ -212,6 +212,14 @@ export function ScrollOverview({ target, label, axis = 'x', marks: given, minGap
       mo?.disconnect()
     }
   }, [target, axis, given])
+
+  // 帯が位置を示して送る役を担うので、つないだ枠の OS のスクロールバーは隠す（ホイール・タッチ・キーでは今までどおり送れる）
+  useEffect(() => {
+    const el = target.current
+    if (!el) return
+    el.setAttribute('data-scroll-overview', '')
+    return () => el.removeAttribute('data-scroll-overview')
+  }, [target])
 
   // 目盛りや大きさが変わったら、窓と読み上げの値を合わせ直す
   useLayoutEffect(() => applyRef.current(), [marks, dims])
