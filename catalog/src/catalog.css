@@ -289,7 +289,7 @@
 .cat-sov{display:flex;flex-direction:column;gap:8px;min-width:0;width:100%}
 .cat-sov.y{flex-direction:row;gap:12px;height:360px}
 /* 横: 年の列は中身の量で幅が変わる。年の名前・軸（点）・カードの順に積み、軸の線は列をまたいでつながる */
-.cat-sov-x{display:flex;height:268px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.cat-sov-x{display:flex;height:268px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .cat-tl-year{display:flex;flex:none;flex-direction:column;padding-top:14px}
 .cat-tl-year:last-child{padding-right:16px}
 .cat-tl-label{padding-left:16px;font-family:var(--font-num);font-size:var(--fs-14);font-weight:700;line-height:20px;color:var(--ink)}
@@ -312,7 +312,7 @@
 .cat-tl-card.major .cat-tl-kind{color:var(--pri-ink)}
 .cat-tl-stat{font-family:var(--font-num);font-size:var(--fs-32);font-weight:700;line-height:1.15;letter-spacing:-.02em;color:var(--pri-ink)}
 /* 縦: 年代の見出しは枠の上に残る。縦の軸に、年・点・カードを並べる */
-.cat-sov-y{flex:1;min-width:0;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.cat-sov-y{flex:1;min-width:0;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .cat-era{padding:0 20px 12px}
 .cat-era-head{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:14px 0 10px;background:var(--panel);box-shadow:0 1px var(--line)}
 .cat-era-num{font-family:var(--font-num);font-size:var(--fs-24);font-weight:700;line-height:1.2;letter-spacing:-.01em;color:var(--ink)}
