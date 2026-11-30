@@ -284,33 +284,12 @@
 .cat-canvas{overflow:hidden;border:1px solid var(--line);border-radius:12px}
 .cat-board{display:grid;grid-template-columns:repeat(6,200px);gap:24px}
 .cat-tabletree{height:320px;overflow:hidden;border:1px solid var(--line);border-radius:10px}
-/* スクロールの概観（ScrollOverview）の見本: 横の年表（catalog/src/Chronicle.tsx の YearTimeline）と縦の年表（EraChronicle） */
+/* スクロールの概観（ScrollOverview）と年表（Chronicle）の見本: catalog/src/Timelines.tsx の YearTimeline と EraChronicle */
 .cat-sov-cases{display:flex;flex-direction:column;gap:24px;min-width:0}
 .cat-sov{display:flex;flex-direction:column;gap:8px;min-width:0;width:100%}
 .cat-sov.y{flex-direction:row;gap:12px;height:360px}
-/* 横: 年の列は中身の量で幅が変わる。年の名前・軸（点）・カードの順に積み、軸の線は列をまたいでつながる */
-.cat-sov-x{display:flex;height:268px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
-.cat-tl-year{display:flex;flex:none;flex-direction:column;padding-top:14px}
-.cat-tl-year:last-child{padding-right:16px}
-.cat-tl-label{padding-left:16px;font-family:var(--font-num);font-size:var(--fs-14);font-weight:700;line-height:20px;color:var(--ink)}
-.cat-tl-year.major .cat-tl-label{font-size:var(--fs-20);line-height:20px;color:var(--pri-ink)}
-.cat-tl-year.empty .cat-tl-label{font-size:var(--fs-11);font-weight:400;color:var(--ink-3)}
-.cat-tl-axis{position:relative;display:flex;align-items:center;height:24px;padding-left:16px}
-.cat-tl-axis::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:var(--line)}
-.cat-tl-year:last-child .cat-tl-axis::before{right:-16px}
-.cat-tl-axis > i{position:relative;width:10px;height:10px;border-radius:50%;background:var(--panel);box-shadow:inset 0 0 0 2px var(--pri)}
-.cat-tl-year.empty .cat-tl-axis > i{width:6px;height:6px;margin-left:2px;background:var(--line-2);box-shadow:none}
-.cat-tl-year.major .cat-tl-axis > i{width:14px;height:14px;margin-left:-2px;background:var(--pri);box-shadow:0 0 0 4px var(--pri-soft)}
-.cat-tl-cards{display:grid;grid-template-rows:repeat(3,min-content);grid-auto-flow:column;grid-auto-columns:168px;gap:8px;align-items:start;padding:4px 0 12px 16px}
-.cat-tl-card{display:flex;flex-direction:column;gap:2px;padding:8px 10px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
-.cat-tl-card > b{font-size:var(--fs-13);font-weight:600;line-height:1.45;color:var(--ink)}
-.cat-tl-text{font-size:var(--fs-12);line-height:1.5;color:var(--ink-2)}
-.cat-tl-kind{display:flex;align-items:center;gap:4px;font-size:var(--fs-11);line-height:16px;color:var(--ink-3)}
-.cat-tl-kind > svg{width:14px;height:14px;stroke-width:1.75}
-.cat-tl-card.major{grid-row:span 2;gap:4px;padding:12px 14px 14px;border-color:transparent;background:var(--pri-soft)}
-.cat-tl-card.major > b{font-size:var(--fs-14)}
-.cat-tl-card.major .cat-tl-kind{color:var(--pri-ink)}
-.cat-tl-stat{font-family:var(--font-num);font-size:var(--fs-32);font-weight:700;line-height:1.15;letter-spacing:-.02em;color:var(--pri-ink)}
+/* 横: Chronicle を横にスクロールする枠に入れる（高さは Chronicle の行の数で決まる） */
+.cat-sov-x{overflow-x:auto;overflow-y:hidden;padding-top:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 /* 縦: 年代の見出しは枠の上に残る。縦の軸に、年・点・カードを並べる */
 .cat-sov-y{flex:1;min-width:0;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .cat-era{padding:0 20px 12px}

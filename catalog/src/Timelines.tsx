@@ -1,89 +1,61 @@
-// ScrollOverview の見本の年表 2 つ（横: 架空のオープンソースの歩み / 縦: コンピューターの歩み）。
-// 出来事の数・文の長さ・大きさをわざと不ぞろいにして、概観の帯の棒と目盛りの間隔が実際の年表らしくばらつくようにする。
-import { IconAward, IconCalendarEvent, IconCloud, IconCpu, IconDeviceDesktop, IconDeviceMobile, IconFlag, IconMail, IconNetwork, IconPackage, IconSparkles, IconUsers, IconWorld } from '@tabler/icons-react'
-import { IconBox, ScrollOverview } from '@ymasaki/ignite'
+// 年表の見本 2 つ。横: Chronicle（年に比例した帯と出来事）と ScrollOverview / 縦: 年代ごとのカードと縦の ScrollOverview。
+import { IconCloud, IconCpu, IconDeviceDesktop, IconDeviceMobile, IconMail, IconNetwork, IconPackage, IconServer, IconSparkles, IconUsers, IconWorld } from '@tabler/icons-react'
+import { Chronicle, type ChronicleEra, type ChronicleEvent, type ChronicleSpan, IconBox, ScrollOverview } from '@ymasaki/ignite'
 import { type ReactNode, useRef } from 'react'
 
-type Kind = 'release' | 'people' | 'event' | 'award' | 'milestone'
-const KIND: Record<Kind, { label: string; icon: ReactNode }> = {
-  release: { label: 'リリース', icon: <IconPackage /> },
-  people: { label: '仲間', icon: <IconUsers /> },
-  event: { label: '催し', icon: <IconCalendarEvent /> },
-  award: { label: '受賞', icon: <IconAward /> },
-  milestone: { label: '節目', icon: <IconFlag /> },
-}
+const ICON = { cpu: <IconCpu />, server: <IconServer />, desktop: <IconDeviceDesktop />, world: <IconWorld />, mobile: <IconDeviceMobile />, cloud: <IconCloud />, ai: <IconSparkles /> }
 
-interface Happening { kind: Kind; title: string; text?: string; stat?: string }
+/** コンピューターの歩みの帯。行（row）は 24px 単位で、帯どうしと出来事が重ならないように置いている */
+const SPANS: ChronicleSpan[] = [
+  { key: 'pc', label: 'パーソナル・コンピューター', from: 1977, to: 2030, lead: 1972, row: 7, tone: 'soft', icon: ICON.desktop },
+  { key: 'main', label: 'メインフレーム', from: 1964, to: 1990, years: 'from', lead: 1958, tail: 2004, row: 10, icon: ICON.server },
+  { key: 'cloud', label: 'クラウド', from: 2006, to: 2030, row: 10, tone: 'soft', icon: ICON.cloud },
+  { key: 'tube', label: '真空管の計算機', from: 1943, to: 1959, row: 12.8, tone: 'ink', icon: ICON.cpu },
+  { key: 'arpa', label: 'ARPANET', from: 1969, to: 1990, row: 12.8, tone: 'muted', years: 'from' },
+  { key: 'net', label: 'インターネット', from: 1991, to: 2030, row: 12.8, icon: ICON.world, years: 'none' },
+  { key: 'phone', label: '携帯電話', from: 1985, to: 2007, row: 16, tone: 'ink', years: 'from' },
+  { key: 'smart', label: 'スマートフォン', from: 2007, to: 2030, row: 16, icon: ICON.mobile },
+  { key: 'dl', label: '深層学習', from: 2012, to: 2030, lead: 2006, row: 19, icon: ICON.ai },
+  { key: 'gen', label: '生成 AI', from: 2022, to: 2030, row: 21.4, tone: 'soft' },
+]
 
-/** 架空のオープンソースの歩み。出来事のない年・1 件だけの年・節目（stat つきの大きいカード）・件数の多い年を混ぜる */
-const HISTORY: Record<number, Happening[]> = {
-  1990: [{ kind: 'milestone', title: '最初の公開', text: '学生 3 人が大学のサーバーで公開', stat: '3人' }],
-  1992: [{ kind: 'release', title: '0.5', text: '日本語の入力に対応' }],
-  1995: [{ kind: 'release', title: '1.0' }, { kind: 'people', title: '貢献者が 10 人に' }],
-  1996: [{ kind: 'event', title: '初めての勉強会', text: '大学の講義室に 20 人ほど' }],
-  1998: [{ kind: 'release', title: '2.0' }, { kind: 'award', title: 'フリーソフト大賞' }],
-  1999: [{ kind: 'release', title: 'Web 版を試作' }, { kind: 'people', title: 'メーリングリスト開設' }, { kind: 'event', title: '海外の会議で発表' }],
-  2000: [{ kind: 'milestone', title: '財団を設立', text: '寄付で運営を続けられる形に', stat: '40人' }, { kind: 'release', title: '2.5' }],
-  2003: [{ kind: 'people', title: 'レビューの決まりを作る', text: '2 人の承認でマージする' }],
-  2005: [{ kind: 'release', title: '3.0 β' }, { kind: 'event', title: '初の年次カンファレンス' }, { kind: 'award', title: '開発者が選ぶ賞' }],
-  2006: [{ kind: 'release', title: '3.0', text: 'プラグインの仕組みを入れた' }],
-  2008: [{ kind: 'milestone', title: 'スター 1,000', stat: '1,000' }, { kind: 'release', title: 'スマートフォン対応' }],
-  2009: [{ kind: 'people', title: '翻訳の有志が集まる' }],
-  2010: [{ kind: 'release', title: 'API を公開' }, { kind: 'event', title: 'シンガポールで初の海外大会', text: 'アジアの利用者が集まった' }],
-  2012: [
-    { kind: 'release', title: '4.0' },
-    { kind: 'people', title: 'デザインの有志チーム' },
-    { kind: 'award', title: 'グッドデザイン' },
-    { kind: 'release', title: '拡張の公式ストア', text: '300 の拡張が並んだ' },
-    { kind: 'event', title: '札幌でハッカソン' },
-  ],
-  2013: [{ kind: 'people', title: '行動規範を定める' }],
-  2014: [{ kind: 'release', title: '4.5' }],
-  2015: [{ kind: 'milestone', title: '貢献者 300 人', text: '20 か国から参加', stat: '300人' }, { kind: 'release', title: '5.0' }, { kind: 'people', title: '運営の会議を公開' }],
-  2017: [{ kind: 'release', title: '音声で操作' }, { kind: 'award', title: '技術書の大賞' }],
-  2018: [
-    { kind: 'release', title: '多言語に対応', text: '英語・タイ語・ベトナム語' },
-    { kind: 'event', title: 'ハノイで大会' },
-    { kind: 'people', title: '貢献者の 3 割が海外に' },
-    { kind: 'release', title: '6.0' },
-  ],
-  2020: [{ kind: 'milestone', title: '大会をオンラインへ', text: '世界のどこからでも参加できる形に', stat: '1万人' }, { kind: 'release', title: '7.0' }, { kind: 'event', title: '毎週の配信' }],
-  2021: [{ kind: 'release', title: '7.1' }, { kind: 'release', title: 'モバイル版' }],
-  2022: [{ kind: 'release', title: 'AI の補完', text: '過去の書き方から続きを提案する' }],
-  2024: [{ kind: 'release', title: '8.0' }, { kind: 'award', title: 'アジアのオープンソース賞' }, { kind: 'people', title: '貢献者が 1,000 人に' }, { kind: 'event', title: 'ロンドンで大会' }],
-  2025: [{ kind: 'release', title: '8.1' }],
-  2026: [{ kind: 'milestone', title: '次の 10 年へ', text: '最初の公開から 36 年', stat: '36年' }, { kind: 'release', title: '9.0' }],
-}
-const YEARS = Array.from({ length: 37 }, (_, i) => 1990 + i)
+/** 出来事。上の段は縦書きで詰めて並べ、帯のすき間には横書きを置く */
+const EVENTS: ChronicleEvent[] = [
+  { key: 'eniac', at: 1946, label: '汎用電子計算機の公開', row: 1.2, length: 4.3 },
+  { key: 'univac', at: 1951, label: '商用の計算機', row: 1.2, length: 4.3 },
+  { key: 'ic', at: 1958, label: '集積回路の発明', row: 1.2, length: 4.3, tone: 'pri' },
+  { key: 'mouse', at: 1968, label: 'マウスの公開デモ', row: 1.2, length: 4.3 },
+  { key: 'calc', at: 1979, label: '表計算ソフト', row: 1.2, length: 4.3 },
+  { key: 'ibm', at: 1981, label: '事務向けの標準機', row: 1.2, length: 4.3 },
+  { key: 'gui', at: 1984, label: '窓とマウスの画面', row: 1.2, length: 4.3, tone: 'pri' },
+  { key: 'www', at: 1989, label: 'Web の提案', row: 1.2, length: 4.3 },
+  { key: 'home', at: 1995, label: '家庭にネット', row: 1.2, length: 4.3, tone: 'pri' },
+  { key: 'search', at: 1998, label: 'リンクで順位を決める検索', row: 1.2, length: 4.3 },
+  { key: 'wiki', at: 2001, label: 'みんなで書く百科事典', row: 1.2, length: 4.3 },
+  { key: 'image', at: 2012, label: '画像認識で圧勝', row: 1.2, length: 4.3 },
+  { key: 'go', at: 2016, label: '囲碁 AI', row: 1.2, length: 4.3 },
+  { key: 'paper', at: 2017, label: 'Transformer', row: 1.2, length: 4.3 },
+  { key: 'chat', at: 2022, label: '対話型 AI の公開', row: 1.2, length: 4.3, tone: 'pri' },
+  { key: 'edsac', at: 1949, label: 'プログラムを記憶装置に入れて動かす', row: 8.3, direction: 'horizontal' },
+  { key: 'mail', at: 1971, label: '@ を使った電子メール', row: 8.3, direction: 'horizontal' },
+  { key: 'site', at: 1991, label: '最初の Web サイト', row: 11.3, direction: 'horizontal' },
+  { key: 'tr', at: 1947, label: 'トランジスタの発明', row: 14.2, length: 4, tone: 'pri' },
+  { key: 'cpu', at: 1971, label: 'マイクロプロセッサ', row: 14.2, length: 4.6 },
+  { key: 'imode', at: 1999, label: '携帯で Web とメール', row: 17.3, direction: 'horizontal' },
+  { key: 'store', at: 2008, label: 'アプリの配布ストア', row: 17.3, direction: 'horizontal' },
+]
+const ERAS_BG: ChronicleEra[] = [
+  { key: 'dotcom', label: 'ドットコム・バブル', from: 1995, to: 2001 },
+  { key: 'covid', label: 'コロナ禍', from: 2020, to: 2023 },
+]
 
-/** 横の年表。年の列は出来事の量で幅が変わり（ない年は細く、多い年は 2 列に折り返す）、帯の棒の幅と高さもそれに付いてばらつく */
+/** 横の年表（Chronicle）と、下の概観の帯。Chronicle が 10 年ごとの線に付ける data-scroll-mark・data-scroll-value がそのまま目盛りと棒になる */
 export function YearTimeline() {
   const ref = useRef<HTMLDivElement>(null)
   return (
     <div className="cat-sov">
       <div ref={ref} className="cat-sov-x" tabIndex={0} role="region" aria-label="年表">
-        {YEARS.map((y) => {
-          const items = HISTORY[y] ?? []
-          const major = items.some((h) => h.stat)
-          return (
-            <section key={y} className={`cat-tl-year${items.length ? '' : ' empty'}${major ? ' major' : ''}`} aria-label={`${y}年`} data-scroll-mark={y} data-scroll-value={items.length}>
-              <b className="cat-tl-label">{y}</b>
-              <span className="cat-tl-axis" aria-hidden="true"><i /></span>
-              {items.length > 0 && (
-                <div className="cat-tl-cards">
-                  {items.map((h) => (
-                    <div key={h.title} className={`cat-tl-card${h.stat ? ' major' : ''}`}>
-                      <span className="cat-tl-kind">{KIND[h.kind].icon}{KIND[h.kind].label}</span>
-                      {h.stat && <span className="cat-tl-stat">{h.stat}</span>}
-                      <b>{h.title}</b>
-                      {h.text && <span className="cat-tl-text">{h.text}</span>}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          )
-        })}
+        <Chronicle label="コンピューターの歩み" from={1940} to={2030} rows={23} yearWidth={32} spans={SPANS} events={EVENTS} eras={ERAS_BG} />
       </div>
       <ScrollOverview target={ref} label="年表の表示位置" />
     </div>

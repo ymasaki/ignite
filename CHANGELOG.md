@@ -6,6 +6,10 @@
 
 ## 1.34.0（2026-11-30）
 
+### 追加
+
+- 年を横の長さに比例させた年表 `Chronicle` を追加した。帯（期間。前触れのぼかし `lead`・続きの点線 `tail`・始まりの丸 `icon` / `image`）と出来事（点・年・縦書きか横書きの文）を、年と行（`row`）で自由に置き、背景に期間の網 `eras` と 10 年ごとの線、下に年の目盛りを描く。色の段は `tone`（`pri` / `soft` / `ink` / `muted`）。線に `data-scroll-mark`・`data-scroll-value` を付けるので、横スクロールの枠に入れて `ScrollOverview` を並べると目盛りと量の棒になる。計算の関数 `chronicleX`・`chronicleTicks`・`chronicleCounts` と型 `ChronicleSpan`・`ChronicleEvent`・`ChronicleEra`・`ChronicleTone` も公開する。既存の部品の変更はなく、採用アプリの対応は要らない。
+
 ### 修正
 
 - 縦の `ScrollOverview`（`axis="y"`）で、目盛りの名前（「1960年代」など）が名前の列（幅 40px）からはみ出し、隣の本文に重なっていたのを直した。名前の列はいちばん長い名前の幅になる。採用アプリの対応は要らない。

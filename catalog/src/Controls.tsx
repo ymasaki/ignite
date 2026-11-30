@@ -1,7 +1,7 @@
 import { IconBold, IconBookmark, IconCopy, IconDownload, IconFilter, IconItalic, IconLink, IconList, IconPencil, IconPlus, IconRefresh, IconSearch, IconSend, IconSettings, IconShare, IconTrash, IconUnderline } from '@tabler/icons-react'
 import { Accordion, Button, CopyText, FormField, KeyCaps, TextField, TipGroup, Crumbs, ExternalLink, IconButton, KeyValues, LinkButton, Menu, MonthStepper, Pagination, Popover, ProviderLogo, Segmented, Stepper, Steps, Tabs, toast } from '@ymasaki/ignite'
 import { useEffect, useState } from 'react'
-import { EraChronicle, YearTimeline } from './Chronicle'
+import { EraChronicle, YearTimeline } from './Timelines'
 import { STEPPER_MONTHS, MONTHS } from './data'
 import { Case, Cases, Page, Spec } from './kit'
 
@@ -125,7 +125,7 @@ export function NavigatePage({ target }: { target?: string | null }) {
       <Spec page={p} id="steps"><Steps label="登録の手順" steps={['入力', '確認', '完了']} current={1} /></Spec>
       <Spec page={p} id="scrolloverview">
         <div className="cat-sov-cases">
-          <Case label="横の年表（年ごとの件数を棒に）" fill><YearTimeline /></Case>
+          <Case label="横の年表（Chronicle。年に比例した帯と出来事）" fill><YearTimeline /></Case>
           <Case label="縦の年表（年代を目盛りに）" fill><EraChronicle /></Case>
         </div>
       </Spec>

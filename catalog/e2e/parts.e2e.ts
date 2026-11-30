@@ -2904,20 +2904,23 @@ test('ScrollOverview: 本文のスクロールと帯の窓・目盛り・キー�
   const ov = page.getByRole('slider', { name: '年表の表示位置', exact: true })
   const body = page.getByRole('region', { name: '年表', exact: true })
   await ov.scrollIntoViewIfNeeded()
-  await expect(ov).toHaveAttribute('aria-valuetext', '1990')
+  // 目盛りは Chronicle が 10 年ごとの線に付けた data-scroll-mark（先頭・2 つめ・末尾の年）
+  const years = await body.locator('[data-scroll-mark]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.scrollMark!))
+  expect(years.length).toBeGreaterThan(3)
+  await expect(ov).toHaveAttribute('aria-valuetext', years[0])
   const scrollLeft = () => body.evaluate((el) => el.scrollLeft)
   const max = await body.evaluate((el) => el.scrollWidth - el.clientWidth)
   expect(max).toBeGreaterThan(0)
   // 本文を送ると窓と読み上げの値が付いていく
   await body.evaluate((el) => { el.scrollLeft = el.scrollWidth - el.clientWidth })
-  await expect(ov).toHaveAttribute('aria-valuetext', '2026')
+  await expect(ov).toHaveAttribute('aria-valuetext', years[years.length - 1])
   await expect(ov).toHaveAttribute('aria-valuenow', '100')
-  // キー: Home で先頭、→ で次の年、End で末尾
+  // キー: Home で先頭、→ で次の目盛り、End で末尾
   await ov.focus()
   await page.keyboard.press('Home')
   await expect.poll(scrollLeft).toBe(0)
   await page.keyboard.press('ArrowRight')
-  await expect(ov).toHaveAttribute('aria-valuetext', '1991')
+  await expect(ov).toHaveAttribute('aria-valuetext', years[1])
   await page.keyboard.press('End')
   await expect.poll(scrollLeft).toBe(max)
   // 帯の中央を押すと、そこが窓の中央になる。そのままドラッグで送る

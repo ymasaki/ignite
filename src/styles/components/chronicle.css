@@ -1,0 +1,47 @@
+/* 年を横の長さに比例させた年表（ui/Chronicle.tsx）。帯・出来事・期間の網・目盛りの線を、年（左右）と 24px の行（上下）で置く。
+   色の段は 4 つ（pri: 主要色のベタ / soft: 主要色の淡い地 / ink: 濃い灰 / muted: 淡い灰）。帯の前触れはぼかし、続きは点線 */
+.chronicle{position:relative;box-sizing:content-box;padding:0 24px;font-family:var(--font)}
+.chr-plot{position:relative;height:var(--chr-h)}
+.chr-grid{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
+.chr-era{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.chr-era > span{position:absolute;top:0;left:0;right:0;overflow:hidden;font-family:var(--font-num);font-size:var(--fs-16);font-weight:700;line-height:24px;text-align:center;white-space:nowrap;color:var(--ink-3)}
+/* 色の段（帯の地と文字、出来事の点） */
+.chr-span.pri{--chr-c:var(--solid);--chr-on:var(--on-solid);--chr-mark:var(--solid)}
+.chr-span.soft{--chr-c:var(--pri-soft-2);--chr-on:var(--pri-ink-2);--chr-mark:var(--pri)}
+.chr-span.ink{--chr-c:var(--ink-2);--chr-on:var(--panel);--chr-mark:var(--ink-2)}
+.chr-span.muted{--chr-c:var(--line-2);--chr-on:var(--ink);--chr-mark:var(--ink-3)}
+.chr-event.pri{--chr-c:var(--pri)}
+.chr-event.soft{--chr-c:var(--chart-2)}
+.chr-event.ink{--chr-c:var(--ink-2)}
+.chr-event.muted{--chr-c:var(--line-2)}
+/* 帯: 行の高さいっぱいの棒。始まりの年は左寄せ、終わりの年は右寄せで棒の上に書く */
+.chr-span{position:absolute;left:0;right:0;height:24px}
+/* 名前は始まり側に寄せ、横に送っても枠の左端に貼りつく（overflow:clip はスクロールの基準にならないので sticky が外の枠に効く） */
+.chr-bar{position:absolute;top:2px;display:flex;align-items:center;height:20px;padding:0 12px;overflow:clip;border-radius:10px;background:var(--chr-c)}
+.chr-bar > span{position:sticky;left:12px;min-width:0;overflow:hidden;font-size:var(--fs-12);font-weight:700;line-height:20px;text-overflow:ellipsis;white-space:nowrap;color:var(--chr-on)}
+.chr-lead{position:absolute;top:2px;height:20px;background:linear-gradient(to right,transparent,var(--chr-c))}
+.chr-lead ~ .chr-bar{border-top-left-radius:0;border-bottom-left-radius:0}
+.chr-tail{position:absolute;top:10px;height:0;border-top:4px dashed var(--chr-c)}
+.chr-year{position:absolute;bottom:100%;font-family:var(--font-num);font-size:var(--fs-11);font-weight:700;font-variant-numeric:tabular-nums;line-height:14px;white-space:nowrap;color:var(--ink-2)}
+.chr-year.end{translate:-100% 0}
+.chr-year.after-badge{margin-left:24px}
+.chr-badge{position:absolute;top:-10px;display:grid;place-items:center;width:44px;height:44px;overflow:hidden;translate:-50% 0;border-radius:50%;background:var(--panel);box-shadow:0 0 0 2px var(--chr-mark),var(--shadow-1);color:var(--chr-mark)}
+.chr-badge > img{width:100%;height:100%;object-fit:cover}
+.chr-badge > svg{width:22px;height:22px}
+.chr-bar:has(~ .chr-badge){padding-left:30px}
+/* 出来事: 年・点・文を縦に積む。縦書きの 1 列目を点の真下に置き、長い文は左へ列を足す */
+.chr-event{position:absolute;width:0;height:0}
+.chr-when{position:absolute;top:0;translate:-50% 0;font-family:var(--font-num);font-size:var(--fs-11);font-weight:700;font-variant-numeric:tabular-nums;line-height:14px;white-space:nowrap;color:var(--ink)}
+.chr-dot{position:absolute;top:17px;left:-5px;width:10px;height:10px;border-radius:50%;background:var(--chr-c)}
+.chr-text{position:absolute;top:32px;right:-8px;height:max-content;max-height:var(--chr-len);font-size:var(--fs-12);line-height:16px;letter-spacing:.04em;white-space:normal;color:var(--ink);writing-mode:vertical-rl;text-orientation:mixed}
+.chr-event.plain .chr-text{top:16px}
+.chr-event.h .chr-text{top:14px;right:auto;left:10px;max-height:none;letter-spacing:0;white-space:nowrap;writing-mode:horizontal-tb}
+.chr-event.h .chr-when{translate:-5px 0}
+/* 下の年の目盛り */
+.chr-axis{position:relative;height:28px;border-top:1px solid var(--line-2)}
+.chr-axis > span{position:absolute;top:6px;translate:-50% 0;font-family:var(--font-num);font-size:var(--fs-12);font-weight:600;font-variant-numeric:tabular-nums;line-height:16px;color:var(--ink-2)}
+@media (forced-colors: active){
+  .chr-bar,.chr-dot{background:CanvasText}
+  .chr-bar > span{color:Canvas}
+  .chr-tail{border-color:CanvasText}
+}
