@@ -2,15 +2,28 @@
 // キーボードは WAI-ARIA の date picker の型: ←→↑↓ で日、Home・End で週の端、PageUp・PageDown で月（Shift で年）、Enter で選ぶ、Esc で閉じる
 
 import { IconCalendar, IconChevronLeft, IconChevronRight } from '@tabler/icons-react'
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { fmtDate, fmtMonth, jstDate } from '../format/date'
 import { IconButton, LinkButton } from './Button'
 import { Popover } from './Controls'
 import { useField } from './Field'
+import { reducedMotion } from './Motion'
 import { addDays, addMonths, clampDate, monthGrid, weekday } from './calendar'
 
 const WEEK = ['日', '月', '火', '水', '木', '金', '土']
 const longDate = (iso: string) => `${Number(iso.slice(0, 4))}年${Number(iso.slice(5, 7))}月${Number(iso.slice(8))}日 ${WEEK[weekday(iso)]}曜日`
+
+// 月を送ったときの動き: 日付と見出しを、送った向きから数 px だけ寄せながら薄い状態から戻す（DESIGN.md 6 章の小さな切り替え）。
+// 表の要素は作り直さない（キーで月をまたいだときのフォーカスを保つ）。動きを減らす設定と、animate の無い環境では動かさない
+const SHIFT = 6
+function slideMonth(els: (HTMLElement | null)[], dir: 1 | -1) {
+  if (reducedMotion()) return
+  els.forEach((el, i) => {
+    if (typeof el?.animate !== 'function') return
+    const x = i === 0 ? SHIFT * dir : (SHIFT / 2) * dir
+    el.animate([{ opacity: 0.35, transform: `translateX(${x}px)` }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.7,.2,1)' })
+  })
+}
 
 function Calendar({ value, today: fixedToday, min, max, weekStart, onPick, onClear }: { value: string | null; today?: string; min?: string; max?: string; weekStart: number; onPick: (iso: string) => void; onClear?: () => void }) {
   const today = fixedToday ?? jstDate(new Date())
@@ -39,16 +52,25 @@ function Calendar({ value, today: fixedToday, min, max, weekStart, onPick, onCle
     move(to)
   }
   const ym = focus.slice(0, 7)
+  const body = useRef<HTMLTableSectionElement>(null)
+  const title = useRef<HTMLElement>(null)
+  const shownYm = useRef(ym)
+  // 描く前に動きを当て、新しい月が一瞬そのまま見えるのを防ぐ
+  useLayoutEffect(() => {
+    if (shownYm.current === ym) return
+    slideMonth([body.current, title.current], ym > shownYm.current ? 1 : -1)
+    shownYm.current = ym
+  }, [ym])
   return (
     <div className="cal" role="dialog" aria-label={fmtMonth(ym)}>
       <div className="cal-head">
         <IconButton label="前の月" tip={false} onClick={() => ((moved.current = false), setFocus(clampDate(addMonths(focus, -1), min, max)))}><IconChevronLeft size={16} stroke={1.8} /></IconButton>
-        <b className="num" aria-live="polite">{fmtMonth(ym)}</b>
+        <b ref={title} className="num" aria-live="polite">{fmtMonth(ym)}</b>
         <IconButton label="次の月" tip={false} onClick={() => ((moved.current = false), setFocus(clampDate(addMonths(focus, 1), min, max)))}><IconChevronRight size={16} stroke={1.8} /></IconButton>
       </div>
       <table ref={grid} role="grid" aria-label={fmtMonth(ym)} onKeyDown={onKey}>
         <thead><tr>{Array.from({ length: 7 }, (_, i) => <th key={i} scope="col" abbr={`${WEEK[(i + weekStart) % 7]}曜日`}>{WEEK[(i + weekStart) % 7]}</th>)}</tr></thead>
-        <tbody>
+        <tbody ref={body}>
           {Array.from({ length: 6 }, (_, w) => (
             <tr key={w}>
               {monthGrid(ym, weekStart).slice(w * 7, w * 7 + 7).map((iso) => (

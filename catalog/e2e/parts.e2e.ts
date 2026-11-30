@@ -177,6 +177,31 @@ test('DatePicker: 矢印と PageDown で動かし、Enter で選んでボタン�
   await expect(btn).toBeFocused()
 })
 
+test('DatePicker: 月を送ると日付と見出しを送った向きから短く寄せ、キーの移動ではフォーカスを保つ', async ({ page }) => {
+  await open(page, 'forms')
+  await page.getByRole('button', { name: /^期限/ }).click()
+  const body = page.getByRole('grid').locator('tbody')
+  const moves = () => body.evaluate((el) => el.getAnimations().map((a) => String(((a.effect as KeyframeEffect).getKeyframes()[0] as { transform?: string }).transform)))
+  await expect.poll(moves).toEqual([])
+  await page.getByRole('button', { name: '次の月' }).click()
+  expect(await moves()).toEqual(['translateX(6px)'])
+  await page.getByRole('button', { name: '前の月' }).click()
+  expect((await moves()).at(-1)).toBe('translateX(-6px)')
+  // 同じ月の中の移動は動かさず、月をまたいだキー操作でもフォーカスは日付に残る
+  await page.getByRole('button', { name: '2026年10月15日 木曜日', exact: true }).focus()
+  await expect.poll(moves).toEqual([])
+  await page.keyboard.press('ArrowRight')
+  expect(await moves()).toEqual([])
+  await page.keyboard.press('PageDown')
+  expect(await moves()).toEqual(['translateX(6px)'])
+  await expect(page.getByRole('button', { name: '2026年11月16日 月曜日', exact: true })).toBeFocused()
+  // 動きを減らす設定では動かさない
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect.poll(moves).toEqual([])
+  await page.getByRole('button', { name: '次の月' }).click()
+  expect(await moves()).toEqual([])
+})
+
 test('NumberField: 全角の数字を読み、離すと上限へ収め、↑↓ で増減する', async ({ page }) => {
   await open(page, 'forms')
   const box = page.getByRole('spinbutton', { name: '人数' })
