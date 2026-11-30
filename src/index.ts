@@ -13,7 +13,7 @@ export { Avatar, AvatarGroup, AvatarStack, IconBox, type AvatarSize, type Avatar
 export { AnimatedList, Appear, Collapse, CollapseInline, Expandable, RollingNumber, RollingWord, Skeleton, WaveText, reducedMotion, withFade } from './ui/Motion'
 export { Board, Crumbs, DashboardScreen, EmptyState, KeyValues, ListScreen, Notice, Prose, ScreenBar, Section, SubHeading } from './ui/Layout'
 export { ScrollBar, scrollBarMetrics, scrollTopFromDrag, type ScrollBarMetrics } from './ui/ScrollBar'
-export { ScrollOverview, overviewCurrent, overviewKeySeek, overviewSeek, overviewWindow, thinMarks, type ScrollAxis, type ScrollMark } from './ui/ScrollOverview'
+export { ScrollMap, ScrollOverview, overviewCurrent, overviewKeySeek, overviewSeek, overviewWindow, thinMarks, type ScrollAxis, type ScrollMark } from './ui/ScrollOverview'
 export { Chronicle, ChronicleMap, chronicleTicks, chronicleX, type ChronicleEra, type ChronicleEvent, type ChronicleSpan, type ChronicleTone } from './ui/Chronicle'
 // Stepper の既定ラベルは、表記を保てる数字を RollingNumber で回す。
 export { MonthStepper, Stepper } from './ui/Month'

@@ -1,4 +1,4 @@
-import { IconBell, IconBoxMultiple, IconChartDonut, IconClick, IconCode, IconDevices, IconForms, IconHome, IconLayoutDashboard, IconLayoutList, IconLayoutSidebarRight, IconLogin2, IconPalette, IconRocket, IconRoute, IconTable, IconTypography, IconUsers, IconWaveSine } from '@tabler/icons-react'
+import { IconBell, IconBoxMultiple, IconChartDonut, IconClick, IconCode, IconDevices, IconForms, IconHome, IconLayoutDashboard, IconLayoutList, IconLayoutSidebarRight, IconLogin2, IconPalette, IconRocket, IconRoute, IconTable, IconTimeline, IconTypography, IconUsers, IconWaveSine } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 
 // カタログの目録。左メニュー・ページの目次・部品の検索・概要の件数は、すべてここから作る
@@ -93,7 +93,6 @@ export const PAGES: PageDef[] = [
     { id: 'pagination', title: 'ページ送り', parts: ['Pagination'] },
     { id: 'stepper', title: '前後の送り', parts: ['MonthStepper', 'Stepper'] },
     { id: 'steps', title: '手続きの段階', parts: ['Steps'] },
-    { id: 'scrolloverview', title: 'スクロールの概観と年表', parts: ['ScrollOverview', 'Chronicle'] },
   ] },
   { key: 'marks', label: 'アイコンとタグ', group: '部品', icon: icon(IconUsers), specs: [
     { id: 'tag', title: 'タグ', parts: ['Tag'] },
@@ -137,6 +136,11 @@ export const PAGES: PageDef[] = [
     { id: 'heatmap', title: 'ヒートマップ', parts: ['HeatMap'] },
     { id: 'tile', title: '面積と濃さ', parts: ['TileMap'] },
     { id: 'box', title: '箱ひげ', parts: ['BoxPlot'] },
+  ] },
+  { key: 'maps', label: '年表とツリー', group: '部品', icon: icon(IconTimeline), specs: [
+    { id: 'chronicle', title: '横の年表', parts: ['Chronicle', 'ChronicleMap', 'ScrollMap'] },
+    { id: 'eras', title: '縦の年表', parts: ['ScrollMap'] },
+    { id: 'stack', title: '積み上げの年表', parts: ['ScrollMap'] },
     { id: 'tree', title: 'ツリー', parts: ['Canvas', 'TreeChart'] },
     { id: 'free', title: '自由な配置', parts: ['Canvas'] },
     { id: 'nodes', title: 'ツリーの節', parts: ['TreeCard', 'TreePill'] },

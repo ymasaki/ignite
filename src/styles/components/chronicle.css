@@ -45,7 +45,7 @@
   .chr-bar > span{color:Canvas}
   .chr-tail{border-color:CanvasText}
 }
-/* 縮図（ChronicleMap）: ScrollOverview の帯の上に、帯は細い棒、出来事は小さな点、期間の網は淡い面で重ねる */
+/* 縮図（ChronicleMap）: ScrollMap の帯の上に、帯は細い棒、出来事は小さな点、期間の網は淡い面で重ねる */
 .chr-map{position:relative}
 .chr-map-era{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ink) 6%,transparent)}
 .chr-map-span{position:absolute;left:0;right:0;height:0}

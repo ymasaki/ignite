@@ -284,12 +284,20 @@
 .cat-canvas{overflow:hidden;border:1px solid var(--line);border-radius:12px}
 .cat-board{display:grid;grid-template-columns:repeat(6,200px);gap:24px}
 .cat-tabletree{height:320px;overflow:hidden;border:1px solid var(--line);border-radius:10px}
-/* スクロールの概観（ScrollOverview）と年表（Chronicle）の見本: catalog/src/Timelines.tsx の YearTimeline と EraChronicle */
+/* スクロールのミニマップ（ScrollMap）と年表（Chronicle）の見本: catalog/src/Timelines.tsx の YearTimeline・EraChronicle・StackTimeline */
 .cat-sov-cases{display:flex;flex-direction:column;gap:24px;min-width:0}
 .cat-sov{display:flex;flex-direction:column;gap:8px;min-width:0;width:100%}
 .cat-sov.y{flex-direction:row;gap:12px;height:360px}
 /* 横: Chronicle を横にスクロールする枠に入れる（高さは Chronicle の行の数で決まる） */
 .cat-sov-x{overflow-x:auto;overflow-y:hidden;padding-top:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+/* 積み上げ: 縦にも横にもはみ出す枠。年の列に顔を下から積み、列の下に年を書く（並べ方の寸法は Timelines.tsx の face と合わせる） */
+.cat-pile{height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.cat-pile-body{position:relative}
+.cat-pile-year{position:absolute;top:0;bottom:0}
+.cat-pile-year:nth-child(odd){background:color-mix(in srgb,var(--ink) 2%,transparent)}
+.cat-pile-face{position:absolute}
+.cat-pile-axis{position:absolute;left:0;right:0;bottom:0;height:28px;border-top:1px solid var(--line-2);font-family:var(--font-num);font-size:var(--fs-12);font-weight:600;font-variant-numeric:tabular-nums;line-height:28px;text-align:center;color:var(--ink-2)}
+.cat-pile-map > i{position:absolute;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:var(--ink-3)}
 /* 縦: 年代の見出しは枠の上に残る。縦の軸に、年・点・カードを並べる */
 .cat-sov-y{flex:1;min-width:0;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .cat-era{padding:0 20px 12px}

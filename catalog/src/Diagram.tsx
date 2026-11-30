@@ -80,7 +80,7 @@ function CatalogTree() {
 // 自由な配置の見本: ツリーでない中身でも、data-node を付けた要素はミニマップに出る
 const BOARD = Array.from({ length: 24 }, (_, i) => ({ id: `b${i + 1}`, title: `ボード ${i + 1}`, count: (i * 7) % 12 }))
 
-/** 「グラフと数字」のページの末尾に置くキャンバスとツリーの見本（左メニューを伸ばさないよう、図の部品の仲間として同じページに置く） */
+/** 「年表とツリー」のページの後半に置くキャンバスとツリーの見本 */
 export function DiagramSpecs({ page: p }: { page: string }) {
   const [sel, setSel] = useState<string | null>(null)
   return (

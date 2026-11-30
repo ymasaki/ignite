@@ -1,6 +1,6 @@
 // 年を横の長さに比例させた年表（帯と出来事を自由に置く）。見た目は styles/components/chronicle.css。
 // 帯（時代・活動の期間）と出来事（ある年の点）を、年と行（row）で好きな位置に置く。行の割り当てはアプリが決める（重ならないように並べるのはアプリの仕事）。
-// 背景には期間の網（eras）と、step 年ごとの目盛りの線を引き、下に年の目盛りを置く。横に長くなるので、スクロール枠に入れて ScrollOverview と組み合わせ、帯の上に ChronicleMap（同じデータの縮図）を重ねる。
+// 背景には期間の網（eras）と、step 年ごとの目盛りの線を引き、下に年の目盛りを置く。横に長くなるので、スクロール枠に入れて ScrollMap と組み合わせ、帯の上に ChronicleMap（同じデータの縮図）を重ねる。
 
 import type { CSSProperties, ReactNode } from 'react'
 
@@ -76,7 +76,7 @@ const yearText = (y: number) => String(Math.floor(y))
 
 /**
  * 帯と出来事を年と行で置く年表。幅は (to - from) × yearWidth、高さは rows × 24px ＋目盛り。
- * 目盛りの線に data-scroll-mark（年）を付けるので、スクロール枠に入れて ScrollOverview を並べるとそのまま目盛りになる。帯の上の縮図は ChronicleMap を ScrollOverview の children に渡す。
+ * 目盛りの線に data-scroll-mark（年）を付けるので、スクロール枠に入れて ScrollMap を並べるとそのまま目盛りになる。帯の上の縮図は ChronicleMap を ScrollMap の children に渡す。
  * 読み上げは帯と出来事を年の順に並べた一覧（「1919〜1933年 バウハウス」）
  */
 export function Chronicle({ from, to, rows, spans = [], events = [], eras = [], yearWidth = 24, step = 10, label }: {
@@ -152,8 +152,8 @@ export function Chronicle({ from, to, rows, spans = [], events = [], eras = [], 
 }
 
 /**
- * Chronicle の縮図（ミニマップ）。ScrollOverview の children に渡すと、帯の上に同じ帯・出来事・期間の網を縮めて重ねる。
- * 位置は Chronicle の左右の余白まで含めた全体に対する割合なので、ScrollOverview の窓が囲む範囲と本文に見えている範囲が一致する。
+ * Chronicle の縮図（ミニマップ）。ScrollMap の children に渡すと、帯の上に同じ帯・出来事・期間の網を縮めて重ねる。
+ * 位置は Chronicle の左右の余白まで含めた全体に対する割合なので、ScrollMap の窓が囲む範囲と本文に見えている範囲が一致する。
  * from・to・rows・yearWidth と spans・events・eras は Chronicle に渡したものと同じにする
  */
 export function ChronicleMap({ from, to, rows, spans = [], events = [], eras = [], yearWidth = 24 }: {

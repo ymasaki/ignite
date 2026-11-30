@@ -1961,7 +1961,7 @@ test('RollingNumber: 書体が差し替わった直後も桁が字の幅を切�
 })
 
 test('Canvas: ドラッグで動き、ドラッグのあとのクリックは中身に届かず、ボタンで拡大縮小する', async ({ page }) => {
-  await open(page, 'charts')
+  await open(page, 'maps')
   const canvas = page.getByRole('region', { name: 'カタログの目録' })
   await canvas.scrollIntoViewIfNeeded()
   const stage = canvas.locator('.canvas-stage')
@@ -1999,7 +1999,7 @@ test('Canvas: ドラッグで動き、ドラッグのあとのクリックは中
 })
 
 test('TreeChart: 開閉のボタンで縦に積んだ子を出し入れし、Tab で外の節へ移ると見える位置へ動く', async ({ page }) => {
-  await open(page, 'charts')
+  await open(page, 'maps')
   const canvas = page.getByRole('region', { name: 'カタログの目録' })
   await canvas.scrollIntoViewIfNeeded()
   const toggle = canvas.getByRole('button', { name: 'コード、標本 7 件の下を開く', exact: true })
@@ -2899,8 +2899,8 @@ test('セクション見出し: 左メニュー・詳細パネル・設定・検
   for (const d of suggestDiffs) expect(Math.abs(d.hLeft - d.icoLeft)).toBeLessThanOrEqual(1)
 })
 
-test('ScrollOverview: 本文のスクロールと帯の窓・目盛り・キーが互いに連動する', async ({ page }) => {
-  await open(page, 'navigate')
+test('ScrollMap: 本文のスクロールと帯の窓・目盛り・キーが互いに連動する（横・縦・縦横）', async ({ page }) => {
+  await open(page, 'maps')
   const ov = page.getByRole('slider', { name: '年表の表示位置', exact: true })
   const body = page.getByRole('region', { name: '年表', exact: true })
   await ov.scrollIntoViewIfNeeded()
@@ -2957,4 +2957,28 @@ test('ScrollOverview: 本文のスクロールと帯の窓・目盛り・キー�
   expect(tickLeft).toBeGreaterThanOrEqual(bodyRight)
   await eraBody.evaluate((el) => { el.scrollTop = el.scrollHeight })
   await expect(era).toHaveAttribute('aria-valuetext', '2020年代')
+  // 縦横の帯（積み上げの年表）: 開いたときは右下（最新の年）を見せ、窓は縦にも動く。↑ は縦に送る
+  const stack = page.getByRole('region', { name: '積み上げの年表' })
+  const both = page.getByRole('slider', { name: '積み上げの年表の表示位置' })
+  await both.scrollIntoViewIfNeeded()
+  expect(await stack.evaluate(bar)).toEqual({ style: 'none', x: 0, y: 0 })
+  const pos = () => stack.evaluate((el) => ({ left: el.scrollLeft, top: el.scrollTop, maxL: el.scrollWidth - el.clientWidth, maxT: el.scrollHeight - el.clientHeight }))
+  const start = await pos()
+  expect(start.maxT).toBeGreaterThan(0)
+  expect(start.top).toBe(start.maxT)
+  expect(start.left).toBe(start.maxL)
+  await expect(both).toHaveAttribute('aria-valuetext', '2026')
+  const win = both.locator('.sov-win')
+  const winBox = async () => (await win.boundingBox())!
+  const areaBox = (await both.locator('.sov-area').boundingBox())!
+  // 窓の下端は帯の下端にある（縦は末尾まで送ってある）
+  expect(Math.abs((await winBox()).y + (await winBox()).height - (areaBox.y + areaBox.height))).toBeLessThanOrEqual(1)
+  await stack.evaluate((el) => { el.scrollTop = 0 })
+  await expect.poll(async () => Math.round((await winBox()).y - areaBox.y)).toBe(0)
+  await both.focus()
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(async () => (await pos()).top).toBeGreaterThan(0)
+  // 帯の左上を押すと、本文は左上へ
+  await page.mouse.click(areaBox.x + 2, areaBox.y + 2)
+  await expect.poll(pos).toMatchObject({ left: 0, top: 0 })
 })

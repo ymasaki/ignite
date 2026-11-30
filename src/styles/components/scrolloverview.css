@@ -1,5 +1,5 @@
-/* スクロール枠と連動する概観の帯（ui/ScrollOverview.tsx）。淡い地に量の棒、見えている範囲の窓（主要色の枠と淡い塗り）、目盛りの名前を重ねる。
-   いま見ている目盛りの名前と棒は主要色で強める。横（.x）は本文の下、縦（.y）は本文の横に置く */
+/* スクロール枠のミニマップ ScrollMap（ui/ScrollOverview.tsx。旧名 ScrollOverview）。淡い地に量の棒、見えている範囲の窓（主要色の枠と淡い塗り）、目盛りの名前を重ねる。
+   いま見ている目盛りの名前と棒は主要色で強める。横（.x）は本文の下、縦（.y）は本文の横に置く。縦横（.x.both）は横の帯の窓が縦にも動く */
 /* つないだスクロール枠（data-scroll-overview）は帯が位置を示すので、OS のスクロールバーを出さない */
 [data-scroll-overview]{scrollbar-width:none}
 [data-scroll-overview]::-webkit-scrollbar{display:none}
@@ -8,6 +8,7 @@
 .scroll-overview.y{flex-direction:row;height:100%}
 .sov-area{position:relative;flex:none;overflow:hidden;border-radius:8px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;touch-action:none}
 .x > .sov-area{height:32px}
+.both > .sov-area{height:96px}
 .y > .sov-area{order:2;width:28px}
 .scroll-overview:focus-visible > .sov-area{box-shadow:inset 0 0 0 1px var(--focus),0 0 0 3px var(--focus-ring)}
 :root[data-input="pointer"]:not([data-focus="always"]) .scroll-overview:focus-visible > .sov-area{box-shadow:inset 0 0 0 1px var(--line)}
@@ -19,6 +20,7 @@
 .sov-bars > i.on{background:color-mix(in srgb,var(--pri) 45%,var(--pri-soft-2))}
 .sov-win{position:absolute;box-sizing:border-box;border:1.5px solid var(--pri);border-radius:6px;background:color-mix(in srgb,var(--pri) 8%,transparent);cursor:grab;transition:background-color var(--dur-fast) ease-out}
 .x .sov-win{top:0;bottom:0;min-width:6px}
+.both .sov-win{bottom:auto;min-height:6px}
 .y .sov-win{left:0;right:0;min-height:6px}
 .sov-area:hover .sov-win{background:color-mix(in srgb,var(--pri) 12%,transparent)}
 .scroll-overview[data-dragging] .sov-win{cursor:grabbing;background:color-mix(in srgb,var(--pri) 16%,transparent)}

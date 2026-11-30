@@ -1,5 +1,6 @@
-// スクロール枠と連動する概観の帯（年表・長いタイムライン・長い文書など）。見た目は styles/components/scrolloverview.css。
+// スクロール枠のミニマップ ScrollMap（旧名 ScrollOverview。年表・積み上げの年表・長いタイムライン・長い文書など）。見た目は styles/components/scrolloverview.css。
 // 全体を縮めた帯に、いま見えている範囲の窓と目盛りを重ねる。本文を送ると窓が動き、窓のドラッグ・押した位置・キーで本文が動く。
+// 向きは横（x）・縦（y）・縦横（both。帯は横に置き、窓が横にも縦にも動く）。Canvas の右下の縮図（拡大縮小する面）とは別の部品。
 // 中身の型は持たない。目盛りは本文の要素に付けた data-scroll-mark（値は data-scroll-value）を測るか、marks で位置を渡す。
 
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
@@ -13,7 +14,9 @@ export interface ScrollMark {
   value?: number
 }
 
-export type ScrollAxis = 'x' | 'y'
+/** 帯の向き。both は横に置いた帯の窓が縦にも動く（目盛りは横） */
+export type ScrollAxis = 'x' | 'y' | 'both'
+type Line = 'x' | 'y'
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
@@ -84,7 +87,7 @@ export function overviewCurrent(marks: readonly number[], pos: number, view: num
 const sameMarks = (a: ScrollMark[], b: ScrollMark[]) => a.length === b.length && a.every((m, i) => m.at === b[i].at && m.label === b[i].label && m.value === b[i].value)
 
 /** スクロール枠の中の [data-scroll-mark] を、本文の先頭からの位置の順に測る */
-function readMarks(el: HTMLElement, axis: ScrollAxis): ScrollMark[] {
+function readMarks(el: HTMLElement, axis: Line): ScrollMark[] {
   const box = el.getBoundingClientRect()
   const marks: ScrollMark[] = []
   el.querySelectorAll<HTMLElement>('[data-scroll-mark]').forEach((n) => {
@@ -97,16 +100,17 @@ function readMarks(el: HTMLElement, axis: ScrollAxis): ScrollMark[] {
   return marks.sort((a, b) => a.at - b.at)
 }
 
-const sizeOf = (el: HTMLElement, axis: ScrollAxis) =>
+const sizeOf = (el: HTMLElement, axis: Line) =>
   axis === 'x' ? { pos: el.scrollLeft, view: el.clientWidth, total: el.scrollWidth } : { pos: el.scrollTop, view: el.clientHeight, total: el.scrollHeight }
 
 /**
- * スクロール枠 target と連動する概観の帯。target の兄弟に置く（横なら下、縦なら横）。target には data-scroll-overview を付け、OS のスクロールバーを隠す。
+ * スクロール枠 target のミニマップ。target の兄弟に置く（横・縦横なら下、縦なら横）。target には data-scroll-overview を付け、OS のスクロールバーを隠す。
+ * 縦横（axis="both"）では窓が縦にも動き、↑↓・PageUp・PageDown は縦に送る。
  * 帯の上には、目盛りの value から作る量の棒と、children（アプリが描く縮図。帯いっぱいに広げる）を重ねる。
  * 窓をつかむとその位置関係のまま、窓の外を押すとそこが窓の中央になるように本文を送る。目盛りの名前を押すとその目盛りへ送る。
  * キーは ←→↑↓（前後の目盛り）・PageUp・PageDown・Home・End。読み上げは slider で、値はいま見ている目盛りの名前
  */
-export function ScrollOverview({ target, label, axis = 'x', marks: given, minGap, size, children }: {
+export function ScrollMap({ target, label, axis = 'x', marks: given, minGap, size, children }: {
   target: RefObject<HTMLElement | null>
   /** 読み上げの名前（「年表の表示位置」など） */
   label: string
@@ -115,20 +119,23 @@ export function ScrollOverview({ target, label, axis = 'x', marks: given, minGap
   marks?: ScrollMark[]
   /** 名前を書く目盛りどうしの最小の間隔（px。既定は横 64・縦 28） */
   minGap?: number
-  /** 帯の太さ（px。既定は横 32・縦 28）。children に縮図を描くときに太くする */
+  /** 帯の太さ（px。既定は横 32・縦 28・縦横 96）。children に縮図を描くときに太くする */
   size?: number
   children?: ReactNode
 }) {
+  // 目盛り・量の棒・帯の並びの向き。縦横は横に置き、縦は窓だけが動く
+  const line: Line = axis === 'y' ? 'y' : 'x'
+  const both = axis === 'both'
   const root = useRef<HTMLDivElement>(null)
   const area = useRef<HTMLDivElement>(null)
   const win = useRef<HTMLSpanElement>(null)
   const [measured, setMeasured] = useState<ScrollMark[]>([])
-  const [dims, setDims] = useState({ view: 0, total: 0, band: 0 })
+  const [dims, setDims] = useState({ view: 0, total: 0, band: 0, crossFits: true })
   const [current, setCurrent] = useState(-1)
   const marks = given ?? measured
-  const live = useRef({ marks, dims, axis })
-  live.current = { marks, dims, axis }
-  const grab = useRef<{ id: number; offset: number } | null>(null)
+  const live = useRef({ marks, dims })
+  live.current = { marks, dims }
+  const grab = useRef<{ id: number; offset: number; cross: number } | null>(null)
 
   // スクロールのたびに描き直さず、窓と読み上げの値だけを書き換える。いま見ている目盛りが変わったときだけ描き直す
   const apply = () => {
@@ -136,11 +143,17 @@ export function ScrollOverview({ target, label, axis = 'x', marks: given, minGap
     const node = root.current
     const w = win.current
     if (!el || !node || !w) return
-    const { pos, view, total } = sizeOf(el, axis)
+    const { pos, view, total } = sizeOf(el, line)
     const { start, size } = overviewWindow(pos, view, total)
-    if (axis === 'x') {
+    if (line === 'x') {
       w.style.left = `${start * 100}%`
       w.style.width = `${size * 100}%`
+      if (both) {
+        const y = sizeOf(el, 'y')
+        const cross = overviewWindow(y.pos, y.view, y.total)
+        w.style.top = `${cross.start * 100}%`
+        w.style.height = `${cross.size * 100}%`
+      }
     } else {
       w.style.top = `${start * 100}%`
       w.style.height = `${size * 100}%`
@@ -162,11 +175,13 @@ export function ScrollOverview({ target, label, axis = 'x', marks: given, minGap
     if (!el || !band) return
     let frame = 0
     const measure = () => {
-      const { view, total } = sizeOf(el, axis)
-      const bandPx = axis === 'x' ? band.clientWidth : band.clientHeight
-      setDims((d) => (d.view === view && d.total === total && d.band === bandPx ? d : { view, total, band: bandPx }))
+      const { view, total } = sizeOf(el, line)
+      const bandPx = line === 'x' ? band.clientWidth : band.clientHeight
+      const y = sizeOf(el, 'y')
+      const crossFits = !both || y.total <= y.view + 1
+      setDims((d) => (d.view === view && d.total === total && d.band === bandPx && d.crossFits === crossFits ? d : { view, total, band: bandPx, crossFits }))
       if (!given) {
-        const next = readMarks(el, axis)
+        const next = readMarks(el, line)
         setMeasured((prev) => (sameMarks(prev, next) ? prev : next))
       }
       applyRef.current()
@@ -211,7 +226,7 @@ export function ScrollOverview({ target, label, axis = 'x', marks: given, minGap
       ro?.disconnect()
       mo?.disconnect()
     }
-  }, [target, axis, given])
+  }, [target, line, both, given])
 
   // 帯が位置を示して送る役を担うので、つないだ枠の OS のスクロールバーは隠す（ホイール・タッチ・キーでは今までどおり送れる）
   useEffect(() => {
@@ -224,24 +239,31 @@ export function ScrollOverview({ target, label, axis = 'x', marks: given, minGap
   // 目盛りや大きさが変わったら、窓と読み上げの値を合わせ直す
   useLayoutEffect(() => applyRef.current(), [marks, dims])
 
-  const fits = dims.total <= dims.view + 1
-  const scrollTo = (pos: number) => {
+  const fits = dims.total <= dims.view + 1 && dims.crossFits
+  // cross は縦横のときの縦の位置（省略すると縦は動かさない）
+  const scrollTo = (pos: number, cross?: number) => {
     const el = target.current
     if (!el) return
-    if (axis === 'x') el.scrollLeft = pos
+    if (line === 'x') el.scrollLeft = pos
     else el.scrollTop = pos
+    if (both && cross !== undefined) el.scrollTop = cross
     // jsdom や、すでに端にいて scroll が起きないときも窓を合わせる
     applyRef.current()
   }
-  const ratioAt = (e: { clientX: number; clientY: number }) => {
+  const ratioAt = (e: { clientX: number; clientY: number }, along: Line = line) => {
     const r = area.current?.getBoundingClientRect()
     if (!r) return 0
-    return axis === 'x' ? (r.width ? (e.clientX - r.left) / r.width : 0) : r.height ? (e.clientY - r.top) / r.height : 0
+    return along === 'x' ? (r.width ? (e.clientX - r.left) / r.width : 0) : r.height ? (e.clientY - r.top) / r.height : 0
+  }
+  // 縦横のときの縦の送り先（窓の上端を割合 ratio に合わせる）
+  const crossSeek = (el: HTMLElement, ratio: number) => {
+    const y = sizeOf(el, 'y')
+    return overviewSeek(ratio, y.view, y.total)
   }
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     const el = target.current
     if (!el || fits || e.isPrimary === false || (e.pointerType === 'mouse' && e.button !== 0)) return
-    const { pos, view, total } = sizeOf(el, axis)
+    const { pos, view, total } = sizeOf(el, line)
     // 目盛りの名前を押したときは、その目盛りへ送る（ドラッグにしない）
     const tick = (e.target as HTMLElement).closest<HTMLElement>('[data-mark-index]')
     if (tick) {
@@ -255,16 +277,25 @@ export function ScrollOverview({ target, label, axis = 'x', marks: given, minGap
     const f = ratioAt(e)
     const w = overviewWindow(pos, view, total)
     const offset = f >= w.start && f <= w.start + w.size ? f - w.start : w.size / 2
-    grab.current = { id: e.pointerId, offset }
+    let cross = 0
+    let crossTo: number | undefined
+    if (both) {
+      const y = sizeOf(el, 'y')
+      const fy = ratioAt(e, 'y')
+      const wy = overviewWindow(y.pos, y.view, y.total)
+      cross = fy >= wy.start && fy <= wy.start + wy.size ? fy - wy.start : wy.size / 2
+      crossTo = crossSeek(el, fy - cross)
+    }
+    grab.current = { id: e.pointerId, offset, cross }
     root.current?.setAttribute('data-dragging', '')
-    scrollTo(overviewSeek(f - offset, view, total))
+    scrollTo(overviewSeek(f - offset, view, total), crossTo)
   }
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const g = grab.current
     const el = target.current
     if (!g || g.id !== e.pointerId || !el) return
-    const { view, total } = sizeOf(el, axis)
-    scrollTo(overviewSeek(ratioAt(e) - g.offset, view, total))
+    const { view, total } = sizeOf(el, line)
+    scrollTo(overviewSeek(ratioAt(e) - g.offset, view, total), both ? crossSeek(el, ratioAt(e, 'y') - g.cross) : undefined)
   }
   const endDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (grab.current?.id !== e.pointerId) return
@@ -274,7 +305,17 @@ export function ScrollOverview({ target, label, axis = 'x', marks: given, minGap
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const el = target.current
     if (!el || fits) return
-    const { pos, view, total } = sizeOf(el, axis)
+    // 縦横では ↑↓・PageUp・PageDown を縦に送る（目盛りは横だけ）
+    if (both && /^(ArrowUp|ArrowDown|PageUp|PageDown)$/.test(e.key)) {
+      const y = sizeOf(el, 'y')
+      const next = overviewKeySeek(e.key, y.pos, y.view, y.total)
+      if (next === null) return
+      e.preventDefault()
+      el.scrollTop = next
+      applyRef.current()
+      return
+    }
+    const { pos, view, total } = sizeOf(el, line)
     const next = overviewKeySeek(e.key, pos, view, total, marks.map((m) => m.at))
     if (next === null) return
     e.preventDefault()
@@ -288,20 +329,20 @@ export function ScrollOverview({ target, label, axis = 'x', marks: given, minGap
   const bars = maxValue > 0
     ? marks.map((m, i) => ({ i, from: ratios[i], to: i + 1 < marks.length ? ratios[i + 1] : 1, h: clamp((m.value ?? 0) / maxValue, 0, 1) })).filter((b) => b.h > 0 && b.to > b.from)
     : []
-  const named = new Set(thinMarks(ratios, dims.band, minGap ?? (axis === 'x' ? 64 : 28)))
+  const named = new Set(thinMarks(ratios, dims.band, minGap ?? (line === 'x' ? 64 : 28)))
   // 名前のない目盛りも短い線で示す（4px より詰まるときは線も省く）
   const ruled = dims.band > 0 && marks.length > 1 && dims.band / marks.length >= 4
   // 名前は割合の分だけ自分の幅をずらす（先頭は左寄せ・末尾は右寄せで、端の名前が帯からはみ出さない）
-  const place = (r: number) => ({ [axis === 'x' ? 'left' : 'top']: `${r * 100}%`, '--r': r }) as CSSProperties
+  const place = (r: number) => ({ [line === 'x' ? 'left' : 'top']: `${r * 100}%`, '--r': r }) as CSSProperties
 
   return (
     <div
       ref={root}
-      className={`scroll-overview ${axis}`}
+      className={`scroll-overview ${line}${both ? ' both' : ''}`}
       role="slider"
       tabIndex={fits ? -1 : 0}
       aria-label={label}
-      aria-orientation={axis === 'x' ? 'horizontal' : 'vertical'}
+      aria-orientation={line === 'x' ? 'horizontal' : 'vertical'}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-disabled={fits || undefined}
@@ -313,14 +354,14 @@ export function ScrollOverview({ target, label, axis = 'x', marks: given, minGap
       onLostPointerCapture={endDrag}
       onKeyDown={onKeyDown}
     >
-      <div ref={area} className="sov-area" style={size ? (axis === 'x' ? { height: size } : { width: size }) : undefined}>
+      <div ref={area} className="sov-area" style={size ? (line === 'x' ? { height: size } : { width: size }) : undefined}>
         {bars.length > 0 && (
           <span className="sov-bars" aria-hidden="true">
             {bars.map((b) => (
               <i
                 key={b.i}
                 className={b.i === current ? 'on' : undefined}
-                style={axis === 'x'
+                style={line === 'x'
                   ? { left: `${b.from * 100}%`, width: `${(b.to - b.from) * 100}%`, height: `${b.h * 100}%` }
                   : { top: `${b.from * 100}%`, height: `${(b.to - b.from) * 100}%`, width: `${b.h * 100}%` }}
               />
@@ -333,7 +374,7 @@ export function ScrollOverview({ target, label, axis = 'x', marks: given, minGap
       {marks.length > 0 && (
         <div className="sov-ticks" aria-hidden="true">
           {/* 縦の帯: 名前は絶対配置で列の幅に数えられないので、見えない写しを積んで列をいちばん長い名前の幅にする（本文に重ねない） */}
-          {axis === 'y' && <span className="sov-sizer">{marks.map((m, i) => <span key={i}>{m.label}</span>)}</span>}
+          {line === 'y' && <span className="sov-sizer">{marks.map((m, i) => <span key={i}>{m.label}</span>)}</span>}
           {ruled && marks.map((_, i) => !named.has(i) && <i key={`r${i}`} className="sov-rule" style={place(ratios[i])} />)}
           {marks.map((m, i) => named.has(i) && (
             <span key={i} className={`sov-tick${i === current ? ' on' : ''}`} data-mark-index={i} style={place(ratios[i])}>{m.label}</span>
@@ -343,3 +384,6 @@ export function ScrollOverview({ target, label, axis = 'x', marks: given, minGap
     </div>
   )
 }
+
+/** ScrollMap の旧名（同じ部品）。新しいコードでは ScrollMap を使う */
+export const ScrollOverview = ScrollMap

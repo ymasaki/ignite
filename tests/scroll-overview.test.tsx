@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { overviewCurrent, overviewKeySeek, overviewSeek, overviewWindow, ScrollOverview, thinMarks, type ScrollMark } from '../src/ui/ScrollOverview';
+import { overviewCurrent, overviewKeySeek, overviewSeek, overviewWindow, ScrollMap, ScrollOverview, thinMarks, type ScrollMark } from '../src/ui/ScrollOverview';
 import { domSetup, el, event, frame, key, render, resize } from './dom';
 
 domSetup();
@@ -191,6 +191,62 @@ describe('ScrollOverview', () => {
         expect(el('.area').hasAttribute('data-scroll-overview')).toBe(true);
         render(<Toggle on={false} />);
         expect(el('.area').hasAttribute('data-scroll-overview')).toBe(false);
+    });
+
+    it('ScrollOverview は ScrollMap の旧名（同じ部品）', () => expect(ScrollOverview).toBe(ScrollMap));
+
+    it('縦横（both）: 窓が縦にも動き、押す・ドラッグで縦横に送り、↑↓・Page は縦、←→ は横の目盛りへ送る', () => {
+        const marks: ScrollMark[] = [{ at: 0, label: 'A' }, { at: 300, label: 'B' }, { at: 600, label: 'C' }];
+        // 帯は 400×100。本文は横 250/1000・縦 100/400
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+            return this.classList.contains('sov-area') ? rect(0, 300, 400, 100) : rect(0, 0, 0, 0);
+        });
+        function Stack() {
+            const ref = useRef<HTMLDivElement>(null);
+            return (
+                <div>
+                    <div className="area" ref={(node) => {
+                        if (node && ref.current !== node) {
+                            mockScroller(node, { view: 250, total: 1000 });
+                            let top = 0;
+                            Object.defineProperty(node, 'clientHeight', { configurable: true, get: () => 100 });
+                            Object.defineProperty(node, 'scrollHeight', { configurable: true, get: () => 400 });
+                            Object.defineProperty(node, 'scrollTop', { configurable: true, get: () => top, set: (v: number) => { top = Math.max(0, Math.min(300, v)); } });
+                        }
+                        ref.current = node;
+                    }} />
+                    <ScrollMap target={ref} label="積み上げの年表の表示位置" axis="both" marks={marks} />
+                </div>
+            );
+        }
+        render(<Stack />);
+        giveBand();
+        const ov = el('.scroll-overview');
+        expect(ov.className).toBe('scroll-overview x both');
+        expect(ov.getAttribute('aria-disabled')).toBeNull();
+        const area = el('.area');
+        const win = el('.sov-win');
+        expect([win.style.left, win.style.width, win.style.top, win.style.height]).toEqual(['0%', '25%', '0%', '25%']);
+        // 本文を縦に送ると窓が下がる
+        area.scrollTop = 300;
+        event(area, 'scroll');
+        frame();
+        expect(win.style.top).toBe('75%');
+        // 帯の (60%, 50%) を押す → 窓の中央をそこへ → 横 475px・縦 150px
+        const band = el('.sov-area');
+        event(band, 'pointerdown', { isPrimary: true, pointerType: 'mouse', button: 0, pointerId: 1, clientX: 240, clientY: 350 });
+        expect([area.scrollLeft, area.scrollTop]).toEqual([475, 150]);
+        // つかんだまま右へ 10%・下へ 10% 動かすと、横 100px・縦 40px 送る
+        event(band, 'pointermove', { pointerId: 1, clientX: 280, clientY: 360 });
+        expect([area.scrollLeft, area.scrollTop]).toEqual([575, 190]);
+        event(band, 'pointerup', { pointerId: 1 });
+        // ↑↓ は縦に 1/10 画面、PageUp は縦に 1 画面、← は横の前の目盛り
+        key('.scroll-overview', 'ArrowDown');
+        expect([area.scrollLeft, area.scrollTop]).toEqual([575, 200]);
+        key('.scroll-overview', 'PageUp');
+        expect(area.scrollTop).toBe(110);
+        key('.scroll-overview', 'ArrowLeft');
+        expect([area.scrollLeft, area.scrollTop]).toEqual([300, 110]);
     });
 
     it('全体が表示に収まるときは操作を止め、Tab で止まらない', () => {

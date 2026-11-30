@@ -1,7 +1,8 @@
-// 年表の見本 2 つ。横: Chronicle（年に比例した帯と出来事）と ScrollOverview / 縦: 年代ごとのカードと縦の ScrollOverview。
+// 年表の見本 3 つ。横: Chronicle（年に比例した帯と出来事）と横の ScrollMap / 縦: 年代ごとのカードと縦の ScrollMap /
+// 積み上げ: 年ごとに顔を下から積み、縦にも横にもはみ出す年表と縦横の ScrollMap（ScrollMap は ScrollOverview の新しい名前）。
 import { IconCloud, IconCpu, IconDeviceDesktop, IconDeviceMobile, IconMail, IconNetwork, IconPackage, IconServer, IconSparkles, IconUsers, IconWorld } from '@tabler/icons-react'
-import { Chronicle, ChronicleMap, type ChronicleEra, type ChronicleEvent, type ChronicleSpan, IconBox, ScrollOverview } from '@ymasaki/ignite'
-import { type ReactNode, useRef } from 'react'
+import { Avatar, type AvatarTone, Chronicle, ChronicleMap, type ChronicleEra, type ChronicleEvent, type ChronicleSpan, IconBox, ScrollMap } from '@ymasaki/ignite'
+import { type ReactNode, useLayoutEffect, useRef } from 'react'
 
 const ICON = { cpu: <IconCpu />, server: <IconServer />, desktop: <IconDeviceDesktop />, world: <IconWorld />, mobile: <IconDeviceMobile />, cloud: <IconCloud />, ai: <IconSparkles /> }
 
@@ -60,9 +61,9 @@ export function YearTimeline() {
       <div ref={ref} className="cat-sov-x" tabIndex={0} role="region" aria-label="年表">
         <Chronicle label="コンピューターの歩み" {...CHRONICLE} />
       </div>
-      <ScrollOverview target={ref} label="年表の表示位置" size={72}>
+      <ScrollMap target={ref} label="年表の表示位置" size={72}>
         <ChronicleMap {...CHRONICLE} />
-      </ScrollOverview>
+      </ScrollMap>
     </div>
   )
 }
@@ -146,7 +147,72 @@ export function EraChronicle() {
           </section>
         ))}
       </div>
-      <ScrollOverview target={ref} axis="y" label="年代の年表の表示位置" />
+      <ScrollMap target={ref} axis="y" label="年代の年表の表示位置" />
+    </div>
+  )
+}
+
+/** 年ごとに加わった人数（2008〜2026 年）。少ない年と多い年の差を大きくし、塔が枠より高くなるようにしている */
+const JOINS = [3, 5, 2, 0, 4, 8, 6, 12, 9, 15, 22, 18, 10, 26, 34, 28, 40, 31, 12]
+const FIRST_YEAR = 2008
+const NAMES = '佐田鈴高伊渡山中小加吉松井木林清森池橋石'
+const TONES: AvatarTone[] = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6']
+// 顔の並べ方（px）。顔 26・間 4 で 1 段に 2 人、年の列の幅 72、下の年の目盛り 28
+const AV = 26
+const GAP = 4
+const PER = 2
+const COL = 72
+const AXIS = 28
+const TOP = 16
+const ROWS = Math.ceil(Math.max(...JOINS) / PER)
+const STACK_W = JOINS.length * COL
+const STACK_H = TOP + ROWS * (AV + GAP) + GAP + AXIS
+/** 顔の左上の位置（列 c の i 人目。下から 2 人ずつ積む） */
+const face = (c: number, i: number) => {
+  const inset = (COL - PER * AV - (PER - 1) * GAP) / 2
+  return { left: c * COL + inset + (i % PER) * (AV + GAP), top: STACK_H - AXIS - GAP - (Math.floor(i / PER) + 1) * (AV + GAP) + GAP }
+}
+
+/** 積み上げの縮図: 顔 1 人を点 1 つにして、本文と同じ割合の位置に置く（帯いっぱいに広がるので、窓と本文の見えている範囲が一致する） */
+function StackMap() {
+  return (
+    <div className="cat-pile-map">
+      {JOINS.flatMap((n, c) => Array.from({ length: n }, (_, i) => {
+        const f = face(c, i)
+        return <i key={`${c}-${i}`} /* design-ok: 位置は人数のデータから計算する（縮図と本文で同じ face を使い、窓と見えている範囲を一致させる） */ style={{ left: `${((f.left + AV / 2) / STACK_W) * 100}%`, top: `${((f.top + AV / 2) / STACK_H) * 100}%` }} />
+      }))}
+    </div>
+  )
+}
+
+/** 積み上げの年表: 年ごとに加わった人の顔を下から積む。人数がそのまま塔の高さになり、縦にも横にもはみ出すので縦横の ScrollMap で見渡す */
+export function StackTimeline() {
+  const ref = useRef<HTMLDivElement>(null)
+  // 開いたときは最新の年（右下）を見せる
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.scrollLeft = el.scrollWidth
+    el.scrollTop = el.scrollHeight
+  }, [])
+  return (
+    <div className="cat-sov">
+      <div ref={ref} className="cat-pile" tabIndex={0} role="region" aria-label="積み上げの年表">
+        <div className="cat-pile-body" /* design-ok: 位置は人数のデータから計算する（縮図と本文で同じ face を使い、窓と見えている範囲を一致させる） */ style={{ width: STACK_W, height: STACK_H }}>
+          {JOINS.map((n, c) => (
+            <div key={c} className="cat-pile-year" /* design-ok: 位置は人数のデータから計算する（縮図と本文で同じ face を使い、窓と見えている範囲を一致させる） */ style={{ left: c * COL, width: COL }} aria-label={`${FIRST_YEAR + c}年 ${n}名`} role="group">
+              {Array.from({ length: n }, (_, i) => {
+                const f = face(c, i)
+                return <span key={i} className="cat-pile-face" /* design-ok: 位置は人数のデータから計算する（縮図と本文で同じ face を使い、窓と見えている範囲を一致させる） */ style={{ left: f.left - c * COL, top: f.top }}><Avatar size="sm" initial={NAMES[(c * 7 + i) % NAMES.length]} tone={TONES[(c + i) % TONES.length]} /></span>
+              })}
+              <span className="cat-pile-axis" data-scroll-mark={`${FIRST_YEAR + c}`}>{FIRST_YEAR + c}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <ScrollMap target={ref} axis="both" label="積み上げの年表の表示位置">
+        <StackMap />
+      </ScrollMap>
     </div>
   )
 }
