@@ -1,0 +1,40 @@
+/* スクロール枠と連動する概観の帯（ui/ScrollOverview.tsx）。淡い地に量の棒、見えている範囲の窓（主要色の枠と淡い塗り）、目盛りの名前を重ねる。
+   いま見ている目盛りの名前と棒は主要色で強める。横（.x）は本文の下、縦（.y）は本文の横に置く */
+.scroll-overview{position:relative;display:flex;gap:2px;user-select:none;-webkit-user-select:none;outline:none}
+.scroll-overview.x{flex-direction:column;width:100%}
+.scroll-overview.y{flex-direction:row;height:100%}
+.sov-area{position:relative;flex:none;overflow:hidden;border-radius:8px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;touch-action:none}
+.x > .sov-area{height:32px}
+.y > .sov-area{order:2;width:28px}
+.scroll-overview:focus-visible > .sov-area{box-shadow:inset 0 0 0 1px var(--focus),0 0 0 3px var(--focus-ring)}
+:root[data-input="pointer"]:not([data-focus="always"]) .scroll-overview:focus-visible > .sov-area{box-shadow:inset 0 0 0 1px var(--line)}
+.sov-bars,.sov-art{position:absolute;inset:0;pointer-events:none}
+.sov-art > *{display:block;width:100%;height:100%}
+.sov-bars > i{position:absolute;background:var(--pri-soft-2)}
+.x .sov-bars > i{bottom:0;box-shadow:inset -1px 0 var(--panel-2)}
+.y .sov-bars > i{left:0;box-shadow:inset 0 -1px var(--panel-2)}
+.sov-bars > i.on{background:color-mix(in srgb,var(--pri) 45%,var(--pri-soft-2))}
+.sov-win{position:absolute;box-sizing:border-box;border:1.5px solid var(--pri);border-radius:6px;background:color-mix(in srgb,var(--pri) 8%,transparent);cursor:grab;transition:background-color var(--dur-fast) ease-out}
+.x .sov-win{top:0;bottom:0;min-width:6px}
+.y .sov-win{left:0;right:0;min-height:6px}
+.sov-area:hover .sov-win{background:color-mix(in srgb,var(--pri) 12%,transparent)}
+.scroll-overview[data-dragging] .sov-win{cursor:grabbing;background:color-mix(in srgb,var(--pri) 16%,transparent)}
+.scroll-overview[data-fits] .sov-area,.scroll-overview[data-fits] .sov-win{cursor:default}
+.sov-ticks{position:relative;flex:none}
+.x > .sov-ticks{height:16px}
+.y > .sov-ticks{order:1;min-width:40px}
+/* 名前は位置の割合（--r）だけ自分の幅をずらす。先頭は目盛りから右へ、末尾は目盛りまで左へ伸びる */
+.sov-tick{position:absolute;padding:0 2px;font-family:var(--font-num);font-size:var(--fs-11);font-variant-numeric:tabular-nums;line-height:16px;color:var(--ink-3);white-space:nowrap;cursor:pointer}
+.x .sov-tick{top:0;translate:calc(var(--r) * -100%) 0}
+.y .sov-tick{right:2px;translate:0 calc(var(--r) * -100%)}
+.sov-tick:hover{color:var(--ink)}
+.sov-tick.on{color:var(--pri-ink);font-weight:600}
+.sov-rule{position:absolute;background:var(--line-2)}
+.x .sov-rule{top:0;width:1px;height:4px}
+.y .sov-rule{right:0;width:4px;height:1px}
+@media (forced-colors: active){
+  .sov-win{border-color:Highlight}
+  .sov-bars > i{background:GrayText}
+  .sov-bars > i.on,.sov-tick.on{background:Highlight;color:HighlightText}
+}
+@media (prefers-reduced-motion: reduce){.sov-win{transition:none}}

@@ -93,6 +93,7 @@ export const PAGES: PageDef[] = [
     { id: 'pagination', title: 'ページ送り', parts: ['Pagination'] },
     { id: 'stepper', title: '前後の送り', parts: ['MonthStepper', 'Stepper'] },
     { id: 'steps', title: '手続きの段階', parts: ['Steps'] },
+    { id: 'scrolloverview', title: 'スクロールの概観', parts: ['ScrollOverview'] },
   ] },
   { key: 'marks', label: 'アイコンとタグ', group: '部品', icon: icon(IconUsers), specs: [
     { id: 'tag', title: 'タグ', parts: ['Tag'] },

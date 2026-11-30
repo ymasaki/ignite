@@ -4,6 +4,12 @@
 
 採用アプリは `npx ignite upgrade ./vendor/次の版.tgz`（[採用手順](docs/adopting.md#更新を取り込む)）でこの内容を確かめて取り込む。形式は [docs/releasing.md](docs/releasing.md)。
 
+## 1.32.0（2026-11-30）
+
+### 追加
+
+- スクロール枠と連動する概観の帯 `ScrollOverview` を追加した。長い年表・タイムライン・グラフ・文書の全体を縮めた帯に、見えている範囲の窓と目盛りを重ね、本文のスクロールと、窓のドラッグ・押した位置・目盛りの名前・キー操作が互いに連動する。横（`axis="x"`）と縦（`axis="y"`）に対応し、目盛りは本文の要素に `data-scroll-mark`（量の棒を描くなら `data-scroll-value` も）を付けるか、`marks` で位置を渡す。計算の関数 `overviewWindow`・`overviewSeek`・`overviewKeySeek`・`overviewCurrent`・`thinMarks` と型 `ScrollMark`・`ScrollAxis` も公開する。既存の部品の変更はなく、採用アプリの対応は要らない。
+
 ## 1.31.0（2026-11-30）
 
 ### 変更

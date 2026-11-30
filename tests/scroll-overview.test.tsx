@@ -1,0 +1,178 @@
+// @vitest-environment jsdom
+import { useRef } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { overviewCurrent, overviewKeySeek, overviewSeek, overviewWindow, ScrollOverview, thinMarks, type ScrollMark } from '../src/ui/ScrollOverview';
+import { domSetup, el, event, frame, key, render, resize } from './dom';
+
+domSetup();
+
+const rect = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) });
+
+/** 横にスクロールする枠の寸法を差し替える（jsdom は配置を計算しないため） */
+function mockScroller(node: HTMLElement, { view, total }: { view: number; total: number }) {
+    let left = 0;
+    Object.defineProperty(node, 'clientWidth', { configurable: true, get: () => view });
+    Object.defineProperty(node, 'scrollWidth', { configurable: true, get: () => total });
+    Object.defineProperty(node, 'scrollLeft', { configurable: true, get: () => left, set: (v: number) => { left = v; } });
+    // プロトタイプを差し替えた spy を上書きしないよう、この枠だけに定義する
+    Object.defineProperty(node, 'getBoundingClientRect', { configurable: true, value: () => rect(0, 0, view, 200) });
+}
+
+describe('概観の計算', () => {
+    it('見えている範囲を全体の割合にし、全体が収まるときは窓を全体にする', () => {
+        expect(overviewWindow(0, 250, 1000)).toEqual({ start: 0, size: 0.25 });
+        expect(overviewWindow(500, 250, 1000)).toEqual({ start: 0.5, size: 0.25 });
+        // 端を越えた値（バウンスなど）でも窓は帯の中に収める
+        expect(overviewWindow(900, 250, 1000)).toEqual({ start: 0.75, size: 0.25 });
+        expect(overviewWindow(0, 1000, 800)).toEqual({ start: 0, size: 1 });
+    });
+
+    it('帯の割合からスクロール位置を出し、端で止める', () => {
+        expect(overviewSeek(0.4, 250, 1000)).toBe(400);
+        expect(overviewSeek(-0.2, 250, 1000)).toBe(0);
+        expect(overviewSeek(0.9, 250, 1000)).toBe(750);
+    });
+
+    it('キー: 目盛りがあれば前後の目盛り、なければ 1/10。Page は 1 画面、Home・End は端', () => {
+        const marks = [0, 300, 600];
+        expect(overviewKeySeek('ArrowRight', 0, 250, 1000, marks)).toBe(300);
+        expect(overviewKeySeek('ArrowDown', 300, 250, 1000, marks)).toBe(600);
+        expect(overviewKeySeek('ArrowLeft', 600, 250, 1000, marks)).toBe(300);
+        // 最後の目盛りより先は末尾へ、最初の目盛りより前は先頭へ
+        expect(overviewKeySeek('ArrowRight', 650, 250, 1000, marks)).toBe(750);
+        expect(overviewKeySeek('ArrowUp', 0, 250, 1000, marks)).toBe(0);
+        // 本文の余白で先頭の目盛りが位置 0 より後ろにあっても、→ で次の目盛りへ進む
+        expect(overviewKeySeek('ArrowRight', 0, 250, 1000, [8, 300, 600])).toBe(300);
+        expect(overviewKeySeek('ArrowRight', 100, 250, 1000)).toBe(125);
+        expect(overviewKeySeek('PageDown', 100, 250, 1000)).toBe(325);
+        expect(overviewKeySeek('PageUp', 100, 250, 1000)).toBe(0);
+        expect(overviewKeySeek('Home', 400, 250, 1000)).toBe(0);
+        expect(overviewKeySeek('End', 0, 250, 1000)).toBe(750);
+        expect(overviewKeySeek('Enter', 0, 250, 1000)).toBeNull();
+    });
+
+    it('名前を書く目盛りは、前に書いた目盛りから間隔をあけたものだけ', () => {
+        expect(thinMarks([0, 0.05, 0.1, 0.5, 0.52, 1], 400, 64)).toEqual([0, 3, 5]);
+        expect(thinMarks([0, 0.5, 1], 0, 64)).toEqual([0]);
+    });
+
+    it('いま見ている目盛りは表示の先頭にある目盛りで、末尾まで送れば最後の目盛りになる', () => {
+        const marks = [0, 400, 900];
+        expect(overviewCurrent(marks, 0, 250, 1000)).toBe(0);
+        expect(overviewCurrent(marks, 375, 250, 1000)).toBe(0);
+        expect(overviewCurrent(marks, 400, 250, 1000)).toBe(1);
+        // 残りが 1 画面を切ると読む位置が末尾へ動く（650: 残り 100 → 読む位置は 650 + 150 = 800）
+        expect(overviewCurrent(marks, 650, 250, 1000)).toBe(1);
+        // 最後の目盛りが表示の中央より後ろにあっても、末尾まで送れば選ばれる
+        expect(overviewCurrent(marks, 750, 250, 1000)).toBe(2);
+        expect(overviewCurrent([], 0, 250, 1000)).toBe(-1);
+    });
+});
+
+/** 帯の幅を与えて測り直させる（jsdom は幅が 0 なので、目盛りの名前が間引かれて先頭しか残らない） */
+function giveBand(width = 400) {
+    Object.defineProperty(el('.sov-area'), 'clientWidth', { configurable: true, get: () => width });
+    resize();
+    frame();
+}
+
+function Timeline({ marks }: { marks?: ScrollMark[] }) {
+    const ref = useRef<HTMLDivElement>(null);
+    return (
+        <div>
+            <div className="area" ref={(node) => {
+                if (node && ref.current !== node) mockScroller(node, { view: 250, total: 1000 });
+                ref.current = node;
+            }}>
+                <b data-scroll-mark="2000" data-scroll-value="2">2000</b>
+                <b data-scroll-mark="2001" data-scroll-value="4">2001</b>
+                <b data-scroll-mark="2002">2002</b>
+            </div>
+            <ScrollOverview target={ref} label="年表の表示位置" marks={marks} />
+        </div>
+    );
+}
+
+describe('ScrollOverview', () => {
+    it('本文の data-scroll-mark を測って目盛りと量の棒にし、本文のスクロールに窓が付いていく', () => {
+        // 目盛りの要素の位置（本文の先頭から 0・400・900px）
+        const at = { '2000': 0, '2001': 400, '2002': 900 } as Record<string, number>;
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+            const m = this.dataset.scrollMark;
+            if (m) return rect(at[m] - (this.parentElement as HTMLElement).scrollLeft, 0, 40, 20);
+            if (this.classList.contains('sov-area')) return rect(0, 300, 400, 32);
+            return rect(0, 0, 0, 0);
+        });
+        render(<Timeline />);
+        giveBand();
+        const ov = el('.scroll-overview');
+        expect(ov.getAttribute('role')).toBe('slider');
+        expect(ov.getAttribute('aria-label')).toBe('年表の表示位置');
+        expect(ov.getAttribute('aria-valuetext')).toBe('2000');
+        expect(el('.sov-win').style.width).toBe('25%');
+        // 量の棒は値のある目盛りだけ（2002 は値がない）。高さは最大値に対する割合
+        const bars = [...document.querySelectorAll<HTMLElement>('.sov-bars > i')];
+        expect(bars.map((b) => b.style.height)).toEqual(['50%', '100%']);
+        expect(bars[0].className).toBe('on');
+
+        const area = el('.area');
+        area.scrollLeft = 750;
+        event(area, 'scroll');
+        frame();
+        expect(el('.sov-win').style.left).toBe('75%');
+        expect(ov.getAttribute('aria-valuenow')).toBe('100');
+        expect(ov.getAttribute('aria-valuetext')).toBe('2002');
+        expect(document.querySelector('.sov-tick.on')?.textContent).toBe('2002');
+    });
+
+    it('窓の外を押すとそこを窓の中央に、ドラッグでつかんだ位置関係のまま送る。目盛りの名前とキーでも送る', () => {
+        const marks: ScrollMark[] = [{ at: 0, label: 'A' }, { at: 300, label: 'B' }, { at: 600, label: 'C' }];
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+            return this.classList.contains('sov-area') ? rect(0, 300, 400, 32) : rect(0, 0, 0, 0);
+        });
+        render(<Timeline marks={marks} />);
+        giveBand();
+        const area = el('.area');
+        const band = el('.sov-area');
+        // 帯の 60% を押す → 窓（幅 25%）の中央をそこへ → 先頭は 47.5% → 475px
+        event(band, 'pointerdown', { isPrimary: true, pointerType: 'mouse', button: 0, pointerId: 1, clientX: 240, clientY: 310 });
+        expect(area.scrollLeft).toBe(475);
+        expect(el('.scroll-overview').hasAttribute('data-dragging')).toBe(true);
+        // そのまま 40px（10%）右へ動かすと 100px 送る
+        event(band, 'pointermove', { pointerId: 1, clientX: 280, clientY: 310 });
+        expect(area.scrollLeft).toBe(575);
+        event(band, 'pointerup', { pointerId: 1 });
+        expect(el('.scroll-overview').hasAttribute('data-dragging')).toBe(false);
+
+        // 目盛りの名前を押すと、その目盛りへ
+        event(el('.sov-tick[data-mark-index="1"]'), 'pointerdown', { isPrimary: true, pointerType: 'mouse', button: 0, pointerId: 2, clientX: 0, clientY: 0 });
+        expect(area.scrollLeft).toBe(300);
+
+        key('.scroll-overview', 'ArrowRight');
+        expect(area.scrollLeft).toBe(600);
+        key('.scroll-overview', 'Home');
+        expect(area.scrollLeft).toBe(0);
+        key('.scroll-overview', 'End');
+        expect(area.scrollLeft).toBe(750);
+    });
+
+    it('全体が表示に収まるときは操作を止め、Tab で止まらない', () => {
+        function Short() {
+            const ref = useRef<HTMLDivElement>(null);
+            return (
+                <div>
+                    <div className="area" ref={(node) => {
+                        if (node && ref.current !== node) mockScroller(node, { view: 500, total: 500 });
+                        ref.current = node;
+                    }} />
+                    <ScrollOverview target={ref} label="表示位置" axis="x" />
+                </div>
+            );
+        }
+        render(<Short />);
+        const ov = el('.scroll-overview');
+        expect(ov.getAttribute('aria-disabled')).toBe('true');
+        expect(ov.tabIndex).toBe(-1);
+        expect(el('.sov-win').style.width).toBe('100%');
+    });
+});

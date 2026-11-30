@@ -1,6 +1,6 @@
 import { IconBold, IconBookmark, IconCopy, IconDownload, IconFilter, IconItalic, IconLink, IconList, IconPencil, IconPlus, IconRefresh, IconSearch, IconSend, IconSettings, IconShare, IconTrash, IconUnderline } from '@tabler/icons-react'
-import { Accordion, Button, CopyText, FormField, KeyCaps, TextField, TipGroup, Crumbs, ExternalLink, IconButton, KeyValues, LinkButton, Menu, MonthStepper, Pagination, Popover, ProviderLogo, Segmented, Stepper, Steps, Tabs, toast } from '@ymasaki/ignite'
-import { useEffect, useState } from 'react'
+import { Accordion, Button, CopyText, FormField, KeyCaps, TextField, TipGroup, Crumbs, ExternalLink, IconButton, KeyValues, LinkButton, Menu, MonthStepper, Pagination, Popover, ProviderLogo, Prose, ScrollOverview, Segmented, Stepper, Steps, SubHeading, Tabs, toast } from '@ymasaki/ignite'
+import { useEffect, useRef, useState } from 'react'
 import { STEPPER_MONTHS, MONTHS } from './data'
 import { Case, Cases, Page, Spec } from './kit'
 
@@ -122,6 +122,57 @@ export function NavigatePage({ target }: { target?: string | null }) {
         </Cases>
       </Spec>
       <Spec page={p} id="steps"><Steps label="登録の手順" steps={['入力', '確認', '完了']} current={1} /></Spec>
+      <Spec page={p} id="scrolloverview">
+        <div className="cat-sov-cases">
+          <Case label="横の年表（年ごとの件数を棒に）" fill><YearTimeline /></Case>
+          <Case label="縦の年表（年代を目盛りに）" fill><EraChronicle /></Case>
+        </div>
+      </Spec>
     </Page>
+  )
+}
+
+// 年表の見本。年ごとの出来事の数は決まった式で作る（描くたびに変わらない）
+const YEARS = Array.from({ length: 37 }, (_, i) => 1990 + i)
+const eventsOf = (y: number) => Array.from({ length: 1 + ((y * 7) % 5) + (y % 3 === 0 ? 2 : 0) }, (_, k) => `${y}年の出来事 ${k + 1}`)
+
+/** 横に長い年表と、下の概観の帯。年の見出しに data-scroll-mark（年）と data-scroll-value（件数）を付けるだけで目盛りと棒になる */
+function YearTimeline() {
+  const ref = useRef<HTMLDivElement>(null)
+  return (
+    <div className="cat-sov">
+      <div ref={ref} className="cat-sov-x" tabIndex={0} role="region" aria-label="年表">
+        {YEARS.map((y) => {
+          const items = eventsOf(y)
+          return (
+            <section key={y} className="cat-sov-year" aria-label={`${y}年`}>
+              <b data-scroll-mark={y} data-scroll-value={items.length}>{y}</b>
+              {items.map((t) => <span key={t}>{t}</span>)}
+            </section>
+          )
+        })}
+      </div>
+      <ScrollOverview target={ref} label="年表の表示位置" />
+    </div>
+  )
+}
+
+const ERAS = ['1960年代', '1970年代', '1980年代', '1990年代', '2000年代', '2010年代', '2020年代']
+
+/** 縦に長い年表と、右の概観の帯（axis="y"）。年代の見出しが目盛りになる */
+function EraChronicle() {
+  const ref = useRef<HTMLDivElement>(null)
+  return (
+    <div className="cat-sov y">
+      <div ref={ref} className="cat-sov-y" tabIndex={0} role="region" aria-label="年代の年表">
+        {ERAS.map((e, i) => (
+          <section key={e} data-scroll-mark={e}>
+            <SubHeading>{e}</SubHeading>
+            <Prose>{Array.from({ length: 3 + (i % 3) }, (_, k) => `${e}の出来事 ${k + 1}。右の帯で読んでいる位置がわかる。`).join('\n\n')}</Prose>
+          </section>
+        ))}
+      </div>
+      <ScrollOverview target={ref} axis="y" label="年代の年表の表示位置" />
+    </div>
   )
 }

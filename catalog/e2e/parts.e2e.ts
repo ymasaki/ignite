@@ -2809,3 +2809,45 @@ test('セクション見出し: 左メニュー・詳細パネル・設定・検
   expect(suggestDiffs.length).toBeGreaterThan(0)
   for (const d of suggestDiffs) expect(Math.abs(d.hLeft - d.icoLeft)).toBeLessThanOrEqual(1)
 })
+
+test('ScrollOverview: 本文のスクロールと帯の窓・目盛り・キーが互いに連動する', async ({ page }) => {
+  await open(page, 'navigate')
+  const ov = page.getByRole('slider', { name: '年表の表示位置', exact: true })
+  const body = page.getByRole('region', { name: '年表', exact: true })
+  await ov.scrollIntoViewIfNeeded()
+  await expect(ov).toHaveAttribute('aria-valuetext', '1990')
+  const scrollLeft = () => body.evaluate((el) => el.scrollLeft)
+  const max = await body.evaluate((el) => el.scrollWidth - el.clientWidth)
+  expect(max).toBeGreaterThan(0)
+  // 本文を送ると窓と読み上げの値が付いていく
+  await body.evaluate((el) => { el.scrollLeft = el.scrollWidth - el.clientWidth })
+  await expect(ov).toHaveAttribute('aria-valuetext', '2026')
+  await expect(ov).toHaveAttribute('aria-valuenow', '100')
+  // キー: Home で先頭、→ で次の年、End で末尾
+  await ov.focus()
+  await page.keyboard.press('Home')
+  await expect.poll(scrollLeft).toBe(0)
+  await page.keyboard.press('ArrowRight')
+  await expect(ov).toHaveAttribute('aria-valuetext', '1991')
+  await page.keyboard.press('End')
+  await expect.poll(scrollLeft).toBe(max)
+  // 帯の中央を押すと、そこが窓の中央になる。そのままドラッグで送る
+  const area = (await ov.locator('.sov-area').boundingBox())!
+  await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2)
+  await page.mouse.down()
+  const mid = await scrollLeft()
+  expect(Math.abs(mid - max / 2)).toBeLessThan(max * 0.1)
+  await page.mouse.move(area.x + area.width * 0.6, area.y + area.height / 2)
+  await expect.poll(scrollLeft).toBeGreaterThan(mid)
+  await page.mouse.up()
+  // 目盛りの名前を押すと、その年が先頭に来る
+  await ov.locator('.sov-tick', { hasText: '2000' }).click()
+  await expect(ov).toHaveAttribute('aria-valuetext', '2000')
+  const year = await body.locator('[data-scroll-mark="2000"]').evaluate((el) => el.getBoundingClientRect().left - el.closest('.cat-sov-x')!.getBoundingClientRect().left)
+  expect(Math.abs(year)).toBeLessThan(24)
+  // 縦の帯: 本文を送ると年代の目盛りが変わる
+  const era = page.getByRole('slider', { name: '年代の年表の表示位置' })
+  await expect(era).toHaveAttribute('aria-orientation', 'vertical')
+  await page.getByRole('region', { name: '年代の年表' }).evaluate((el) => { el.scrollTop = el.scrollHeight })
+  await expect(era).toHaveAttribute('aria-valuetext', '2020年代')
+})

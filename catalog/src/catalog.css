@@ -284,3 +284,13 @@
 .cat-canvas{overflow:hidden;border:1px solid var(--line);border-radius:12px}
 .cat-board{display:grid;grid-template-columns:repeat(6,200px);gap:24px}
 .cat-tabletree{height:320px;overflow:hidden;border:1px solid var(--line);border-radius:10px}
+/* スクロールの概観（ScrollOverview）の見本: 横の年表と縦の年表 */
+.cat-sov-cases{display:flex;flex-direction:column;gap:24px;min-width:0}
+.cat-sov{display:flex;flex-direction:column;gap:8px;min-width:0;width:100%}
+.cat-sov.y{flex-direction:row;height:280px}
+.cat-sov-x{display:flex;gap:8px;height:200px;overflow:auto;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.cat-sov-year{display:flex;flex:none;flex-direction:column;gap:4px;width:132px}
+.cat-sov-year > b{font-family:var(--font-num);font-size:var(--fs-14);color:var(--ink)}
+.cat-sov-year > span{padding:4px 8px;border-radius:6px;background:var(--panel-2);font-size:var(--fs-12);color:var(--ink-2)}
+.cat-sov-y{flex:1;min-width:0;overflow:auto;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.cat-sov-y > section{padding-bottom:12px}
