@@ -45,3 +45,19 @@
   .chr-bar > span{color:Canvas}
   .chr-tail{border-color:CanvasText}
 }
+/* 縮図（ChronicleMap）: ScrollOverview の帯の上に、帯は細い棒、出来事は小さな点、期間の網は淡い面で重ねる */
+.chr-map{position:relative}
+.chr-map-era{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.chr-map-span{position:absolute;left:0;right:0;height:0}
+.chr-map-span.pri{--chr-c:var(--solid)}
+.chr-map-span.soft{--chr-c:var(--chart-2)}
+.chr-map-span.ink{--chr-c:var(--ink-2)}
+.chr-map-span.muted{--chr-c:var(--line-2)}
+.chr-map-span > i{position:absolute;top:-2px;height:4px;border-radius:99px;background:var(--chr-c)}
+.chr-map-span > i.lead{border-radius:0;background:linear-gradient(to right,transparent,var(--chr-c))}
+.chr-map-span > i.tail{top:-1px;height:0;border-top:2px dotted var(--chr-c);border-radius:0;background:none}
+.chr-map-dot{position:absolute;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:var(--chr-c)}
+.chr-map-dot.pri{--chr-c:var(--pri)}
+.chr-map-dot.soft{--chr-c:var(--chart-2)}
+.chr-map-dot.ink{--chr-c:var(--ink-3)}
+.chr-map-dot.muted{--chr-c:var(--line-2)}

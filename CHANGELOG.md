@@ -8,7 +8,8 @@
 
 ### 追加
 
-- 年を横の長さに比例させた年表 `Chronicle` を追加した。帯（期間。前触れのぼかし `lead`・続きの点線 `tail`・始まりの丸 `icon` / `image`）と出来事（点・年・縦書きか横書きの文）を、年と行（`row`）で自由に置き、背景に期間の網 `eras` と 10 年ごとの線、下に年の目盛りを描く。色の段は `tone`（`pri` / `soft` / `ink` / `muted`）。線に `data-scroll-mark`・`data-scroll-value` を付けるので、横スクロールの枠に入れて `ScrollOverview` を並べると目盛りと量の棒になる。計算の関数 `chronicleX`・`chronicleTicks`・`chronicleCounts` と型 `ChronicleSpan`・`ChronicleEvent`・`ChronicleEra`・`ChronicleTone` も公開する。既存の部品の変更はなく、採用アプリの対応は要らない。
+- 年を横の長さに比例させた年表 `Chronicle` を追加した。帯（期間。前触れのぼかし `lead`・続きの点線 `tail`・始まりの丸 `icon` / `image`）と出来事（点・年・縦書きか横書きの文）を、年と行（`row`）で自由に置き、背景に期間の網 `eras` と 10 年ごとの線、下に年の目盛りを描く。色の段は `tone`（`pri` / `soft` / `ink` / `muted`）。線に `data-scroll-mark` を付けるので、横スクロールの枠に入れて `ScrollOverview` を並べると目盛りになる。縮図の `ChronicleMap` を `ScrollOverview` の `children` に入れると、帯の上に同じ帯・出来事・網が縮めて重なり、窓の範囲と本文の見えている範囲が一致するミニマップになる。計算の関数 `chronicleX`・`chronicleTicks` と型 `ChronicleSpan`・`ChronicleEvent`・`ChronicleEra`・`ChronicleTone` も公開する。既存の部品の変更はなく、採用アプリの対応は要らない。
+- `ScrollOverview` に帯の太さ `size`（px）を追加した。`children` に縮図を描くときに太くする。省略すると今までどおり（横 32px・縦 28px）。
 
 ### 修正
 

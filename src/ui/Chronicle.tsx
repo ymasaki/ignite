@@ -1,6 +1,6 @@
 // 年を横の長さに比例させた年表（帯と出来事を自由に置く）。見た目は styles/components/chronicle.css。
 // 帯（時代・活動の期間）と出来事（ある年の点）を、年と行（row）で好きな位置に置く。行の割り当てはアプリが決める（重ならないように並べるのはアプリの仕事）。
-// 背景には期間の網（eras）と、step 年ごとの目盛りの線を引き、下に年の目盛りを置く。横に長くなるので、スクロール枠に入れて ScrollOverview と組み合わせる。
+// 背景には期間の網（eras）と、step 年ごとの目盛りの線を引き、下に年の目盛りを置く。横に長くなるので、スクロール枠に入れて ScrollOverview と組み合わせ、帯の上に ChronicleMap（同じデータの縮図）を重ねる。
 
 import type { CSSProperties, ReactNode } from 'react'
 
@@ -56,6 +56,8 @@ export interface ChronicleEra {
 }
 
 const ROW = 24
+/** 年表の左右の余白（chronicle.css の .chronicle の padding と同じ） */
+const PAD = 24
 
 /** 年から左端からの位置（px） */
 export function chronicleX(year: number, from: number, yearWidth: number): number {
@@ -70,20 +72,11 @@ export function chronicleTicks(from: number, to: number, step: number): number[]
   return out
 }
 
-/** 目盛りごとの量（その目盛りから次の目盛りの前までにある出来事と、そこで始まる帯の数） */
-export function chronicleCounts(ticks: readonly number[], spans: readonly Pick<ChronicleSpan, 'from'>[], events: readonly Pick<ChronicleEvent, 'at'>[]): number[] {
-  return ticks.map((t, i) => {
-    const next = i + 1 < ticks.length ? ticks[i + 1] : Infinity
-    const inside = (y: number) => y >= t && y < next
-    return spans.filter((s) => inside(s.from)).length + events.filter((e) => inside(e.at)).length
-  })
-}
-
 const yearText = (y: number) => String(Math.floor(y))
 
 /**
  * 帯と出来事を年と行で置く年表。幅は (to - from) × yearWidth、高さは rows × 24px ＋目盛り。
- * 目盛りの線に data-scroll-mark（年）と data-scroll-value（その間の量）を付けるので、スクロール枠に入れて ScrollOverview を並べるとそのまま目盛りと棒になる。
+ * 目盛りの線に data-scroll-mark（年）を付けるので、スクロール枠に入れて ScrollOverview を並べるとそのまま目盛りになる。帯の上の縮図は ChronicleMap を ScrollOverview の children に渡す。
  * 読み上げは帯と出来事を年の順に並べた一覧（「1919〜1933年 バウハウス」）
  */
 export function Chronicle({ from, to, rows, spans = [], events = [], eras = [], yearWidth = 24, step = 10, label }: {
@@ -103,7 +96,6 @@ export function Chronicle({ from, to, rows, spans = [], events = [], eras = [], 
 }) {
   const x = (y: number) => chronicleX(y, from, yearWidth)
   const ticks = chronicleTicks(from, to, step)
-  const counts = chronicleCounts(ticks, spans, events)
   const style = { width: x(to), '--chr-h': `${rows * ROW}px` } as CSSProperties
   const order = [
     ...spans.map((s) => ({ at: s.from, key: `s-${s.key}`, text: `${yearText(s.from)}〜${yearText(s.to)}年 ${s.label}` })),
@@ -117,8 +109,8 @@ export function Chronicle({ from, to, rows, spans = [], events = [], eras = [], 
         {eras.map((e) => (
           <div key={e.key} className="chr-era" style={{ left: x(e.from), width: x(e.to) - x(e.from) }}><span>{e.label}</span></div>
         ))}
-        {ticks.map((t, i) => (
-          <i key={t} className="chr-grid" style={{ left: x(t) }} data-scroll-mark={t} data-scroll-value={counts[i]} />
+        {ticks.map((t) => (
+          <i key={t} className="chr-grid" style={{ left: x(t) }} data-scroll-mark={t} />
         ))}
         {spans.map((s) => {
           const tone = s.tone ?? 'pri'
@@ -155,6 +147,43 @@ export function Chronicle({ from, to, rows, spans = [], events = [], eras = [], 
       <div className="chr-axis" aria-hidden="true">
         {ticks.map((t) => <span key={t} style={{ left: x(t) }}>{t}</span>)}
       </div>
+    </div>
+  )
+}
+
+/**
+ * Chronicle の縮図（ミニマップ）。ScrollOverview の children に渡すと、帯の上に同じ帯・出来事・期間の網を縮めて重ねる。
+ * 位置は Chronicle の左右の余白まで含めた全体に対する割合なので、ScrollOverview の窓が囲む範囲と本文に見えている範囲が一致する。
+ * from・to・rows・yearWidth と spans・events・eras は Chronicle に渡したものと同じにする
+ */
+export function ChronicleMap({ from, to, rows, spans = [], events = [], eras = [], yearWidth = 24 }: {
+  from: number
+  to: number
+  rows: number
+  spans?: ChronicleSpan[]
+  events?: ChronicleEvent[]
+  eras?: ChronicleEra[]
+  yearWidth?: number
+}) {
+  const total = chronicleX(to, from, yearWidth) + PAD * 2
+  const pct = (year: number) => `${((PAD + chronicleX(year, from, yearWidth)) / total) * 100}%`
+  const len = (a: number, b: number) => `${(chronicleX(b, from, yearWidth) - chronicleX(a, from, yearWidth)) / total * 100}%`
+  // 行は帯の高さに割り振る。帯は行の中ほど、出来事の点は点を描く位置（行の上端から 22px）に置く
+  const rowTop = (row: number, offset: number) => `${((row * ROW + offset) / (rows * ROW)) * 100}%`
+  return (
+    <div className="chr-map">
+      {eras.map((e) => <i key={e.key} className="chr-map-era" style={{ left: pct(e.from), width: len(e.from, e.to) }} />)}
+      {spans.map((s) => {
+        const tone = s.tone ?? 'pri'
+        return (
+          <span key={s.key} className={`chr-map-span ${tone}`} style={{ top: rowTop(s.row, 12) }}>
+            {s.lead !== undefined && s.lead < s.from && <i className="lead" style={{ left: pct(s.lead), width: len(s.lead, s.from) }} />}
+            {s.tail !== undefined && s.tail > s.to && <i className="tail" style={{ left: pct(s.to), width: len(s.to, s.tail) }} />}
+            <i style={{ left: pct(s.from), width: len(s.from, s.to) }} />
+          </span>
+        )
+      })}
+      {events.map((e) => !e.plain && <i key={e.key} className={`chr-map-dot ${e.tone ?? 'ink'}`} style={{ left: pct(e.at), top: rowTop(e.row, 22) }} />)}
     </div>
   )
 }

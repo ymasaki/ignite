@@ -106,7 +106,7 @@ const sizeOf = (el: HTMLElement, axis: ScrollAxis) =>
  * 窓をつかむとその位置関係のまま、窓の外を押すとそこが窓の中央になるように本文を送る。目盛りの名前を押すとその目盛りへ送る。
  * キーは ←→↑↓（前後の目盛り）・PageUp・PageDown・Home・End。読み上げは slider で、値はいま見ている目盛りの名前
  */
-export function ScrollOverview({ target, label, axis = 'x', marks: given, minGap, children }: {
+export function ScrollOverview({ target, label, axis = 'x', marks: given, minGap, size, children }: {
   target: RefObject<HTMLElement | null>
   /** 読み上げの名前（「年表の表示位置」など） */
   label: string
@@ -115,6 +115,8 @@ export function ScrollOverview({ target, label, axis = 'x', marks: given, minGap
   marks?: ScrollMark[]
   /** 名前を書く目盛りどうしの最小の間隔（px。既定は横 64・縦 28） */
   minGap?: number
+  /** 帯の太さ（px。既定は横 32・縦 28）。children に縮図を描くときに太くする */
+  size?: number
   children?: ReactNode
 }) {
   const root = useRef<HTMLDivElement>(null)
@@ -303,7 +305,7 @@ export function ScrollOverview({ target, label, axis = 'x', marks: given, minGap
       onLostPointerCapture={endDrag}
       onKeyDown={onKeyDown}
     >
-      <div ref={area} className="sov-area">
+      <div ref={area} className="sov-area" style={size ? (axis === 'x' ? { height: size } : { width: size }) : undefined}>
         {bars.length > 0 && (
           <span className="sov-bars" aria-hidden="true">
             {bars.map((b) => (

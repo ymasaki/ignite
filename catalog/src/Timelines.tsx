@@ -1,6 +1,6 @@
 // 年表の見本 2 つ。横: Chronicle（年に比例した帯と出来事）と ScrollOverview / 縦: 年代ごとのカードと縦の ScrollOverview。
 import { IconCloud, IconCpu, IconDeviceDesktop, IconDeviceMobile, IconMail, IconNetwork, IconPackage, IconServer, IconSparkles, IconUsers, IconWorld } from '@tabler/icons-react'
-import { Chronicle, type ChronicleEra, type ChronicleEvent, type ChronicleSpan, IconBox, ScrollOverview } from '@ymasaki/ignite'
+import { Chronicle, ChronicleMap, type ChronicleEra, type ChronicleEvent, type ChronicleSpan, IconBox, ScrollOverview } from '@ymasaki/ignite'
 import { type ReactNode, useRef } from 'react'
 
 const ICON = { cpu: <IconCpu />, server: <IconServer />, desktop: <IconDeviceDesktop />, world: <IconWorld />, mobile: <IconDeviceMobile />, cloud: <IconCloud />, ai: <IconSparkles /> }
@@ -49,15 +49,20 @@ const ERAS_BG: ChronicleEra[] = [
   { key: 'covid', label: 'コロナ禍', from: 2020, to: 2023 },
 ]
 
-/** 横の年表（Chronicle）と、下の概観の帯。Chronicle が 10 年ごとの線に付ける data-scroll-mark・data-scroll-value がそのまま目盛りと棒になる */
+/** 年表と縮図に同じものを渡す */
+const CHRONICLE = { from: 1940, to: 2030, rows: 23, yearWidth: 32, spans: SPANS, events: EVENTS, eras: ERAS_BG }
+
+/** 横の年表（Chronicle）と、下の概観の帯。帯には同じデータの縮図（ChronicleMap）を重ね、窓が囲む範囲と本文に見えている範囲が一致する。目盛りは Chronicle が 10 年ごとの線に付ける data-scroll-mark */
 export function YearTimeline() {
   const ref = useRef<HTMLDivElement>(null)
   return (
     <div className="cat-sov">
       <div ref={ref} className="cat-sov-x" tabIndex={0} role="region" aria-label="年表">
-        <Chronicle label="コンピューターの歩み" from={1940} to={2030} rows={23} yearWidth={32} spans={SPANS} events={EVENTS} eras={ERAS_BG} />
+        <Chronicle label="コンピューターの歩み" {...CHRONICLE} />
       </div>
-      <ScrollOverview target={ref} label="年表の表示位置" />
+      <ScrollOverview target={ref} label="年表の表示位置" size={72}>
+        <ChronicleMap {...CHRONICLE} />
+      </ScrollOverview>
     </div>
   )
 }
