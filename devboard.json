@@ -9,12 +9,12 @@
     "links": [
       {
         "name": "カタログ",
-        "url": "http://ignite-catalog.localhost:18490/index.html"
+        "url": "http://ignite-catalog.localhost:18490/"
       }
     ]
   },
   "remoteDocumentPaths": {
-    "http://ignite-catalog.localhost:18490/index.html": "catalog-dist/index.html"
+    "http://ignite-catalog.localhost:18490/": "catalog-dist/index.html"
   },
   "workflow": {
     "base": "main",
