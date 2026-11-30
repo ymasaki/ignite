@@ -1,8 +1,8 @@
 // 年表の見本 3 つ。横: Chronicle（年に比例した帯と出来事）と横の ScrollMap / 縦: 年代ごとのカードと縦の ScrollMap /
-// 積み上げ: 年ごとに顔を下から積み、縦にも横にもはみ出す年表と縦横の ScrollMap（ScrollMap は ScrollOverview の新しい名前）。
+// 積み上げ: StackTimeline（年ごとに顔を下から積む。下に縦横の ScrollMap）。ScrollMap は ScrollOverview の新しい名前。
 import { IconCloud, IconCpu, IconDeviceDesktop, IconDeviceMobile, IconMail, IconNetwork, IconPackage, IconServer, IconSparkles, IconUsers, IconWorld } from '@tabler/icons-react'
-import { Avatar, type AvatarTone, Chronicle, ChronicleMap, type ChronicleEra, type ChronicleEvent, type ChronicleSpan, IconBox, ScrollMap } from '@ymasaki/ignite'
-import { type ReactNode, useLayoutEffect, useRef } from 'react'
+import { Avatar, type AvatarTone, Chronicle, ChronicleMap, type ChronicleEra, type ChronicleEvent, type ChronicleSpan, IconBox, ScrollMap, Segmented, type StackPeriod, type StackSegment, stackSegmentAt, type StackStart, StackTimeline, stackWidth } from '@ymasaki/ignite'
+import { type ReactNode, useRef, useState } from 'react'
 
 const ICON = { cpu: <IconCpu />, server: <IconServer />, desktop: <IconDeviceDesktop />, world: <IconWorld />, mobile: <IconDeviceMobile />, cloud: <IconCloud />, ai: <IconSparkles /> }
 
@@ -152,67 +152,89 @@ export function EraChronicle() {
   )
 }
 
-/** 年ごとに加わった人数（2008〜2026 年）。少ない年と多い年の差を大きくし、塔が枠より高くなるようにしている */
-const JOINS = [3, 5, 2, 0, 4, 8, 6, 12, 9, 15, 22, 18, 10, 26, 34, 28, 40, 31, 12]
+/** 年ごとに加わった人数（2008〜2026 年）。0 名の年が続く期間（2010〜2012）は 1 列にまとまり、多い年は塔が枠より高くなる */
+const JOINS = [3, 5, 0, 0, 0, 4, 8, 6, 12, 9, 15, 22, 18, 10, 26, 34, 28, 52, 31]
 const FIRST_YEAR = 2008
 const NAMES = '佐田鈴高伊渡山中小加吉松井木林清森池橋石'
 const TONES: AvatarTone[] = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6']
-// 顔の並べ方（px）。顔 26・間 4 で 1 段に 2 人、年の列の幅 72、下の年の目盛り 28
-const AV = 26
-const GAP = 4
-const PER = 2
-const COL = 72
-const AXIS = 28
-const TOP = 16
-const ROWS = Math.ceil(Math.max(...JOINS) / PER)
-const STACK_W = JOINS.length * COL
-const STACK_H = TOP + ROWS * (AV + GAP) + GAP + AXIS
-/** 顔の左上の位置（列 c の i 人目。下から 2 人ずつ積む） */
-const face = (c: number, i: number) => {
-  const inset = (COL - PER * AV - (PER - 1) * GAP) / 2
-  return { left: c * COL + inset + (i % PER) * (AV + GAP), top: STACK_H - AXIS - GAP - (Math.floor(i / PER) + 1) * (AV + GAP) + GAP }
+interface Member { id: string; name: string; tone: AvatarTone; year: number; month: number }
+/** 加わった人。月は年の中に散らす（月の表示で 0 名の月がまとまる） */
+const MEMBERS: Member[] = JOINS.flatMap((n, c) => Array.from({ length: n }, (_, i) => ({
+  id: `m${c}-${i}`, name: `${NAMES[(c * 7 + i) % NAMES.length]}${NAMES[(c * 3 + i * 5 + 4) % NAMES.length]} ${i + 1}`, tone: TONES[(c + i) % TONES.length], year: FIRST_YEAR + c, month: [4, 4, 4, 10, 7, 1, 4, 6][(i + c) % 8],
+})))
+const ME = MEMBERS.find((m) => m.year === 2022)!.id
+type Unit = 'year' | 'month'
+/** 期間を作る。年は全年、月は最初の月から最後の月まで（0 名の期間も並べると、部品が続くものを 1 列にまとめる） */
+function periodsOf(unit: Unit): StackPeriod<Member>[] {
+  if (unit === 'year') return JOINS.map((_, c) => {
+    const y = FIRST_YEAR + c
+    return { key: String(y), label: `${y}年`, short: String(y), items: MEMBERS.filter((m) => m.year === y) }
+  })
+  const out: StackPeriod<Member>[] = []
+  for (let y = FIRST_YEAR; y < FIRST_YEAR + JOINS.length; y++) for (let mo = 1; mo <= 12; mo++) {
+    const items = MEMBERS.filter((m) => m.year === y && m.month === mo)
+    out.push({ key: `${y}-${String(mo).padStart(2, '0')}`, label: `${mo}月`, sub: `${y}・${items.length}名`, short: `${y}/${mo}`, items })
+  }
+  return out
+}
+const PERIODS: Record<Unit, StackPeriod<Member>[]> = { year: periodsOf('year'), month: periodsOf('month') }
+/** 期間のキー（2024 / 2024-04）が表す時間の範囲（月の数。終わりは含まない） */
+const rangeOf = (key: string): [number, number] => {
+  const y = Number(key.slice(0, 4)) * 12
+  return key.length === 4 ? [y, y + 12] : [y + Number(key.slice(5)) - 1, y + Number(key.slice(5))]
+}
+/** 列の中の位置 x が指す時期（列の中は時間に比例するとみなす）と、その逆 */
+const timeAt = (segs: StackSegment[], keys: string[], x: number) => {
+  const { i, f } = stackSegmentAt(segs, x)
+  const from = rangeOf(keys[segs[i].from])[0]
+  return from + f * (rangeOf(keys[segs[i].to])[1] - from)
+}
+const xAt = (segs: StackSegment[], keys: string[], t: number) => {
+  for (const g of segs) {
+    const from = rangeOf(keys[g.from])[0]
+    const to = rangeOf(keys[g.to])[1]
+    if (t < to) return g.x + Math.max(0, (t - from) / (to - from)) * g.width
+  }
+  return stackWidth(segs)
 }
 
-/** 積み上げの縮図: 顔 1 人を点 1 つにして、本文と同じ割合の位置に置く（帯いっぱいに広がるので、窓と本文の見えている範囲が一致する） */
-function StackMap() {
-  return (
-    <div className="cat-pile-map">
-      {JOINS.flatMap((n, c) => Array.from({ length: n }, (_, i) => {
-        const f = face(c, i)
-        return <i key={`${c}-${i}`} /* design-ok: 位置は人数のデータから計算する（縮図と本文で同じ face を使い、窓と見えている範囲を一致させる） */ style={{ left: `${((f.left + AV / 2) / STACK_W) * 100}%`, top: `${((f.top + AV / 2) / STACK_H) * 100}%` }} />
-      }))}
-    </div>
-  )
-}
-
-/** 積み上げの年表: 年ごとに加わった人の顔を下から積む。人数がそのまま塔の高さになり、縦にも横にもはみ出すので縦横の ScrollMap で見渡す */
-export function StackTimeline() {
+/**
+ * 積み上げの年表（StackTimeline）: 年ごとに加わった人の顔を下から積む。年／月の切り替えでは表示の右端の時期を右端に保ち、
+ * 軸の年を押すとその年の月へ移る。顔を押すと選び、本人（mark）は輪で光る
+ */
+export function JoinTimeline() {
   const ref = useRef<HTMLDivElement>(null)
-  // 開いたときは最新の年（右下）を見せる
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    el.scrollLeft = el.scrollWidth
-    el.scrollTop = el.scrollHeight
-  }, [])
+  const [unit, setUnit] = useState<Unit>('year')
+  const [picked, setPicked] = useState<string | null>(null)
+  const [start, setStart] = useState<StackStart>('end')
+  const segsRef = useRef<StackSegment[]>([])
+  const keys = (u: Unit) => PERIODS[u].map((p) => p.key)
+  // 切り替える前の時期 t を、切り替えた後も表示の横位置 at に置く
+  const change = (next: Unit, t: number, at: number) => {
+    if (next === unit) return
+    setStart(() => (segs: StackSegment[]) => xAt(segs, keys(next), t) - at)
+    setUnit(next)
+  }
+  const view = () => ref.current?.clientWidth ?? 0
+  const left = () => ref.current?.scrollLeft ?? 0
   return (
-    <div className="cat-sov">
-      <div ref={ref} className="cat-pile" tabIndex={0} role="region" aria-label="積み上げの年表">
-        <div className="cat-pile-body" /* design-ok: 位置は人数のデータから計算する（縮図と本文で同じ face を使い、窓と見えている範囲を一致させる） */ style={{ width: STACK_W, height: STACK_H }}>
-          {JOINS.map((n, c) => (
-            <div key={c} className="cat-pile-year" /* design-ok: 位置は人数のデータから計算する（縮図と本文で同じ face を使い、窓と見えている範囲を一致させる） */ style={{ left: c * COL, width: COL }} aria-label={`${FIRST_YEAR + c}年 ${n}名`} role="group">
-              {Array.from({ length: n }, (_, i) => {
-                const f = face(c, i)
-                return <span key={i} className="cat-pile-face" /* design-ok: 位置は人数のデータから計算する（縮図と本文で同じ face を使い、窓と見えている範囲を一致させる） */ style={{ left: f.left - c * COL, top: f.top }}><Avatar size="sm" initial={NAMES[(c * 7 + i) % NAMES.length]} tone={TONES[(c + i) % TONES.length]} /></span>
-              })}
-              <span className="cat-pile-axis" data-scroll-mark={`${FIRST_YEAR + c}`}>{FIRST_YEAR + c}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-      <ScrollMap target={ref} axis="both" label="積み上げの年表の表示位置">
-        <StackMap />
-      </ScrollMap>
+    <div className="cat-join">
+      <StackTimeline
+        label="メンバーの年表"
+        unit="名"
+        periods={PERIODS[unit]}
+        itemKey={(m) => m.id}
+        itemLabel={(m) => `${m.name}・${m.year}年${m.month}月に参加${m.id === ME ? '（自分）' : ''}`}
+        renderItem={(m) => <Avatar initial={m.name[0]} tone={m.tone} />}
+        onItem={(m) => setPicked(m.id === picked ? null : m.id)}
+        onPeriod={unit === 'year' ? (p) => change('month', rangeOf(p.key)[0], view() / 3) : undefined}
+        active={picked}
+        mark={ME}
+        scrollRef={ref}
+        start={start}
+        onLayout={(segs) => { segsRef.current = segs }}
+        aside={<Segmented label="年表の表示単位" value={unit} options={[{ value: 'year', label: '年' }, { value: 'month', label: '月' }]} onChange={(v) => change(v, timeAt(segsRef.current, keys(unit), left() + view()), view())} />}
+      />
     </div>
   )
 }

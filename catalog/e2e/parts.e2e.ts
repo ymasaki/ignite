@@ -2899,7 +2899,7 @@ test('セクション見出し: 左メニュー・詳細パネル・設定・検
   for (const d of suggestDiffs) expect(Math.abs(d.hLeft - d.icoLeft)).toBeLessThanOrEqual(1)
 })
 
-test('ScrollMap: 本文のスクロールと帯の窓・目盛り・キーが互いに連動する（横・縦・縦横）', async ({ page }) => {
+test('ScrollMap: 本文のスクロールと帯の窓・目盛り・キーが互いに連動する（横・縦）', async ({ page }) => {
   await open(page, 'maps')
   const ov = page.getByRole('slider', { name: '年表の表示位置', exact: true })
   const body = page.getByRole('region', { name: '年表', exact: true })
@@ -2957,28 +2957,51 @@ test('ScrollMap: 本文のスクロールと帯の窓・目盛り・キーが互
   expect(tickLeft).toBeGreaterThanOrEqual(bodyRight)
   await eraBody.evaluate((el) => { el.scrollTop = el.scrollHeight })
   await expect(era).toHaveAttribute('aria-valuetext', '2020年代')
-  // 縦横の帯（積み上げの年表）: 開いたときは右下（最新の年）を見せ、窓は縦にも動く。↑ は縦に送る
-  const stack = page.getByRole('region', { name: '積み上げの年表' })
-  const both = page.getByRole('slider', { name: '積み上げの年表の表示位置' })
-  await both.scrollIntoViewIfNeeded()
-  expect(await stack.evaluate(bar)).toEqual({ style: 'none', x: 0, y: 0 })
-  const pos = () => stack.evaluate((el) => ({ left: el.scrollLeft, top: el.scrollTop, maxL: el.scrollWidth - el.clientWidth, maxT: el.scrollHeight - el.clientHeight }))
-  const start = await pos()
-  expect(start.maxT).toBeGreaterThan(0)
-  expect(start.top).toBe(start.maxT)
-  expect(start.left).toBe(start.maxL)
-  await expect(both).toHaveAttribute('aria-valuetext', '2026')
-  const win = both.locator('.sov-win')
-  const winBox = async () => (await win.boundingBox())!
-  const areaBox = (await both.locator('.sov-area').boundingBox())!
-  // 窓の下端は帯の下端にある（縦は末尾まで送ってある）
-  expect(Math.abs((await winBox()).y + (await winBox()).height - (areaBox.y + areaBox.height))).toBeLessThanOrEqual(1)
-  await stack.evaluate((el) => { el.scrollTop = 0 })
-  await expect.poll(async () => Math.round((await winBox()).y - areaBox.y)).toBe(0)
-  await both.focus()
+})
+
+test('StackTimeline: 末尾から開き、空き期間をまとめ、軸を下に固定し、縦横のミニマップ・顔・軸の期間で操作できる', async ({ page }) => {
+  await open(page, 'maps')
+  const body = page.getByRole('region', { name: 'メンバーの年表', exact: true })
+  const map = page.getByRole('slider', { name: 'メンバーの年表の表示位置' })
+  await map.scrollIntoViewIfNeeded()
+  const pos = () => body.evaluate((el) => ({ left: el.scrollLeft, top: el.scrollTop, maxL: el.scrollWidth - el.clientWidth, maxT: el.scrollHeight - el.clientHeight }))
+  // OS のスクロールバーは出さない。開いたときは末尾（新しい年）で、塔はいちばん多い年まで枠の高さに収まる
+  expect(await body.evaluate((el: HTMLElement) => [getComputedStyle(el).scrollbarWidth, el.offsetHeight - el.clientHeight, el.offsetWidth - el.clientWidth])).toEqual(['none', 0, 0])
+  await expect.poll(pos).toMatchObject({ maxT: 0 })
+  const first = await pos()
+  expect(first.maxL).toBeGreaterThan(0)
+  expect(first.left).toBe(first.maxL)
+  await expect(map).toHaveAttribute('aria-valuetext', '2026')
+  // 0 名の年が続く期間（2010〜2012）は破線の 1 列にまとまる
+  await expect(body.locator('.stk-axis.empty')).toHaveCount(1)
+  await expect(body.locator('.stk-axis.empty .sr-only')).toHaveText('2010年〜2012年 0名')
+  // 列の幅は人数に合わせる（4 名の 2013 年は、52 名の 2025 年より細い）
+  const width = (y: string) => body.locator('.stk-axis', { has: page.getByRole('button', { name: `${y}年`, exact: false }) }).first().evaluate((el) => el.getBoundingClientRect().width)
+  expect(await width('2013')).toBeLessThan(await width('2025'))
+  // 枠が低くなっても、軸からの距離を保ち、軸は下端に固定して見える
+  await page.locator('.cat-join').evaluate((el) => { el.style.height = '220px' })
+  await expect.poll(async () => (await pos()).maxT).toBeGreaterThan(0)
+  const low = await pos()
+  expect(low.top).toBe(low.maxT)
+  await body.evaluate((el) => { el.scrollTop = 0 })
+  const bottoms = await body.evaluate((el) => [el.getBoundingClientRect().bottom, el.querySelector('.stk-axes')!.getBoundingClientRect().bottom])
+  expect(Math.abs(bottoms[0] - bottoms[1])).toBeLessThanOrEqual(1)
+  // ミニマップの窓は縦にも動き、↓ で縦に送る
+  const win = map.locator('.sov-win')
+  const area = (await map.locator('.sov-area').boundingBox())!
+  await expect.poll(async () => Math.round((await win.boundingBox())!.y - area.y)).toBe(0)
+  await map.focus()
   await page.keyboard.press('ArrowDown')
   await expect.poll(async () => (await pos()).top).toBeGreaterThan(0)
-  // 帯の左上を押すと、本文は左上へ
-  await page.mouse.click(areaBox.x + 2, areaBox.y + 2)
-  await expect.poll(pos).toMatchObject({ left: 0, top: 0 })
+  await page.locator('.cat-join').evaluate((el) => { el.style.height = '' })
+  // 顔を押すと選び、もう一度押すと外す。名前は吹き出しに出す
+  const face = body.getByRole('button', { name: /2026年.*参加/ }).first()
+  await face.click()
+  await expect(face).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('tooltip')).toContainText('参加')
+  // 軸の年を押すと、その年の月へ切り替わる（年の列はなくなり、月の列が並ぶ）
+  await page.getByRole('button', { name: '2016年 12名を表示' }).click()
+  await expect(page.getByRole('group', { name: '年表の表示単位' }).getByRole('button', { name: '月', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(body.getByText('2016・1名').first()).toBeVisible()
+  await expect(body.getByRole('button', { name: /^20\d\d年 / })).toHaveCount(0)
 })

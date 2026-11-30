@@ -140,7 +140,7 @@ export const PAGES: PageDef[] = [
   { key: 'maps', label: '年表とツリー', group: '部品', icon: icon(IconTimeline), specs: [
     { id: 'chronicle', title: '横の年表', parts: ['Chronicle', 'ChronicleMap', 'ScrollMap'] },
     { id: 'eras', title: '縦の年表', parts: ['ScrollMap'] },
-    { id: 'stack', title: '積み上げの年表', parts: ['ScrollMap'] },
+    { id: 'stack', title: '積み上げの年表', parts: ['StackTimeline', 'ScrollMap'] },
     { id: 'tree', title: 'ツリー', parts: ['Canvas', 'TreeChart'] },
     { id: 'free', title: '自由な配置', parts: ['Canvas'] },
     { id: 'nodes', title: 'ツリーの節', parts: ['TreeCard', 'TreePill'] },

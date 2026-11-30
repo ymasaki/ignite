@@ -2,7 +2,7 @@
 // 年表はスクロール枠に ScrollMap（スクロールのミニマップ。旧名 ScrollOverview）を並べ、ツリーと自由な配置は Canvas（右下に拡大縮小の面の縮図）に置く。
 import { DiagramSpecs } from './Diagram'
 import { Case, Page, Spec } from './kit'
-import { EraChronicle, StackTimeline, YearTimeline } from './Timelines'
+import { EraChronicle, JoinTimeline, YearTimeline } from './Timelines'
 
 export function MapsPage({ target }: { target?: string | null }) {
   const p = 'maps'
@@ -15,7 +15,7 @@ export function MapsPage({ target }: { target?: string | null }) {
         <Case label="縦の ScrollMap（axis=&quot;y&quot;）と量の棒" fill><EraChronicle /></Case>
       </Spec>
       <Spec page={p} id="stack">
-        <Case label="窓が縦横に動く ScrollMap（axis=&quot;both&quot;）" fill><StackTimeline /></Case>
+        <Case label="年／月の切り替え・本人の目印・顔の選択" fill><JoinTimeline /></Case>
       </Spec>
       <DiagramSpecs page={p} />
     </Page>

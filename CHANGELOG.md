@@ -4,6 +4,13 @@
 
 採用アプリは `npx ignite upgrade ./vendor/次の版.tgz`（[採用手順](docs/adopting.md#更新を取り込む)）でこの内容を確かめて取り込む。形式は [docs/releasing.md](docs/releasing.md)。
 
+## 1.36.0（2026-12-01）
+
+### 追加
+
+- 期間（年・月）ごとの項目を下の時間軸から上へ積む年表 `StackTimeline` を追加した（入社した人の顔を年ごとに積む入社タイムラインなど）。列の幅を件数に合わせ、0 件の期間は続くものを破線の 1 列にまとめ、軸を下に固定し、いちばん多い期間が枠の高さに収まる大きさを選ぶ。下の段に縦横の `ScrollMap` を置き、項目を点にして列ごとに積み直した縮図を描く。何を積むか（`renderItem`）、押したとき（`onItem`・`onPeriod`）、選択（`active`）と目印（`mark`。輪とパルス）、ミニマップの右の操作（`aside`）、開いたときの位置（`start`）はアプリが渡す。単位の切り替えで同じ時期を見せるために、列の並び（`onLayout`）とスクロール枠（`scrollRef`）を受け取れる。計算の関数 `stackLayout`・`stackSegments`・`stackFit`・`stackSegmentAt`・`stackMiniDots`・`stackTowersHeight`・`stackWidth`・`STACK_AXIS` と型 `StackPeriod`・`StackStart`・`StackSegment`・`StackLayout` も公開する。自前で入社タイムラインを描いているアプリは、表示の部分（塔・軸・概観と大きさの計算）をこの部品に置き換えられる。既存の部品の変更はなく、採用アプリの対応は要らない。
+- カタログの「年表とツリー」の積み上げの年表を、この部品の見本（年／月の切り替え・軸の年から月へ・顔の選択・本人の目印）に置き換えた。
+
 ## 1.35.0（2026-11-30）
 
 ### 追加
