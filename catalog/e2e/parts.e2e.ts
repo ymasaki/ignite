@@ -2929,14 +2929,21 @@ test('ScrollOverview: 本文のスクロールと帯の窓・目盛り・キー�
   await page.mouse.move(area.x + area.width * 0.6, area.y + area.height / 2)
   await expect.poll(scrollLeft).toBeGreaterThan(mid)
   await page.mouse.up()
-  // 目盛りの名前を押すと、その年が先頭に来る
-  await ov.locator('.sov-tick', { hasText: '2000' }).click()
-  await expect(ov).toHaveAttribute('aria-valuetext', '2000')
-  const year = await body.locator('[data-scroll-mark="2000"]').evaluate((el) => el.getBoundingClientRect().left - el.closest('.cat-sov-x')!.getBoundingClientRect().left)
+  // 目盛りの名前を押すと、その年が先頭に来る（年の列の幅が不ぞろいで、名前は帯の幅で間引かれるので、出ている 3 つめの名前を使う）
+  const tick = ov.locator('.sov-tick').nth(2)
+  const picked = (await tick.textContent())!
+  await tick.click()
+  await expect(ov).toHaveAttribute('aria-valuetext', picked)
+  const year = await body.locator(`[data-scroll-mark="${picked}"]`).evaluate((el) => el.getBoundingClientRect().left - el.closest('.cat-sov-x')!.getBoundingClientRect().left)
   expect(Math.abs(year)).toBeLessThan(24)
   // 縦の帯: 本文を送ると年代の目盛りが変わる
   const era = page.getByRole('slider', { name: '年代の年表の表示位置' })
   await expect(era).toHaveAttribute('aria-orientation', 'vertical')
-  await page.getByRole('region', { name: '年代の年表' }).evaluate((el) => { el.scrollTop = el.scrollHeight })
+  // 縦の目盛りの名前は本文の枠に重ならない（名前の列が一番長い名前の幅になる）
+  const eraBody = page.getByRole('region', { name: '年代の年表' })
+  const bodyRight = await eraBody.evaluate((el) => el.getBoundingClientRect().right)
+  const tickLeft = await era.locator('.sov-tick').evaluateAll((els) => Math.min(...els.map((e) => e.getBoundingClientRect().left)))
+  expect(tickLeft).toBeGreaterThanOrEqual(bodyRight)
+  await eraBody.evaluate((el) => { el.scrollTop = el.scrollHeight })
   await expect(era).toHaveAttribute('aria-valuetext', '2020年代')
 })

@@ -156,6 +156,26 @@ describe('ScrollOverview', () => {
         expect(area.scrollLeft).toBe(750);
     });
 
+    it('縦の帯は目盛りの名前をすべて見えない写しに積み、名前の列の幅を確保する（横の帯には置かない）', () => {
+        const marks: ScrollMark[] = [{ at: 0, label: '1960年代' }, { at: 300, label: '1970年代' }, { at: 600, label: '2020年代' }];
+        function Both() {
+            const x = useRef<HTMLDivElement>(null);
+            const y = useRef<HTMLDivElement>(null);
+            return (
+                <div>
+                    <div ref={x} />
+                    <ScrollOverview target={x} label="横" marks={marks} />
+                    <div ref={y} />
+                    <ScrollOverview target={y} label="縦" axis="y" marks={marks} />
+                </div>
+            );
+        }
+        render(<Both />);
+        expect(document.querySelector('.scroll-overview.x .sov-sizer')).toBeNull();
+        const sizer = el('.scroll-overview.y .sov-sizer');
+        expect([...sizer.children].map((c) => c.textContent)).toEqual(['1960年代', '1970年代', '2020年代']);
+    });
+
     it('全体が表示に収まるときは操作を止め、Tab で止まらない', () => {
         function Short() {
             const ref = useRef<HTMLDivElement>(null);

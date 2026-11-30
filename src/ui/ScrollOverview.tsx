@@ -322,6 +322,8 @@ export function ScrollOverview({ target, label, axis = 'x', marks: given, minGap
       </div>
       {marks.length > 0 && (
         <div className="sov-ticks" aria-hidden="true">
+          {/* 縦の帯: 名前は絶対配置で列の幅に数えられないので、見えない写しを積んで列をいちばん長い名前の幅にする（本文に重ねない） */}
+          {axis === 'y' && <span className="sov-sizer">{marks.map((m, i) => <span key={i}>{m.label}</span>)}</span>}
           {ruled && marks.map((_, i) => !named.has(i) && <i key={`r${i}`} className="sov-rule" style={place(ratios[i])} />)}
           {marks.map((m, i) => named.has(i) && (
             <span key={i} className={`sov-tick${i === current ? ' on' : ''}`} data-mark-index={i} style={place(ratios[i])}>{m.label}</span>

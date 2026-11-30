@@ -23,6 +23,9 @@
 .sov-ticks{position:relative;flex:none}
 .x > .sov-ticks{height:16px}
 .y > .sov-ticks{order:1;min-width:40px}
+/* 縦の名前の列の幅を決める見えない写し（高さは持たない）。太字（いま見ている目盛り）でも収まる幅にする */
+.sov-sizer{display:flex;flex-direction:column;height:0;margin-right:2px;overflow:hidden;visibility:hidden}
+.sov-sizer > span{padding:0 2px;font-family:var(--font-num);font-size:var(--fs-11);font-variant-numeric:tabular-nums;font-weight:600;line-height:16px;white-space:nowrap}
 /* 名前は位置の割合（--r）だけ自分の幅をずらす。先頭は目盛りから右へ、末尾は目盛りまで左へ伸びる */
 .sov-tick{position:absolute;padding:0 2px;font-family:var(--font-num);font-size:var(--fs-11);font-variant-numeric:tabular-nums;line-height:16px;color:var(--ink-3);white-space:nowrap;cursor:pointer}
 .x .sov-tick{top:0;translate:calc(var(--r) * -100%) 0}

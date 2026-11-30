@@ -284,13 +284,49 @@
 .cat-canvas{overflow:hidden;border:1px solid var(--line);border-radius:12px}
 .cat-board{display:grid;grid-template-columns:repeat(6,200px);gap:24px}
 .cat-tabletree{height:320px;overflow:hidden;border:1px solid var(--line);border-radius:10px}
-/* スクロールの概観（ScrollOverview）の見本: 横の年表と縦の年表 */
+/* スクロールの概観（ScrollOverview）の見本: 横の年表（catalog/src/Chronicle.tsx の YearTimeline）と縦の年表（EraChronicle） */
 .cat-sov-cases{display:flex;flex-direction:column;gap:24px;min-width:0}
 .cat-sov{display:flex;flex-direction:column;gap:8px;min-width:0;width:100%}
-.cat-sov.y{flex-direction:row;height:280px}
-.cat-sov-x{display:flex;gap:8px;height:200px;overflow:auto;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
-.cat-sov-year{display:flex;flex:none;flex-direction:column;gap:4px;width:132px}
-.cat-sov-year > b{font-family:var(--font-num);font-size:var(--fs-14);color:var(--ink)}
-.cat-sov-year > span{padding:4px 8px;border-radius:6px;background:var(--panel-2);font-size:var(--fs-12);color:var(--ink-2)}
-.cat-sov-y{flex:1;min-width:0;overflow:auto;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
-.cat-sov-y > section{padding-bottom:12px}
+.cat-sov.y{flex-direction:row;gap:12px;height:360px}
+/* 横: 年の列は中身の量で幅が変わる。年の名前・軸（点）・カードの順に積み、軸の線は列をまたいでつながる */
+.cat-sov-x{display:flex;height:268px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.cat-tl-year{display:flex;flex:none;flex-direction:column;padding-top:14px}
+.cat-tl-year:last-child{padding-right:16px}
+.cat-tl-label{padding-left:16px;font-family:var(--font-num);font-size:var(--fs-14);font-weight:700;line-height:20px;color:var(--ink)}
+.cat-tl-year.major .cat-tl-label{font-size:var(--fs-20);line-height:20px;color:var(--pri-ink)}
+.cat-tl-year.empty .cat-tl-label{font-size:var(--fs-11);font-weight:400;color:var(--ink-3)}
+.cat-tl-axis{position:relative;display:flex;align-items:center;height:24px;padding-left:16px}
+.cat-tl-axis::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:var(--line)}
+.cat-tl-year:last-child .cat-tl-axis::before{right:-16px}
+.cat-tl-axis > i{position:relative;width:10px;height:10px;border-radius:50%;background:var(--panel);box-shadow:inset 0 0 0 2px var(--pri)}
+.cat-tl-year.empty .cat-tl-axis > i{width:6px;height:6px;margin-left:2px;background:var(--line-2);box-shadow:none}
+.cat-tl-year.major .cat-tl-axis > i{width:14px;height:14px;margin-left:-2px;background:var(--pri);box-shadow:0 0 0 4px var(--pri-soft)}
+.cat-tl-cards{display:grid;grid-template-rows:repeat(3,min-content);grid-auto-flow:column;grid-auto-columns:168px;gap:8px;align-items:start;padding:4px 0 12px 16px}
+.cat-tl-card{display:flex;flex-direction:column;gap:2px;padding:8px 10px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.cat-tl-card > b{font-size:var(--fs-13);font-weight:600;line-height:1.45;color:var(--ink)}
+.cat-tl-text{font-size:var(--fs-12);line-height:1.5;color:var(--ink-2)}
+.cat-tl-kind{display:flex;align-items:center;gap:4px;font-size:var(--fs-11);line-height:16px;color:var(--ink-3)}
+.cat-tl-kind > svg{width:14px;height:14px;stroke-width:1.75}
+.cat-tl-card.major{grid-row:span 2;gap:4px;padding:12px 14px 14px;border-color:transparent;background:var(--pri-soft)}
+.cat-tl-card.major > b{font-size:var(--fs-14)}
+.cat-tl-card.major .cat-tl-kind{color:var(--pri-ink)}
+.cat-tl-stat{font-family:var(--font-num);font-size:var(--fs-32);font-weight:700;line-height:1.15;letter-spacing:-.02em;color:var(--pri-ink)}
+/* 縦: 年代の見出しは枠の上に残る。縦の軸に、年・点・カードを並べる */
+.cat-sov-y{flex:1;min-width:0;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.cat-era{padding:0 20px 12px}
+.cat-era-head{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:14px 0 10px;background:var(--panel);box-shadow:0 1px var(--line)}
+.cat-era-num{font-family:var(--font-num);font-size:var(--fs-24);font-weight:700;line-height:1.2;letter-spacing:-.01em;color:var(--ink)}
+.cat-era-num > small{margin-left:2px;font-family:var(--font);font-size:var(--fs-12);font-weight:600;letter-spacing:0;color:var(--ink-3)}
+.cat-era-sum{font-size:var(--fs-12);color:var(--ink-2)}
+.cat-era-list{position:relative;display:flex;flex-direction:column;gap:10px;margin:0;padding:12px 0 4px;list-style:none}
+.cat-era-list::before{content:"";position:absolute;top:0;bottom:0;left:59px;width:2px;background:var(--line)}
+.cat-era-list > li{display:grid;grid-template-columns:44px 32px minmax(0,1fr);align-items:start}
+.cat-era-list time{padding-top:13px;font-family:var(--font-num);font-size:var(--fs-12);font-weight:600;font-variant-numeric:tabular-nums;line-height:16px;text-align:right;color:var(--ink-3)}
+.cat-era-dot{position:relative;justify-self:center;width:10px;height:10px;margin-top:16px;border-radius:50%;background:var(--panel);box-shadow:inset 0 0 0 2px var(--edge)}
+.cat-era-card{display:flex;align-items:flex-start;gap:10px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.cat-era-card b{display:block;padding-top:4px;font-size:var(--fs-13);font-weight:600;line-height:1.45;color:var(--ink)}
+.cat-era-text{display:block;margin-top:2px;font-size:var(--fs-12);line-height:1.55;color:var(--ink-2)}
+.major > .cat-era-dot{width:14px;height:14px;margin-top:14px;background:var(--pri);box-shadow:0 0 0 4px var(--pri-soft)}
+.major > time{color:var(--pri-ink)}
+.major > .cat-era-card{padding:12px 14px;border-color:transparent;background:var(--pri-soft)}
+.major > .cat-era-card b{font-size:var(--fs-16);line-height:1.4}
