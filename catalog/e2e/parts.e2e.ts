@@ -3649,3 +3649,14 @@ test('複合入力欄・確認コード: エラー時に部品一式で左右へ
     running: el.getAnimations().some((a) => (a as CSSAnimation).animationName === 'fieldShake'),
   }))).toEqual({ name: 'none', running: false })
 })
+
+test('バージョン履歴の直URLは読み込み失敗後も閉じるか再読み込みできる', async ({ page }) => {
+  const historyFile = /\/releaseHistory(?:[-.][^/]*)?$/
+  await page.route(historyFile, route => route.abort())
+  await open(page, 'settings&open=releases')
+  await expect(page.getByRole('alert')).toHaveText('履歴を読み込めませんでした。')
+  await expect(page.getByRole('button', { name: '詳細を閉じる' }).first()).toBeVisible()
+  await page.unroute(historyFile)
+  await page.getByRole('button', { name: '再読み込み' }).click()
+  await expect(page.locator('.pwrap .section-t').first()).toBeVisible()
+})

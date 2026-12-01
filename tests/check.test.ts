@@ -132,3 +132,9 @@ describe('ブラウザ標準の UI の注意', () => {
     expect(r.warnings).toHaveLength(6)
   })
 })
+
+it('幅・高さの @media が入れ子でも後戻りした行と design-ok を照合する', () => {
+  const css = ['@media(max-width:600px){', '@media(max-height:500px){', '.a{padding:8px}',
+    '.b{padding:9px} /* design-ok: 理由 */', '}', '.c{gap:3px}', '}'].join('\n')
+  expect(lines(checkMediaSpacing('a.css', css))).toEqual([3, 6, 3])
+})

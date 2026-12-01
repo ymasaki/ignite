@@ -87,16 +87,17 @@ export function TreeChart<T extends TreeItem>({
           </div>
         </>
       )
+    const open = opened.has(n.id)
     return (
-      <Collapse open={opened.has(n.id)}>
-        <div className="tree-stack">
+      <Collapse open={open}>
+        {open && <div className="tree-stack">
           {cs.map((c) => (
             <div className="tree-item" key={c.id}>
               {node(c, depth + 1, n.id, true)}
               {below(c, depth + 1)}
             </div>
           ))}
-        </div>
+        </div>}
       </Collapse>
     )
   }

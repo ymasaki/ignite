@@ -102,6 +102,18 @@ function Shell() {
   )
 }
 
-const CASES: Record<string, () => ReactNode> = { rolling: Rolling, tree: Tree, collapse: Collapses, table: Table, mutating: Mutating, charts: Charts, skeleton: Skeletons, wave: Waves, shell: Shell }
+// 幅変更と繰り返す画面遷移で、測定用の写しと保持される DOM の増え方を見る。
+function Band({ count }: { count: number }) {
+  const step = useStep()
+  if (step % 2) return null
+  const groups = range(count).map((i) => ({
+    key: String(i),
+    summary: <Kpi key={`s${i}`} label={`合計 ${i}`} value={i} icon="●" />,
+    items: range(3).map((j) => <Kpi key={`${i}-${j}`} label={`項目 ${i}-${j}`} value={i + j} icon="●" />),
+  }))
+  return <KpiBand groups={groups} />
+}
+
+const CASES: Record<string, () => ReactNode> = { kpi: () => <Band count={2} />, kpi8: () => <Band count={8} />, rolling: Rolling, tree: Tree, collapse: Collapses, table: Table, mutating: Mutating, charts: Charts, skeleton: Skeletons, wave: Waves, shell: Shell }
 const Case = CASES[new URLSearchParams(location.search).get('case') ?? '']
 createRoot(document.getElementById('root')!).render(Case ? <Case /> : <p>?case= に {Object.keys(CASES).join(' / ')} を指定します</p>)

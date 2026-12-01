@@ -26,7 +26,7 @@ run() {
   return "$rc"
 }
 
-run harness '実行基盤の検査' node --test scripts/hooks.test.mjs scripts/test-entry.test.mjs scripts/health.test.mjs scripts/audit-cache.test.mjs scripts/audit-runner.test.mjs scripts/serve-catalog.test.mjs scripts/release.test.mjs scripts/third-party-notices.test.mjs scripts/docs.test.mjs
+run harness '実行基盤の検査' node --test --test-concurrency=2 scripts/hooks.test.mjs scripts/test-entry.test.mjs scripts/health.test.mjs scripts/audit-cache.test.mjs scripts/audit-runner.test.mjs scripts/serve-catalog.test.mjs scripts/release.test.mjs scripts/third-party-notices.test.mjs scripts/docs.test.mjs
 run docs '文書の検査' node scripts/docs.mjs
 run types '型の検査' node node_modules/typescript-native/bin/tsc --noEmit
 run unit '単体テスト' node node_modules/vitest/vitest.mjs run --dir tests --maxWorkers=2

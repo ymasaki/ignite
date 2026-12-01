@@ -221,7 +221,7 @@ export function StackTimeline<T>({ label, periods, itemKey, itemLabel, renderIte
   // 期間が変わったら（開いたとき・単位を切り替えたとき）、大きさを合わせ直し、開いたときの位置へ送る
   useLayoutEffect(() => {
     const el = box.current
-    const next = stackFit(Math.max(0, ...counts), el?.clientHeight ?? 0, { size, sizes, cols })
+    const next = stackFit(counts.reduce((most, n) => Math.max(most, n), 0), el?.clientHeight ?? 0, { size, sizes, cols })
     pending.current = next
     setFit(next)
     // 大きさの範囲を変えたときも合わせ直す。sizes は配列なので値で比べる

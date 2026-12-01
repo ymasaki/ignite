@@ -325,7 +325,7 @@ export function ScrollMap({ target, label, axis = 'x', marks: given, minGap, siz
   // 量の棒: 目盛りから次の目盛り（最後は末尾）までの幅に、value の最大値に対する高さで描く
   const total = Math.max(1, dims.total)
   const ratios = marks.map((m) => clamp(m.at / total, 0, 1))
-  const maxValue = Math.max(0, ...marks.map((m) => m.value ?? 0))
+  const maxValue = marks.reduce((most, m) => Math.max(most, m.value ?? 0), 0)
   const bars = maxValue > 0
     ? marks.map((m, i) => ({ i, from: ratios[i], to: i + 1 < marks.length ? ratios[i + 1] : 1, h: clamp((m.value ?? 0) / maxValue, 0, 1) })).filter((b) => b.h > 0 && b.to > b.from)
     : []

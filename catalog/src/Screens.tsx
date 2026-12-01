@@ -1,8 +1,8 @@
-import { IconChartLine, IconChecks, IconLicense, IconClock, IconListCheck, IconPencil, IconShare } from '@tabler/icons-react'
-import { AssistSettings, AuthScreen, Avatar, BarList, Board, Button, ChartCard, ChartGrid, Chip, DashboardScreen, Delta, EmptyState, EntityRow, ExternalLink, Funnel, IconBox, IconButton, KeyValues, Kpi, KpiBand, LineChart, LinkButton, ListScreen, LoginForm, PanelBody, PanelFrame, PanelHeader, ProviderLogo, Prose, ReleasePanel, SearchField, Section, Segmented, SettingBody, SettingGroup, SettingKey, SettingRow, SettingsScreen, Sparkline, StackColumns, Stat, tabPanelProps, Tabs, Tag, ThemeSettings, TileMap, toast, TwoFactorForm } from '@ymasaki/ignite'
+import { IconChartLine, IconChecks, IconHistory, IconLicense, IconClock, IconListCheck, IconPencil, IconShare } from '@tabler/icons-react'
+import { AssistSettings, AuthScreen, Avatar, BarList, Board, Button, ChartCard, ChartGrid, Chip, DashboardScreen, Delta, EmptyState, EntityRow, ExternalLink, Funnel, IconBox, IconButton, KeyValues, Kpi, KpiBand, LineChart, LinkButton, ListScreen, LoginForm, PanelBody, PanelFrame, PanelHeader, ProviderLogo, Prose, ReleasePanel, SearchField, Section, Segmented, SettingBody, SettingGroup, SettingKey, SettingRow, SettingsScreen, Sparkline, StackColumns, Stat, tabPanelProps, Tabs, Tag, ThemeSettings, TileMap, toast, TwoFactorForm, type Release } from '@ymasaki/ignite'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { VALUES } from './Charts'
-import { DEVELOPER, licenseDetail, licenseText, OSS_LICENSES, RELEASES, RELEASES_DETAIL, VERSION } from './about'
+import { DEVELOPER, licenseDetail, licenseText, OSS_LICENSES, RELEASES_DETAIL, VERSION } from './about'
 import { MONTHS, PROJECTS, UPDATES } from './data'
 
 export function ListPage({ selected, onOpen }: { selected: string | null; onOpen: (id: string) => void }) {
@@ -165,9 +165,34 @@ export function SettingsPage({ detail, onOpen }: { detail: string | null; onOpen
   )
 }
 
+let loadedReleases: Release[] | undefined
+
+function History({ onClose }: { onClose: () => void }) {
+  const [releases, setReleases] = useState(loadedReleases)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    if (loadedReleases) { setReleases(loadedReleases); return }
+    let mounted = true
+    import('./releaseHistory').then(module => {
+      loadedReleases = module.RELEASES
+      if (mounted) setReleases(module.RELEASES)
+    }).catch(() => { if (mounted) setFailed(true) })
+    return () => { mounted = false }
+  }, [])
+  // 配信中にカタログが更新された場合は、今のURLから新しい資源を読み直せる。
+  if (failed) return <PanelFrame>
+    <PanelHeader title="バージョン履歴" visual={<IconHistory />} smallVisual={<IconHistory size={16} />} onClose={onClose} />
+    <PanelBody>
+      <div role="alert"><Prose>履歴を読み込めませんでした。</Prose></div>
+      <Button onClick={() => location.reload()}>再読み込み</Button>
+    </PanelBody>
+  </PanelFrame>
+  return <ReleasePanel releases={releases ?? []} current={VERSION} onClose={onClose} />
+}
+
 /** 設定の画面から開く詳細（バージョン履歴・ライセンスの全文）。id が当てはまらなければ null */
 export function AboutPanel({ id, onClose }: { id: string; onClose: () => void }) {
-  if (id === RELEASES_DETAIL) return <ReleasePanel releases={RELEASES} current={VERSION} onClose={onClose} />
+  if (id === RELEASES_DETAIL) return <History onClose={onClose} />
   const l = OSS_LICENSES.find((x) => licenseDetail(x.key) === id)
   if (!l) return null
   return (

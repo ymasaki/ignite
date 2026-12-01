@@ -91,6 +91,8 @@ const theme = (page) => async () => {
 
 /** 見本ごとの、開いたあとに測る操作 */
 const ACTIONS = {
+  kpi: (page) => ({ 幅の変更: widths(page, [640, 480, 360, 480, 640, 1440]), 再表示: step(page, 6, 300) }),
+  kpi8: (page) => ({ 幅の変更: widths(page, [1360, 1180, 960, 1180, 1360, 1440]), 再表示: step(page, 6, 300) }),
   rolling: (page) => ({ 値の変更: step(page, 3, 900), 色の切り替え: theme(page) }),
   tree: (page) => ({ 幅の変更: widths(page, [1300, 1200, 1100, 1000, 1100, 1440], 350), 選択の変更: step(page, 6) }),
   collapse: (page) => ({ 幅の変更: widths(page, [1200, 1000, 1440]) }),
@@ -131,6 +133,11 @@ async function measureCase(browser, base, name) {
     const renders = await page.evaluate(() => window.perfRenders)
     await run()
     result[label] = { ...cost(before, await read()), renders: (await page.evaluate(() => window.perfRenders)) - renders }
+  }
+  if (name === 'kpi' || name === 'kpi8') {
+    await step(page, 1)()
+    await page.waitForFunction(() => document.querySelector('.kpis-wrap') === null)
+    result.閉じた後のヒープKB = Math.round((await read(true)).JSHeapUsedSize / 1024)
   }
   await context.close()
   return result

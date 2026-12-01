@@ -49,7 +49,7 @@ defineIgniteAudit({
     { name: '常に出す詳細の型', path: '/?nav=pinned' },
     { name: 'ダッシュボードの型', path: '/?nav=dashboard' },
     { name: '設定の型', path: '/?nav=settings' },
-    { name: '設定の型（バージョン履歴）', path: '/?nav=settings&open=releases' },
+    { name: '設定の型（バージョン履歴）', path: '/?nav=settings&open=releases', act: (page) => page.locator('.pwrap .section-t').first().waitFor({ state: 'attached' }) },
     { name: '設定の型（ライセンス）', path: '/?nav=settings&open=license-react&mode=dark' },
     { name: 'ログインの型', path: '/?nav=login' },
     { name: 'レスポンシブ表示', path: '/?nav=responsive' },

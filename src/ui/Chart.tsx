@@ -37,7 +37,7 @@ export interface BarItem {
 /** 横棒の一覧（区分ごとの割合・項目ごとの件数など）。棒の長さは max（省略時は最大値）に対する割合 */
 export function BarList({ items, max }: { items: BarItem[]; max?: number }) {
   const id = useId()
-  const top = max ?? Math.max(1, ...items.map((i) => i.value))
+  const top = max ?? items.reduce((most, item) => Math.max(most, item.value), 1)
   return (
     <ChartTooltip>
     <div className="barlist">
@@ -82,11 +82,11 @@ export function LineChart({ series, height = 180, xLabels = [], fit = false, are
     return () => ro.disconnect()
   }, [])
   const H = height, L = 36, R = 20, T = 8, B = xLabels.length ? 20 : 8
-  const points = Math.max(0, ...series.map((s) => s.values.length))
+  const points = series.reduce((longest, s) => Math.max(longest, s.values.length), 0)
   const n = Math.max(2, points)
-  const vals = series.flatMap((s) => s.values)
-  const max = Math.max(1, ...vals)
-  const min = fit && vals.length ? Math.min(...vals) : 0
+  const extent = seriesExtent(series)
+  const max = Math.max(1, extent.max)
+  const min = fit && extent.min !== Infinity ? extent.min : 0
   // 目盛りの間隔。fit は下の目盛りを間隔の倍数に切り下げ、2 間隔で最大値に届くまで広げる
   let step = niceStep(Math.max(1, max - min) / 2)
   // 値がすべて同じ（fit で幅が 0）ときは、線を下端に貼りつけず真ん中の目盛りに置く
@@ -151,13 +151,35 @@ export function LineChart({ series, height = 180, xLabels = [], fit = false, are
   )
 }
 
+/** グラフの軸に使う数値の範囲。各系列の配列を連結せず、欠けた点を飛ばして測る。 */
+export function seriesExtent(series: readonly { values: readonly (number | null)[] }[]) {
+  let min = Infinity, max = -Infinity
+  for (const s of series) {
+    for (const value of s.values) {
+      if (value == null) continue
+      min = Math.min(min, value)
+      max = Math.max(max, value)
+    }
+  }
+  return { min, max }
+}
+
 /** 数の並びの読み上げ用の要約（「最初 3名、最新 5名（最小 2名・最大 7名）」）。値のない点（null）は飛ばす */
 export function seriesSummary(values: (number | null)[], unit = ''): string {
-  const nums = values.filter((v): v is number => v !== null && Number.isFinite(v))
-  if (!nums.length) return '値なし'
+  let min = Infinity, max = -Infinity
+  let first = 0, last = 0, count = 0
+  for (const value of values) {
+    if (value == null || !Number.isFinite(value)) continue
+    if (count === 0) first = value
+    last = value
+    count++
+    min = Math.min(min, value)
+    max = Math.max(max, value)
+  }
+  if (!count) return '値なし'
   const u = (v: number) => `${v}${unit}`
-  if (nums.length === 1) return u(nums[0])
-  return `最初 ${u(nums[0])}、最新 ${u(nums.at(-1)!)}（最小 ${u(Math.min(...nums))}・最大 ${u(Math.max(...nums))}）`
+  if (count === 1) return u(first)
+  return `最初 ${u(first)}、最新 ${u(last)}（最小 ${u(min)}・最大 ${u(max)}）`
 }
 
 /** 折れ線の読み上げ用の名前（期間の範囲と、系列ごとの要約） */
@@ -168,7 +190,7 @@ export function lineSummary(series: LineSeries[], xLabels: string[], unit = ''):
 
 /** 折れ線の見えない表の行（点ごとに、期間の名前と系列ごとの値。値のない点は「—」） */
 export function lineRows(series: LineSeries[], xLabels: string[], unit = ''): string[][] {
-  const points = Math.max(0, ...series.map((s) => s.values.length))
+  const points = series.reduce((longest, s) => Math.max(longest, s.values.length), 0)
   return Array.from({ length: points }, (_, i) => [xLabels[i] ?? String(i + 1), ...series.map((s) => (s.values[i] == null ? '—' : `${s.values[i]}${unit}`))])
 }
 
@@ -228,7 +250,7 @@ export function Stat({ label, value, unit, decimals = 0, size = 'md', tone, afte
  */
 export function StackColumns({ labels, stacks, down, current, height = 180 }: { labels: string[]; stacks: { label: string; values: number[] }[]; down?: { label: string; values: number[] }; current?: number; height?: number }) {
   const totals = labels.map((_, i) => stacks.reduce((a, s) => a + (s.values[i] || 0), 0))
-  const upMax = Math.max(1, ...totals), downMax = down ? Math.max(0, ...down.values) : 0
+  const upMax = totals.reduce((a, b) => Math.max(a, b), 1), downMax = down?.values.reduce((a, b) => Math.max(a, b), 0) ?? 0
   const every = Math.max(1, Math.ceil(labels.length / 8))
   return (
     <ChartTooltip>
@@ -262,15 +284,23 @@ export function StackColumns({ labels, stacks, down, current, height = 180 }: { 
 
 /** 数字に添える小さな推移の線（目盛りなし。形だけを見せる）。値のない点（null）は飛ばす。点が 1 つなら点を打つ。読み上げの名前は label と推移の要約（unit は値の単位） */
 export function Sparkline({ values, label, unit = '', height = 32 }: { values: (number | null)[]; label: string; unit?: string; height?: number }) {
-  const pts = values.map((v, i) => [i, v] as const).filter((p): p is readonly [number, number] => p[1] !== null)
-  const W = 100, max = Math.max(...pts.map((p) => p[1])), min = Math.min(...pts.map((p) => p[1]))
+  const W = 100
+  const { min, max } = seriesExtent([{ values }])
   const x = (i: number) => (values.length > 1 ? (i / (values.length - 1)) * W : W / 2)
   const y = (v: number) => (max === min ? height / 2 : 3 + (1 - (v - min) / (max - min)) * (height - 6))
+  const parts: string[] = []
+  let lastIndex = 0
+  values.forEach((v, i) => {
+    if (v === null) return
+    lastIndex = i
+    parts.push(`${parts.length ? 'L' : 'M'}${x(i).toFixed(2)} ${y(v).toFixed(2)}`)
+  })
+  const summary = `${label}、${seriesSummary(values, unit)}`
   return (
     <ChartTooltip inline>
-    <svg {...chartTip(`${label}、${seriesSummary(values, unit)}`)} className="spark" viewBox={`0 0 ${W} ${height}`} height={height} preserveAspectRatio="none" role="img" aria-label={`${label}、${seriesSummary(values, unit)}`}>
-      {pts.length > 1 && <path d={pts.map(([i, v], k) => `${k ? 'L' : 'M'}${x(i).toFixed(2)} ${y(v).toFixed(2)}`).join('')} />}
-      {pts.length === 1 && <line className="spark-dot" x1={x(pts[0][0])} x2={x(pts[0][0])} y1={y(pts[0][1])} y2={y(pts[0][1])} />}
+    <svg {...chartTip(summary)} className="spark" viewBox={`0 0 ${W} ${height}`} height={height} preserveAspectRatio="none" role="img" aria-label={summary}>
+      {parts.length > 1 && <path d={parts.join('')} />}
+      {parts.length === 1 && <line className="spark-dot" x1={x(lastIndex)} x2={x(lastIndex)} y1={y(values[lastIndex]!)} y2={y(values[lastIndex]!)} />}
     </svg>
     </ChartTooltip>
   )

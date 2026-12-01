@@ -99,6 +99,9 @@ async function measurePage(browser, base, nav) {
   const idle = await read()
   result.idle = cost(loaded, idle)
   const kept = await read(true)
+  // 分割したJSは配布物全体に加え、実際にこの画面が読んだバイト数も記録する。
+  result.loadedJsBytes = await page.evaluate(() => performance.getEntriesByType('resource')
+    .filter(entry => /\.js$/.test(new URL(entry.name).pathname)).reduce((sum, entry) => sum + entry.encodedBodySize, 0))
   result.heapMB = kept.JSHeapUsedSize / 1048576
   result.nodes = kept.Nodes
   result.listeners = kept.JSEventListeners

@@ -1,7 +1,7 @@
 # Ignite の構成
 
 <!-- 読むとき: Ignite 自身の構成・公開入口・ビルドを変えるとき、変更に対応する確認を探すとき -->
-<!-- 見直した日: 2026-11-29 -->
+<!-- 見直した日: 2026-12-01 -->
 
 Ignite 自身を変更するときの案内。デザインの規約は [DESIGN.md](DESIGN.md)、作業ルールは [AGENTS.md](AGENTS.md)、アプリへの組み込みは [採用手順](docs/adopting.md) を正本とする。プロジェクト概要は [README.md](README.md)、どの文書をいつ読むかは [docs/README.md](docs/README.md) に置き、同じ内容の `PROJECT.md` は設けない。
 
@@ -37,6 +37,8 @@ Ignite 自身を変更するときの案内。デザインの規約は [DESIGN.m
 
 `dist/` とともに `DESIGN.md`・`CHANGELOG.md`・`docs/`・`templates/` を配る。README は npm が同梱する。AGENTS・CLAUDE・この文書は開発リポジトリ用で、配布対象に加えない。生成した `dist/`・`catalog-dist/`・検査結果・`releases/` は Git に追加しない。
 
+カタログの変更履歴は設定の詳細を開くときに読み込む。Vite が生成した履歴用の JavaScript も配信用ファイルに含める。負荷条件ごとの計測と比較手順は[性能計測と改善履歴](docs/performance.md)を参照する。
+
 ## 同期するものとアプリが保つもの
 
 - `init` はまだないひな形・設定を置く。既存のひな形・設定とスクリプト定義を保持し、規約の管理節・スキルは同期する。
@@ -56,12 +58,12 @@ Ignite 自身を変更するときの案内。デザインの規約は [DESIGN.m
 | 静的検査 | `tests/check.test.ts`・`tests/staged.test.ts` と、ビルド後の `npm run check:design` |
 | 初期化・同期・更新 | `tests/cli.test.ts` と `npm run smoke` |
 | 画面の測定・前後処理 | `tests/audit.test.ts`、`catalog/e2e/audit-extension.e2e.ts`、カタログ監査 |
-| 監査の実行・配信・公開処理 | `node --test scripts/hooks.test.mjs scripts/test-entry.test.mjs scripts/health.test.mjs scripts/audit-cache.test.mjs scripts/audit-runner.test.mjs scripts/serve-catalog.test.mjs scripts/release.test.mjs scripts/third-party-notices.test.mjs scripts/docs.test.mjs` |
+| 監査の実行・配信・公開処理 | `node --test --test-concurrency=2 scripts/hooks.test.mjs scripts/test-entry.test.mjs scripts/health.test.mjs scripts/audit-cache.test.mjs scripts/audit-runner.test.mjs scripts/serve-catalog.test.mjs scripts/release.test.mjs scripts/third-party-notices.test.mjs scripts/docs.test.mjs` |
 | コード品質の計測 | `scripts/health/` の各コマンドが解析・行カバレッジ・計算の速さを測る。対象と実行方法は [コード品質の計測](docs/code-health.md)を正本とし、`scripts/health.test.mjs` で出力と失敗時の扱いを確認する |
 | 表示の速さ・要素数・メモリ | `npm run perf:parts`（部品を数百個並べた見本。`scripts/perf/parts/`）と、ビルド済みカタログを渡す `npm run perf:catalog -- --dist <ディレクトリ>`。ウィンドウを開かない Chromium で、レイアウト・スタイルの計算の回数、要素数、ヒープ、何もしない間の処理を出す。時間は端末の負荷でぶれるので合否には使わず、同じ端末で変更の前後（`perf:parts -- --src <前の作業ツリー>`）を比べる。増やさない決まりの回帰は `tests/perf.test.tsx` |
 | 文書 | `node scripts/docs.mjs`（大きさ・行の長さ・索引・リンクと節・パス・`DESIGN.md N 章` の参照・見直した日）。自己テストは `scripts/docs.test.mjs`。索引の作り直しは `--write`、見直しの一覧は `--report`。決まりは [AGENTS.md の「文書を保つ」](AGENTS.md#文書を保つ) |
 | パッケージ・ひな形・ビルド | `npm run smoke`。実際に pack して、空環境への導入・同期・模擬次版への更新を確かめる |
 
-一括確認は、スクリプトのテスト → 文書の検査 → 型 → 単体テスト → ビルド → 静的検査 → Chromium の準備 → カタログ監査 → smoke の順に実行する。単体テストは `vitest.config.mjs` の `vmForks` プール・最大2 workerでワーカーを再利用しながらファイルごとに隔離して実行し、カタログ監査の測定は6 workerで実行する（判定は測定のあとに記録を集計する）。各工程の時間・終了値と監査のロック待ち時間を出す。カタログ監査だけは同じ保存済み入力・環境での成功を24時間まで再利用できる。条件と強制再測定は [カタログ監査](docs/catalog-audit.md#同じ成功結果の再利用)を参照する。単体・型・ビルド・smoke は毎回実行する。カタログだけではパッケージのビルドや配布後の動作は確かめられない。
+一括確認は、スクリプトのテスト → 文書の検査 → 型 → 単体テスト → ビルド → 静的検査 → Chromium の準備 → カタログ監査 → smoke の順に実行する。実行基盤のテストは同時に2ファイルまで起動する。単体テストは `vitest.config.mjs` の `vmForks` プール・最大2 workerでワーカーを再利用しながらファイルごとに隔離して実行し、カタログ監査の測定は6 workerで実行する（判定は測定のあとに記録を集計する）。各工程の時間・終了値と監査のロック待ち時間を出す。カタログ監査だけは同じ保存済み入力・環境での成功を24時間まで再利用できる。条件と強制再測定は [カタログ監査](docs/catalog-audit.md#同じ成功結果の再利用)を参照する。単体・型・ビルド・smoke は毎回実行する。カタログだけではパッケージのビルドや配布後の動作は確かめられない。
 
 監査の実行入口・共通ロック・復旧時の確認は [カタログ監査](docs/catalog-audit.md)、開発用と常用カタログのポート・ビルド・起動は [公開手順](docs/releasing.md#ステージングとプロダクション) にまとめる。版の判断と配布方式も同文書を正本とする。

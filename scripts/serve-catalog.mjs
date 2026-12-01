@@ -1,6 +1,6 @@
 // ビルド済みカタログを、ビルドツールのネイティブ依存を読まずに配信する。
 import http from 'node:http'
-import { readFile, realpath, stat } from 'node:fs/promises'
+import { access, constants, readFile, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -23,15 +23,18 @@ const server = http.createServer(async (req, res) => {
     if (!inside(file)) return reply(403)
     const resolved = await realpath(file)
     if (!inside(resolved)) return reply(403)
-    if (!(await stat(resolved)).isFile()) return reply(404)
-    const body = await readFile(resolved)
+    const info = await stat(resolved)
+    if (!info.isFile()) return reply(404)
+    // HEAD でも読み取り権限を確かめ、本文はディスクから読み込まない。
+    if (req.method === 'HEAD') await access(resolved, constants.R_OK)
+    const body = req.method === 'HEAD' ? undefined : await readFile(resolved)
     res.writeHead(200, {
       'Content-Type': types[path.extname(resolved)] ?? 'application/octet-stream',
-      'Content-Length': body.length,
+      'Content-Length': body?.length ?? info.size,
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
     })
-    res.end(req.method === 'HEAD' ? undefined : body)
+    res.end(body)
   } catch (error) {
     reply(error instanceof URIError ? 400 : ['ENOENT', 'ENOTDIR'].includes(error.code) ? 404 : 500)
   }

@@ -197,6 +197,13 @@ describe('タイルの敷き詰め（squarify）', () => {
     const tall = squarify([3, 2, 1], (v) => v, 100, 600)
     tall.forEach((t) => expect(Math.max(t.w / t.h, t.h / t.w)).toBeLessThanOrEqual(3 + 1e-9))
   })
+  it('重みの取得は各項目1回で、同じ重みの入力順を保つ', () => {
+    const values = Array.from({ length: 100 }, (_, i) => ({ i, size: i % 5 }))
+    let calls = 0
+    const tiles = squarify(values, item => { calls++; return item.size }, 400, 400)
+    expect(calls).toBe(values.length)
+    expect(tiles.filter(t => t.item.size === 2).map(t => t.item.i)).toEqual(values.filter(v => v.size === 2).map(v => v.i))
+  })
   it('置くものがない・枠がないときは空', () => {
     expect(squarify([], () => 1, 100, 100)).toEqual([])
     expect(squarify([0], (v) => v, 100, 100)).toEqual([])
@@ -392,6 +399,8 @@ describe('グラフの読み上げ用の要約と見えない表（Chart.tsx）'
     expect(seriesSummary([null, 4, null])).toBe('4')
     expect(seriesSummary([null, null])).toBe('値なし')
     expect(seriesSummary([])).toBe('値なし')
+    const many = Array.from({ length: 150000 }, (_, i) => i % 50)
+    expect(seriesSummary(many)).toBe('最初 0、最新 49（最小 0・最大 49）')
   })
 
   it('折れ線の名前は期間の範囲と系列ごとの要約。期間が 1 つならその名前だけ、なければ要約だけ', () => {

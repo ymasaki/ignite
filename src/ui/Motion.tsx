@@ -133,8 +133,9 @@ export function Collapse({ open, children }: { open: boolean; children: ReactNod
   const outer = useRef<HTMLDivElement>(null)
   const inner = useRef<HTMLDivElement>(null)
   const [mounted, setMounted] = useState(open)
-  const kept = useRef<ReactNode>(children)
+  const kept = useRef<ReactNode>(null)
   if (open) kept.current = children
+  else if (!mounted) kept.current = null
   if (open && !mounted) setMounted(true)
   useLayoutEffect(() => {
     const o = outer.current
@@ -202,40 +203,58 @@ const LIST_OUT_MS = 320
  * 外したものは、前にあった場所に閉じ終わるまで残す
  */
 export function AnimatedList<T>({ items, keyOf, children }: { items: T[]; keyOf: (x: T) => string; children: (x: T) => ReactNode }) {
-  const prev = useRef<{ k: string; x: T; gone: boolean }[] | null>(null)
-  const expired = useRef(new Set<string>())
+  type Row = { k: string; x: T; gone: boolean }
+  const prev = useRef<Row[] | null>(null)
+  const deadlines = useRef(new Map<string, number>())
   const [, rerender] = useReducer((n: number) => n + 1, 0)
   const first = prev.current === null
-  const before = new Set((prev.current || []).map((e) => e.k))
-  const merged = items.map((x) => ({ k: keyOf(x), x, gone: false }))
-  const now = new Set(merged.map((e) => e.k))
-  const old = prev.current || []
-  old.forEach((e, i) => {
-    if (now.has(e.k) || expired.current.has(e.k)) return
-    // 直前にあった行（まだ残っているもの）の後ろに残す
-    let at = 0
-    for (let j = i - 1; j >= 0; j--) {
-      const p = merged.findIndex((m) => m.k === old[j].k)
-      if (p >= 0) {
-        at = p + 1
-        break
-      }
+  const live = items.map((x) => ({ k: keyOf(x), x, gone: false }))
+  const now = new Set(live.map((e) => e.k))
+  const before = new Set<string>()
+  const after = new Map<string | null, Row[]>()
+  let anchor: string | null = null
+  // 消える行は直前に残った行の後ろへ、元の順で置く。先頭からの検索と途中への挿入を繰り返さない。
+  for (const e of prev.current ?? []) {
+    before.add(e.k)
+    if (now.has(e.k)) anchor = e.k
+    else {
+      const rows = after.get(anchor)
+      const exiting = { ...e, gone: true }
+      if (rows) rows.push(exiting)
+      else after.set(anchor, [exiting])
     }
-    merged.splice(at, 0, { ...e, gone: true })
-  })
-  const goneKeys = merged.filter((e) => e.gone).map((e) => e.k).join('\n')
+  }
+  let merged: Row[] = live
+  if (after.size) {
+    merged = after.get(null) ?? []
+    for (const e of live) {
+      merged.push(e)
+      for (const exiting of after.get(e.k) ?? []) merged.push(exiting)
+    }
+  }
   useLayoutEffect(() => {
     prev.current = merged
-    now.forEach((k) => expired.current.delete(k))
-  })
-  useEffect(() => {
-    if (!goneKeys) return
+    // 退場した行ごとに期限を持ち、タイマーは最も早い1件だけ。連続で行が外れても前の行の期限は延ばさない。
+    const due = deadlines.current
+    const time = performance.now()
+    for (const e of merged) {
+      if (!e.gone) due.delete(e.k)
+      else if (!due.has(e.k)) due.set(e.k, time + LIST_OUT_MS)
+    }
+    const firstDue = due.values().next().value
+    if (firstDue === undefined) return
     const t = window.setTimeout(() => {
-      goneKeys.split('\n').forEach((k) => expired.current.add(k))
+      const end = performance.now()
+      prev.current = prev.current?.filter(e => {
+        const until = due.get(e.k)
+        if (until === undefined || until > end) return true
+        due.delete(e.k)
+        return false
+      }) ?? null
       rerender()
-    }, LIST_OUT_MS)
+    }, Math.max(0, Math.ceil(firstDue - performance.now())))
     return () => window.clearTimeout(t)
-  }, [goneKeys])
+  })
   return (
     <>
       {merged.map((e) => (

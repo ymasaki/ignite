@@ -172,3 +172,24 @@ it('ツリーの子の開閉は内部状態と外部通知をそろえ、親子�
     click('button');
     expect(select).toHaveBeenCalledTimes(2);
 });
+
+it('閉じた枝は子を描かず、閉じる途中は直前の内容を保ち、開き直すと更新された子を描く', () => {
+    delete document.documentElement.dataset.motion;
+    const draw = vi.fn((item: { id: string }) => item.id);
+    const tree = (open: boolean, id: string) => (
+        <TreeChart root={{ id: 'a', columns: false, children: [{ id }] }}
+            open={new Set(open ? ['a'] : [])} render={draw} />
+    );
+    render(tree(false, 'b'));
+    expect(draw.mock.calls.map(([n]) => n.id)).toEqual(['a']);
+    render(tree(true, 'b'));
+    expect(el('[data-node=b]').textContent).toBe('b');
+    draw.mockClear();
+    render(tree(false, 'c'));
+    expect(draw.mock.calls.map(([n]) => n.id)).toEqual(['a']);
+    expect(el('[data-node=b]').textContent).toBe('b');
+    event(el('.collapse'), 'transitionend');
+    expect(document.querySelector('[data-node=b]')).toBeNull();
+    render(tree(true, 'c'));
+    expect(el('[data-node=c]').textContent).toBe('c');
+});

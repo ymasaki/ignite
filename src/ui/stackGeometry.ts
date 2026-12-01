@@ -43,15 +43,20 @@ export const stackWidth = (segs: readonly StackSegment[]) => (segs.length ? segs
 
 /** 塔の部分の高さ（軸より上。いちばん段の多い塔で決まる） */
 export function stackTowersHeight(segs: readonly StackSegment[], l: StackLayout): number {
-  const rows = Math.max(0, ...segs.map((g) => g.rows))
+  const rows = segs.reduce((most, g) => Math.max(most, g.rows), 0)
   return rows ? STACK_TOWER_BOTTOM + rows * (l.size + l.gap) - l.gap : 0
 }
 
 /** 位置 x がどの列の、左端から何割のところか（列の外は端の列） */
 export function stackSegmentAt(segs: readonly StackSegment[], x: number): { i: number; f: number } {
   if (!segs.length) return { i: 0, f: 0 }
-  let i = segs.findIndex((s) => x < s.x + s.width)
-  if (i < 0) i = segs.length - 1
+  let i = 0, end = segs.length - 1
+  while (i < end) {
+    const mid = Math.floor((i + end) / 2)
+    const s = segs[mid]
+    if (x < s.x + s.width) end = mid
+    else i = mid + 1
+  }
   const s = segs[i]
   return { i, f: Math.min(1, Math.max(0, (x - s.x) / s.width)) }
 }
@@ -68,9 +73,14 @@ export function stackFit(maxCount: number, height: number, { size = 28, sizes = 
   }
   const top = Math.max(lo, Math.min(hi, size))
   for (let s = top; s >= lo; s--) if (fits(s, cols)) return { size: s, cols }
-  let c = cols
-  while (c < maxCount && !fits(lo, c)) c++
-  return { size: lo, cols: c }
+  // 横に1列ずつ増やしたとき、初めて高さに収まる列数を探す。全て入らなければ横一列。
+  let add = 0, end = Math.max(0, Math.ceil(maxCount - cols))
+  while (add < end) {
+    const mid = Math.floor((add + end) / 2)
+    if (fits(lo, cols + mid)) end = mid
+    else add = mid + 1
+  }
+  return { size: lo, cols: cols + add }
 }
 
 /**

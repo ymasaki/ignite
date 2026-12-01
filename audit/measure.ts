@@ -33,11 +33,11 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
     const near = (a: number, b: number) => Math.abs(a - b) <= 1
     // 文字と角丸は目盛りの値そのもの。±1 では目盛りの間（15px・7px）をすり抜ける
     const exact = (a: number, b: number) => Math.abs(a - b) <= 0.05
-    const visible = (el: Element) => {
-      const r = el.getBoundingClientRect()
+    const visibleRect = (el: Element, r: DOMRect) => {
       const cs = getComputedStyle(el)
       return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth
     }
+    const visible = (el: Element) => visibleRect(el, el.getBoundingClientRect())
     /** 要素の見分け方（クラス名の並び。長いときは先頭 3 つ） */
     const who = (el: Element) => {
       const cls = [...el.classList].filter((c) => !/^c\d$/.test(c)).slice(0, 3).join('.')
@@ -262,17 +262,38 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
     const controlOverlap = () => {
       // 5 章: 同じ段の操作どうしが重ならない
       for (const bar of document.querySelectorAll(bars)) {
-        const ctrls = [...bar.querySelectorAll('button, input, .notice')].filter((el) => visible(el) && !el.closest('.popover-body'))
-        for (let i = 0; i < ctrls.length; i++) {
-          for (let j = i + 1; j < ctrls.length; j++) {
-            if (ctrls[i].contains(ctrls[j]) || ctrls[j].contains(ctrls[i])) continue
-            const a = ctrls[i].getBoundingClientRect()
-            const b = ctrls[j].getBoundingClientRect()
-            const w = Math.min(a.right, b.right) - Math.max(a.left, b.left)
-            const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
-            if (w > 1 && h > 1) out.push({ rule: '操作の重なり（5 章）', where: `${parentWho(ctrls[i])} × ${who(ctrls[j])}`, expected: '重ならない', actual: `${Math.round(w)}×${Math.round(h)}px 重なる` })
+        const controls = [...bar.querySelectorAll('button, input, .notice')].flatMap((el, order) => {
+          if (el.closest('.popover-body')) return []
+          const rect = el.getBoundingClientRect()
+          return visibleRect(el, rect) ? [{ el, order, rect }] : []
+        })
+        // 縦列・横列のどちらでも、枠の平均寸法に比べて広く散っている軸で近い候補だけを調べる。
+        let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity
+        let widths = 0, heights = 0
+        for (const { rect } of controls) {
+          left = Math.min(left, rect.left); right = Math.max(right, rect.right)
+          top = Math.min(top, rect.top); bottom = Math.max(bottom, rect.bottom)
+          widths += rect.width; heights += rect.height
+        }
+        const horizontal = (right - left) * heights >= (bottom - top) * widths
+        const start = horizontal ? 'left' : 'top', end = horizontal ? 'right' : 'bottom'
+        controls.sort((a, b) => a.rect[start] - b.rect[start])
+        const hits: { first: number; second: number; finding: Measured }[] = []
+        for (let i = 0; i < controls.length; i++) {
+          const a = controls[i]
+          for (let j = i + 1; j < controls.length; j++) {
+            const b = controls[j]
+            if (a.rect[end] - b.rect[start] <= 1) break
+            const w = Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left)
+            const h = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top)
+            if (w <= 1 || h <= 1 || a.el.contains(b.el) || b.el.contains(a.el)) continue
+            const [first, second] = a.order < b.order ? [a, b] : [b, a]
+            hits.push({ first: first.order, second: second.order, finding: { rule: '操作の重なり（5 章）', where: `${parentWho(first.el)} × ${who(second.el)}`, expected: '重ならない', actual: `${Math.round(w)}×${Math.round(h)}px 重なる` } })
           }
         }
+        // レポートは座標に依存させず、従来どおり DOM 順にする。
+        hits.sort((a, b) => a.first - b.first || a.second - b.second)
+        for (const hit of hits) out.push(hit.finding)
       }
     }
     controlOverlap()

@@ -6,6 +6,7 @@ import { afterLayout, measureThenWrite } from '../src/ui/frame';
 import { RollingNumber, Collapse } from '../src/ui/Motion';
 import { AppShell } from '../src/ui/Shell';
 import { DataTable } from '../src/ui/Table';
+import { Kpi, KpiBand } from '../src/ui/Kpi';
 import { LineChart } from '../src/ui/Chart';
 import { ColumnChart } from '../src/ui/Plot';
 import { pickSuggestions } from '../src/ui/Search';
@@ -131,4 +132,17 @@ it('候補は多く当たっても、先頭で当たるものを前に limit 件
     expect(group.items.map(it => it.key)).toEqual(['1', '3', '5', '7', '9', '11']);
     const [few] = pickSuggestions([{ key: 'g', label: '人', items: items.slice(0, 4) }], '山', 6);
     expect(few.items.map(it => it.key)).toEqual(['1', '3', '0', '2']);
+});
+
+
+it('KPI帯は組を増やしても各枠の測定用の写しを1個までにする', () => {
+    const groups = Array.from({ length: 8 }, (_, i) => ({
+        key: String(i),
+        summary: <Kpi key={`s${i}`} icon={null} label="合計" value={2} />,
+        items: [0, 1].map(j => <Kpi key={`${i}-${j}`} icon={null} label="項目" value={1} />),
+    }));
+    render(<KpiBand groups={groups} />);
+    const copies = document.querySelectorAll('.kpis-measure .kpi');
+    expect(copies.length).toBeGreaterThan(0);
+    expect(copies.length).toBeLessThanOrEqual(8 * 3);
 });

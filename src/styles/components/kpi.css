@@ -58,3 +58,6 @@
   .kpis-wrap .kpi-b{min-width:0}
   .kpis-wrap .kpi-l{overflow:hidden;text-overflow:ellipsis}
 }
+/* 測定用の写しは各枠1つ。親のコンテナ幅によらず横1列に並べて個々の自然幅を読む。 */
+.kpis-measure > .kpis{flex-wrap:nowrap}
+.kpis-measure > .kpis > .kpi{flex:none}

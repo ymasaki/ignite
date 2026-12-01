@@ -205,3 +205,24 @@ test('セクション見出しの左端が下のアイコンにそろってい�
     'div > div.subhead.inset',
   ])
 })
+
+test('操作の重なりは寸法の読み取りを抑え、DOM順・1pxの境界・包含を保つ', async ({ page }) => {
+  await page.setContent(`<style>.bar{position:relative}button,.notice{position:absolute;top:0;width:20px;height:20px;padding:0;border:0}</style>
+    <div class="bar"><button class="right" style="left:18px"></button><button class="left" style="left:0"></button><button class="middle" style="left:9px"></button>
+    <button class="edge" style="left:37px"></button><div class="notice" style="left:60px"><button></button></div>
+    ${Array.from({ length: 60 }, (_, i) => `<button class="sample" style="top:${40 + i * 3}px;left:${i * 4}px"></button>`).join('')}</div>`)
+  const reads = await page.evaluateHandle(() => {
+    const count = { value: 0 }
+    const original = Element.prototype.getBoundingClientRect
+    Element.prototype.getBoundingClientRect = function () {
+      if (this.classList.contains('sample')) count.value++
+      return original.call(this)
+    }
+    return count
+  })
+  const hits = (await measure(page, args)).filter(f => f.rule.startsWith('操作の重なり'))
+  expect(hits.filter(f => !f.where.includes('.sample')).map(f => f.where)).toEqual([
+    'div.bar > button.right × button.left', 'div.bar > button.right × button.middle', 'div.bar > button.left × button.middle',
+  ])
+  expect(await reads.evaluate(c => c.value)).toBeLessThan(60 * 16)
+})

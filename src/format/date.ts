@@ -8,11 +8,13 @@ type Parts = { y: number; m: number; d: number; h: number; min: number }
 // 書式は作るのが重い（1 回で数十 µs）ので 1 つだけ作って使い回す（一覧で数百件の日付を出すため）
 let fmt: Intl.DateTimeFormat | undefined
 
-// 直前に分けた時刻（分の単位）。「今」は描くたびに new Date() で渡ってくるので、同じ分の間は分け直さない
-let last: { min: number; p: Parts } | undefined
+type MinuteCache = { min?: number; p?: Parts }
+// 表示する日時と「今」を交互に読む一覧でも、それぞれ直前の 1 分を使い回す。
+const targetMinute: MinuteCache = {}
+const currentMinute: MinuteCache = {}
 
 /** ISO 文字列（または Date）を日本時間の年・月・日・時・分に分ける。読めなければ null */
-function parts(v: string | Date): Parts | null {
+function parts(v: string | Date, cache = targetMinute): Parts | null {
   const date = typeof v === 'string' ? new Date(v) : v
   // 日付だけの「2026-09-27」は UTC の 0 時（日本時間の 9 時）なので、日本時間でも UTC と同じ日付。書式を通さずに分ける
   // （「2026-02-30」のようにあふれた日付も Date が繰り上げた日付になる。書式を通したときと同じ）
@@ -22,27 +24,31 @@ function parts(v: string | Date): Parts | null {
   if (Number.isNaN(t)) return null
   // 日本時間は UTC との差が時間の単位なので、同じ分の中なら年・月・日・時・分は同じ
   const min = Math.floor(t / 60000)
-  if (last?.min === min) return last.p
+  if (cache.min === min && cache.p) return cache.p
   fmt ??= new Intl.DateTimeFormat('en-US', { timeZone: TZ, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' })
   const o = Object.fromEntries(fmt.formatToParts(date).map((p) => [p.type, p.value]))
   const p = { y: Number(o.year), m: Number(o.month), d: Number(o.day), h: Number(o.hour), min: Number(o.minute) }
-  last = { min, p }
+  cache.min = min
+  cache.p = p
   return p
+}
+
+function dateLabel(p: Parts, now: Date): string {
+  const thisYear = parts(now, currentMinute)?.y
+  return `${p.y === thisYear ? '' : `${p.y}/`}${p.m}/${p.d}`
 }
 
 /** 日付: 今年なら「9/27」、それ以外は「2025/9/27」 */
 export function fmtDate(v: string | Date, now: Date = new Date()): string {
   const p = parts(v)
-  if (!p) return ''
-  const thisYear = parts(now)?.y
-  return `${p.y === thisYear ? '' : `${p.y}/`}${p.m}/${p.d}`
+  return p ? dateLabel(p, now) : ''
 }
 
 /** 日時: 今年なら「9/27 8:03」、それ以外は「2025/9/27 8:03」 */
 export function fmtDateTime(v: string | Date, now: Date = new Date()): string {
   const p = parts(v)
   if (!p) return ''
-  return `${fmtDate(v, now)} ${p.h}:${String(p.min).padStart(2, '0')}`
+  return `${dateLabel(p, now)} ${p.h}:${String(p.min).padStart(2, '0')}`
 }
 
 /** 月（「2026-09」）: 「2026年9月」。月は並べて選ぶことが多いので、年はいつも付ける */

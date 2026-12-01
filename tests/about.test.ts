@@ -2,7 +2,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { licenseText, OSS_LICENSES, parseChangelog, RELEASES, VERSION } from '../catalog/src/about'
+import { licenseText, OSS_LICENSES, VERSION } from '../catalog/src/about'
+import { parseChangelog, RELEASES } from '../catalog/src/releaseHistory'
 
 const root = path.resolve(import.meta.dirname, '..')
 const read = (f: string) => fs.readFileSync(path.join(root, f), 'utf8')
@@ -11,7 +12,7 @@ const pkg = JSON.parse(read('package.json'))
 
 describe('バージョン履歴（CHANGELOG.md から作る）', () => {
   const md = read('CHANGELOG.md')
-  it('いまの版は package.json の版', () => expect(VERSION).toBe(pkg.version))
+  it('いまの版は package.json の版', () => { expect(VERSION).toBe(pkg.version); expect(RELEASES[0].version).toBe(VERSION) })
   it('すべての版を新しい順に載せる', () => {
     expect(RELEASES.map((r) => r.version)).toEqual([...md.matchAll(/^## (\S+)（/gm)].map((m) => m[1]))
   })

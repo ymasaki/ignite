@@ -72,7 +72,44 @@ export function pickWidestFit(widths: number[], available: number): number {
   widths.forEach((w, i) => {
     if (w <= available && (best < 0 || w > widths[best])) best = i
   })
-  return best >= 0 ? best : widths.indexOf(Math.min(...widths))
+  return best >= 0 ? best : widths.indexOf(widths.reduce((min, w) => Math.min(min, w), Infinity))
+}
+
+/** 各組の自然幅から帯に入る組み合わせを選ぶ。結果の各桁は開くなら 1、まとめるなら 0。 */
+export function fitKpiGroups(widths: [number, number][], fixed: number, available: number): string {
+  const min = widths.reduce((sum, [open, closed]) => sum + Math.min(open, closed), fixed)
+  const max = widths.reduce((sum, [open, closed]) => sum + Math.max(open, closed), fixed)
+  // offsetWidth は行全体を整数に丸める。同じ整数幅なら先の組を開く方を優先する。
+  // 全候補が入る（または全候補が溢れる）ときは、後続の組を最大（最小）幅にした値だけで決まる。
+  const widest = Math.round(max) <= available
+  if (widest || Math.round(min) > available) {
+    let total = widest ? max : min
+    const target = Math.round(total)
+    return widths.map(([open, closed]) => {
+      const bound = widest ? Math.max(open, closed) : Math.min(open, closed)
+      const openFirst = Math.round(total + open - bound) === target
+      total += (openFirst ? open : closed) - bound
+      return openFirst ? '1' : '0'
+    }).join('')
+  }
+  // 残りの組を最小幅にした合計を持つ。同じ合計に至る選択は先の1通りで十分。
+  let states = new Map<number, string>([[min, '']])
+  for (const [open, closed] of widths) {
+    const narrow = Math.min(open, closed)
+    const next = new Map<number, string>()
+    for (const [total, prefix] of states) {
+      for (const [width, bit] of [[open, '1'], [closed, '0']] as const) {
+        const sum = total + (width - narrow)
+        if (Math.round(sum) <= available && !next.has(sum)) next.set(sum, prefix + bit)
+      }
+    }
+    states = next
+  }
+  let best = -Infinity, mode = ''
+  for (const [width, bits] of states) {
+    if (Math.round(width) > best) { best = Math.round(width); mode = bits }
+  }
+  return mode
 }
 
 /**
@@ -84,22 +121,20 @@ export function pickWidestFit(widths: number[], available: number): number {
  */
 export function KpiBand({ groups, resetKey }: { groups: KpiGroup[]; resetKey?: string }) {
   const foldable = groups.filter((g) => g.summary)
-  const variants = kpiVariants(foldable.length)
-  const hide = (el: ReactElement<KpiProps>, hidden: boolean) => cloneElement(el, { hidden })
-  // 一覧を開いているまとまり（key）。まとめていないときは出さない
+  const measureWidths = foldable.length > 0 || groups.some(g => g.items.some(el => el.props.hidden != null))
+  // 一覧を開いているまとまり（key）。初めて測るまでは全部を開く。
+  const [mode, setMode] = useState('')
   const [pop, setPop] = useState<string | null>(null)
   const popRef = useRef<HTMLDivElement>(null)
-  /** 組み合わせ v で帯に並べる枠（畳んで隠す枠も含む。帯の DOM の並びはどの組み合わせでも同じ） */
-  const all = (v: boolean[]) =>
-    groups.flatMap((g) => {
-      if (!g.summary) return g.items
-      const open = v[foldable.indexOf(g)]
-      // まとめたときに帯に残す枠: 押し込まれた枠があればその枠、なければ summary。どちらも押すと一覧を開く
-      const kept = g.items.find((el) => el.props.active)
-      const menu = { expanded: pop === g.key, onClick: () => setPop((p) => (p === g.key ? null : g.key)) }
-      return [cloneElement(g.summary, { hidden: open || !!kept, ...menu }), ...g.items.map((el) => (el === kept && !open ? cloneElement(el, { hidden: false, ...menu }) : hide(el, !open)))]
-    })
-  const shown = (v: boolean[]) => all(v).filter((el) => !el.props.hidden)
+  let foldedIndex = 0
+  const realItems = groups.flatMap((g) => {
+    if (!g.summary) return g.items
+    const open = mode[foldedIndex++] !== '0'
+    const kept = g.items.find((el) => el.props.active)
+    const menu = { expanded: pop === g.key, onClick: () => setPop((p) => p === g.key ? null : g.key) }
+    return [cloneElement(g.summary, { hidden: open || !!kept, ...menu }), ...g.items.map((el) =>
+      el === kept && !open ? cloneElement(el, { hidden: false, ...menu }) : cloneElement(el, { hidden: !open }))]
+  })
   const wrapRef = useRef<HTMLDivElement>(null)
   const measureRef = useRef<HTMLDivElement>(null)
   // 初めて出すときと resetKey が変わったときは、枠の出し入れや数字を動かさずにすぐ出す（幅を測って畳むより先に付け、2 フレーム後に外す）
@@ -111,43 +146,52 @@ export function KpiBand({ groups, resetKey }: { groups: KpiGroup[]; resetKey?: s
     const f1 = requestAnimationFrame(() => (f2 = requestAnimationFrame(() => wrap.classList.remove('instant'))))
     return () => (cancelAnimationFrame(f1), cancelAnimationFrame(f2), wrap.classList.remove('instant'))
   }, [resetKey])
-  const [mode, setMode] = useState(0)
-  // 帯の中身（枠の顔ぶれ・ラベル・数字・押し込み）。変わっていなければ幅も同じなので測り直さない（描き直すたびにレイアウトの計算を強いないように）
-  const content = JSON.stringify(groups.map((g) => [g.key, ...[g.summary, ...g.items].map((el) => el && [el.key, el.props.label, el.props.value, el.props.unit, el.props.active])]))
-  const measured = useRef('')
-  const pickRef = useRef(() => {})
   useLayoutEffect(() => {
     const wrap = wrapRef.current
-    const measure = measureRef.current
-    if (!wrap || !measure) return
-    pickRef.current = () => {
-      const rows = [...measure.children] as HTMLElement[]
-      setMode(pickWidestFit(rows.map((c) => c.offsetWidth), wrap.clientWidth))
-      // 出し入れする枠は、本来の幅と 0 のあいだで動かす（上限の幅で動かすと、縮み始めや広がり終わりが止まって見えてガクつく）。
-      // 本来の幅は、全部開いた段と全部まとめた段の写しで測る
-      const natural = new Map<string, number>()
-      ;[0, variants.length - 1].forEach((vi) => shown(variants[vi]).forEach((el, i) => natural.set(String(el.key), Math.ceil(rows[vi].children[i].getBoundingClientRect().width))))
+    const row = measureRef.current
+    if (!wrap || !row) return
+    // ResizeObserver の寸法は親の transform の影響を受けない（offsetWidth と同じ座標）。
+    const sizes = new WeakMap<Element, number>()
+    const widthOf = (cell: Element) => sizes.get(cell) ?? cell.getBoundingClientRect().width
+    const pick = () => {
+      const widths = Array.from(row.children, widthOf)
+      const style = getComputedStyle(row)
+      const gap = parseFloat(style.columnGap) || 0
+      const frame = widthOf(row) - widths.reduce((sum, w) => sum + w, 0) - gap * Math.max(0, widths.length - 1)
+      let fixed = frame - gap, index = 0
+      const choices: [number, number][] = []
+      for (const g of groups) {
+        const summary = g.summary ? widths[index++] + gap : 0
+        let open = 0, kept: number | undefined
+        for (const el of g.items) {
+          const width = widths[index++] + gap
+          if (g.summary || !el.props.hidden) open += width
+          if (kept === undefined && el.props.active) kept = width
+        }
+        if (g.summary) choices.push([open, kept ?? summary])
+        else fixed += open
+      }
+      setMode(fitKpiGroups(choices, fixed, wrap.clientWidth))
       const real = wrap.querySelector(':scope > .kpis')!.children
-      all(variants[0]).forEach((el, i) => {
-        const w = natural.get(String(el.key))
-        if (w) (real[i] as HTMLElement).style.setProperty('--kpi-w', `${w}px`)
+      widths.forEach((width, i) => {
+        if (width) (real[i] as HTMLElement).style.setProperty('--kpi-w', `${Math.ceil(width)}px`)
       })
     }
-    if (measured.current === content) return
-    measured.current = content
-    pickRef.current()
-  })
-  // 帯の幅の変化と、写しの各段の幅の変化（数字の桁が増えると新しい桁は幅 0 から広がる）を 1 つの ResizeObserver で見続ける
-  useLayoutEffect(() => {
-    const wrap = wrapRef.current
-    if (!wrap) return
-    const ro = new ResizeObserver(() => pickRef.current())
+    pick()
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries ?? []) {
+        const box = entry.borderBoxSize?.[0]
+        if (box) sizes.set(entry.target, box.inlineSize)
+      }
+      pick()
+    })
     ro.observe(wrap)
-    ;[...(measureRef.current?.children ?? [])].forEach((row) => ro.observe(row))
+    ro.observe(row, { box: 'border-box' })
+    // ある枠が広がると同時に別の枠が狭くなり、行全体は同じ幅の場合もある。
+    for (const cell of row.children) ro.observe(cell, { box: 'border-box' })
     return () => ro.disconnect()
-  }, [])
-  const current = variants[Math.min(mode, variants.length - 1)]
-  const popGroup = foldable.find((g, i) => g.key === pop && !current[i])
+  }, [groups])
+  const popGroup = foldable.find((g, i) => g.key === pop && mode[i] === '0')
   // 一覧は開いた枠の下に、帯の右端からはみ出さない位置で出す
   useLayoutEffect(() => {
     const wrap = wrapRef.current
@@ -178,19 +222,17 @@ export function KpiBand({ groups, resetKey }: { groups: KpiGroup[]; resetKey?: s
   }, [popGroup])
   return (
     <div className="kpis-wrap" ref={wrapRef}>
-      <div className="kpis">{all(current)}</div>
+      <div className="kpis">{realItems}</div>
       {popGroup && (
         <div className="kpi-pop" ref={popRef} role="group" aria-label={popGroup.summary!.props.label}>
           {popGroup.items.map((el) => cloneElement(el, { hidden: undefined, onClick: el.props.onClick && (() => (el.props.onClick!(), setPop(null))) }))}
         </div>
       )}
-      <div className="kpis-measure" ref={measureRef} aria-hidden="true">
-        {variants.map((v, i) => (
-          <div className="kpis" key={i}>
-            {shown(v)}
-          </div>
-        ))}
-      </div>
+      {measureWidths && <div className="kpis-measure" aria-hidden="true">
+        <div className="kpis" ref={measureRef}>
+          {realItems.map((el) => cloneElement(el, { hidden: false }))}
+        </div>
+      </div>}
     </div>
   )
 }

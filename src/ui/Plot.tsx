@@ -7,7 +7,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode }
 
 import { reducedMotion, RollingText } from './Motion'
 
-import { SrTable, seriesSummary } from './Chart'
+import { SrTable, seriesSummary, seriesExtent } from './Chart'
 
 // ---- 共通 ----
 
@@ -169,12 +169,12 @@ export function ColumnChart({ labels, series, line, unit = '', lineUnit = '', hi
   const [ref, W] = useWidth()
   const ss = series.slice(0, line ? 2 : 3)
   const n = Math.max(1, labels.length)
-  const vals = ss.flatMap((s) => s.values.filter((v): v is number => v != null))
-  const ticks = axisTicks(Math.min(0, ...vals), Math.max(0, ...vals))
-  const lineVals = line?.values.filter((v): v is number => v != null) ?? []
+  const barsExtent = seriesExtent(ss)
+  const ticks = axisTicks(Math.min(0, barsExtent.min), Math.max(0, barsExtent.max))
+  const right = seriesExtent(line ? [line] : [])
   // 右の目盛りは左と同じ本数にして、罫線の位置にそろえる（負の値があるときは独自の目盛り）
-  const rStep = niceFine(Math.max(1e-9, ...lineVals) / Math.max(1, ticks.length - 1))
-  const rTicks = !line ? [] : Math.min(0, ...lineVals) < 0 ? axisTicks(Math.min(0, ...lineVals), Math.max(0, ...lineVals)) : ticks.map((_, i) => clean(i * rStep))
+  const rStep = niceFine(Math.max(1e-9, right.max) / Math.max(1, ticks.length - 1))
+  const rTicks = !line ? [] : right.min < 0 ? axisTicks(right.min, Math.max(0, right.max)) : ticks.map((_, i) => clean(i * rStep))
   const H = height, L = 40, R = line ? 44 : 12, T = 10, B = 20
   // 値が変わったら、棒の高さ・線の点・目盛りの範囲を前の値から動かす（欠けた値は 0 として動かし、描かない）
   const flat = [...ss.flatMap((s) => labels.map((_, i) => s.values[i] ?? 0)), ...(line ? labels.map((_, i) => line.values[i] ?? 0) : []), ticks[0], ticks.at(-1)!, rTicks[0] ?? 0, rTicks.at(-1) ?? 0]
@@ -227,7 +227,12 @@ export function columnSummary(labels: string[], series: ColumnSeries[], line?: C
 export function Waterfall({ start, steps, total, unit = '', height = 220 }: { start: { label: string; value: number }; steps: { label: string; value: number }[]; total?: string; unit?: string; height?: number }) {
   const [ref, W] = useWidth()
   const bars = waterfallBars(start, steps, total)
-  const ticks = axisTicks(Math.min(0, ...bars.map((b) => Math.min(b.from, b.to))), Math.max(0, ...bars.map((b) => Math.max(b.from, b.to))))
+  let low = 0, high = 0
+  for (const b of bars) {
+    low = Math.min(low, b.from, b.to)
+    high = Math.max(high, b.from, b.to)
+  }
+  const ticks = axisTicks(low, high)
   const H = height, L = 40, R = 12, T = 18, B = 20
   const band = (W - L - R) / bars.length
   const bw = Math.min(band * 0.64, 48)
@@ -296,8 +301,16 @@ export function boxStats(values: number[]): Omit<BoxItem, 'label'> | null {
 /** 箱ひげ図（区分ごとのばらつき。箱は第 1〜第 3 四分位、太い線は中央値、ひげは最小〜最大、点は外れ値）。縦の目盛りは値のある範囲に合わせる */
 export function BoxPlot({ items, unit = '', height = 220 }: { items: BoxItem[]; unit?: string; height?: number }) {
   const [ref, W] = useWidth()
-  const all = items.flatMap((b) => [b.min, b.max, ...(b.outliers ?? [])])
-  const ticks = axisTicks(Math.min(...all), Math.max(...all))
+  let low = Infinity, high = -Infinity
+  for (const b of items) {
+    low = Math.min(low, b.min, b.max)
+    high = Math.max(high, b.min, b.max)
+    for (const v of b.outliers ?? []) {
+      low = Math.min(low, v)
+      high = Math.max(high, v)
+    }
+  }
+  const ticks = axisTicks(low, high)
   const H = height, L = 40, R = 12, T = 10, B = 20
   const band = (W - L - R) / Math.max(1, items.length)
   const bw = Math.min(band * 0.5, 48)
@@ -353,11 +366,15 @@ export function ScatterChart({ points, xLabel, yLabel, sizeLabel = '大きさ', 
   points: ScatterPoint[]; xLabel: string; yLabel: string; sizeLabel?: string; xUnit?: string; yUnit?: string; sizeUnit?: string; fit?: boolean; height?: number
 }) {
   const [ref, W] = useWidth()
-  const xs = points.map((p) => p.x), ys = points.map((p) => p.y)
-  const xt = axisTicks(fit ? Math.min(...xs) : Math.min(0, ...xs), Math.max(fit ? -Infinity : 0, ...xs), 4)
-  const yt = axisTicks(fit ? Math.min(...ys) : Math.min(0, ...ys), Math.max(fit ? -Infinity : 0, ...ys), 4)
-  const bubble = points.some((p) => p.size != null)
-  const maxSize = Math.max(1e-9, ...points.map((p) => p.size ?? 0))
+  let minX = fit ? Infinity : 0, minY = minX
+  let maxX = fit ? -Infinity : 0, maxY = maxX
+  let maxSize = 1e-9, bubble = false
+  for (const p of points) {
+    minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x)
+    minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y)
+    if (p.size != null) { bubble = true; maxSize = Math.max(maxSize, p.size) }
+  }
+  const xt = axisTicks(minX, maxX, 4), yt = axisTicks(minY, maxY, 4)
   const H = height, L = 40, R = 16, T = 22, B = 36
   // 点が軸の名前・枠の端に重ならないよう、いちばん大きい点の半径だけ内側で描く
   const pad = bubble ? 20 : 6
@@ -408,7 +425,7 @@ export interface RadarSeries {
 export function RadarChart({ axes, series, max, unit = '', height = 260 }: { axes: string[]; series: RadarSeries[]; max?: number; unit?: string; height?: number }) {
   const [ref, W] = useWidth()
   const [active, setActive] = useState<number | null>(null)
-  const top = max ?? axisTicks(0, Math.max(0, ...series.flatMap((s) => s.values)), 4).at(-1)!
+  const top = max ?? axisTicks(0, Math.max(0, seriesExtent(series).max), 4).at(-1)!
   const H = height, cx = W / 2, cy = H / 2, R = Math.max(20, Math.min(W / 2 - 64, H / 2 - 24))
   const n = Math.max(3, axes.length)
   const at = (i: number, v: number) => {
@@ -471,8 +488,17 @@ export function RadarChart({ axes, series, max, unit = '', height = 260 }: { axe
 export function HeatMap({ rows, cols, values, unit = '', min, max, scale, showValues = false, square = false, colEvery = 1, corner = '項目' }: {
   rows: string[]; cols: string[]; values: (number | null)[][]; unit?: string; min?: number; max?: number; scale?: [string, string]; showValues?: boolean; square?: boolean; colEvery?: number; corner?: string
 }) {
-  const nums = values.flat().filter((v): v is number => v != null && Number.isFinite(v))
-  const lo = min ?? Math.min(0, ...nums), hi = max ?? Math.max(lo + 1e-9, ...nums)
+  let smallest = 0, largest = -Infinity
+  if (min == null || max == null) {
+    values.forEach((row) => {
+      for (const v of row) {
+        if (v == null || !Number.isFinite(v)) continue
+        smallest = Math.min(smallest, v)
+        largest = Math.max(largest, v)
+      }
+    })
+  }
+  const lo = min ?? smallest, hi = max ?? Math.max(lo + 1e-9, largest)
   const ratio = (v: number) => Math.max(0, Math.min(1, (v - lo) / (hi - lo || 1)))
   return (
     <ChartTooltip>

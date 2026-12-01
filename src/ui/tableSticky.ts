@@ -1,36 +1,44 @@
-// 階層の表（DataTable の depths）で、スクロールしたときに見出しの下へ積んで固定する上位の行を決める（DOM に触れない純粋な関数）。
+// 階層の表で見出しの下に積む行を決める。深さが変わったときだけ、上位の行とその範囲を拾う。
+type Branch = { first: number; last: number }
 
-/**
- * 段 k には、その段の位置にかかる深さ k の行（配下を持ち、本来の位置が段より上へ流れたもの）を置く。
- * 配下の最後の行が段まで来たら、その行を押し上げて外す（入れ子の sticky と同じ動きで、次の上位の行と入れ替わる）。
- * depths は各行の深さ（0 が最上位。深さ優先で並べた順）、tops・hs は各行の本来の上端・高さ（スクロール内容の座標）、
- * y0 は見出しの下端（スクロール内容の座標）、scrollTop はスクロール量。
- * 返す top は、固定する行を置く位置（スクロール枠の上端から。CSS の sticky の top に渡す）
- */
-export function stickyRows(depths: number[], tops: number[], hs: number[], y0: number, scrollTop: number): { i: number; top: number }[] {
-  const out: { i: number; top: number }[] = []
-  // 行 i の配下の最後の行
-  const end = (i: number) => {
-    let j = i + 1
-    while (j < depths.length && depths[j] > depths[i]) j++
-    return j - 1
+/** 深さごとに、配下のある行の範囲を表の順に並べる。同じ深さの範囲どうしは重ならない。 */
+export function stickyBranches(depths: number[]) {
+  const levels = new Map<number, Branch[]>()
+  const open: Branch[] = []
+  for (let i = 0; i < depths.length; i++) {
+    while (open.length && !(depths[i] > depths[open[open.length - 1].first])) {
+      open.pop()!.last = i - 1
+    }
+    if (depths[i + 1] > depths[i]) {
+      const branch = { first: i, last: depths.length - 1 }
+      const level = levels.get(depths[i])
+      if (level) level.push(branch)
+      else levels.set(depths[i], [branch])
+      open.push(branch)
+    }
   }
+  return levels
+}
+
+/** 見出しの下端 y0 から、各階層の固定位置 top（スクロール枠の上端から）を決める。 */
+export function stickyRows(levels: Map<number, Branch[]>, tops: number[], hs: number[], y0: number, scrollTop: number) {
+  const out: { i: number; top: number }[] = []
   let y = y0
-  for (let k = 0; ; k++) {
-    const at = tops.findIndex((t, j) => t + hs[j] > y)
-    if (at < 0 || depths[at] < k) break
-    // その位置の行の、深さ k の祖先（自分が深さ k なら自分）
-    let r = at
-    while (depths[r] > k) r--
-    // 深さが飛んでいる（親のない）行は積まない
-    if (depths[r] !== k) break
-    const last = end(r)
-    // 配下がない・まだ流れていない行は積まない（端数の誤差 0.5px 未満では固定しない）
-    if (last === r || tops[r] > y - 0.5) break
-    const bottom = tops[last] + hs[last]
-    const top = Math.min(y, bottom - hs[r]) - scrollTop
-    out.push({ i: r, top })
-    y = top + scrollTop + hs[r]
+  for (let depth = 0; levels.has(depth); depth++) {
+    const level = levels.get(depth)!
+    // 末尾の行の下端がまだ通り過ぎていない最初の範囲。末端だけが続く区間や深さの飛びもここで区別できる。
+    let lo = 0, hi = level.length
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2)
+      const last = level[mid].last
+      if (tops[last] + hs[last] > y) hi = mid
+      else lo = mid + 1
+    }
+    const branch = level[lo]
+    if (!branch || tops[branch.first] > y - 0.5) break
+    const top = Math.min(y, tops[branch.last] + hs[branch.last] - hs[branch.first]) - scrollTop
+    out.push({ i: branch.first, top })
+    y = top + scrollTop + hs[branch.first]
   }
   return out
 }

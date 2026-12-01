@@ -8,7 +8,7 @@ import { useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type Reac
 import { useScrollFocus } from './A11y'
 import { Checkbox } from './Form'
 import { Skeleton } from './Motion'
-import { stickyRows } from './tableSticky'
+import { stickyBranches, stickyRows } from './tableSticky'
 
 export interface TableCell { content: ReactNode; ratio?: number }
 export type TableColumn = string | { label: string; sortable?: boolean }
@@ -45,6 +45,7 @@ function useStuckRows(ref: RefObject<HTMLDivElement | null>, depthKey: string) {
       return
     }
     const depths = depthKey.split(',').map(Number)
+    const branches = stickyBranches(depths)
     // 行の本来の位置と高さ。スクロールでは変わらないので、枠か表の大きさが変わったとき・描き直したときだけ測り直す（スクロールのたびに全行を測らない）
     let geo: { tops: number[]; hs: number[]; head: number } | null = null
     let prev = new Map<HTMLTableRowElement, StuckRow>()
@@ -67,7 +68,7 @@ function useStuckRows(ref: RefObject<HTMLDivElement | null>, depthKey: string) {
         hs.reduce((y, h, i) => ((tops[i] = y), y + h), body.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop)
         geo = { tops, hs, head: head.getBoundingClientRect().height }
       }
-      const list = stickyRows(depths, geo.tops, geo.hs, sc.scrollTop + geo.head, sc.scrollTop)
+      const list = stickyRows(branches, geo.tops, geo.hs, sc.scrollTop + geo.head, sc.scrollTop)
       const last = list.length ? list[list.length - 1].i : -1
       const next = new Map<HTMLTableRowElement, StuckRow>()
       for (const r of list) {

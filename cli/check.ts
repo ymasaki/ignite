@@ -85,6 +85,23 @@ const NARROW_MEDIA = /@media[^{]*\(max-(?:width|height)\s*:[^{]*\{/g
 
 /** コメントを同じ数の改行に置き換える（行番号を保つ） */
 const stripCssComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, (m) => '\n'.repeat(m.split('\n').length - 1))
+// 入れ子の @media では規則の位置が後戻りする。先頭から数え直さず、必要になったときだけ改行位置を記録する。
+function lineNumbers(body: string) {
+  let breaks: number[] | undefined
+  return (offset: number) => {
+    if (!breaks) {
+      breaks = []
+      for (let i = body.indexOf('\n'); i >= 0; i = body.indexOf('\n', i + 1)) breaks.push(i)
+    }
+    let lo = 0, hi = breaks.length
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2)
+      if (breaks[mid] < offset) lo = mid + 1
+      else hi = mid
+    }
+    return lo + 1
+  }
+}
 const okAt = (raw: string[], line: number) => OK.test(raw[line - 1] ?? '')
 
 export function checkCss(file: string, text: string): Problem[] {
@@ -148,6 +165,7 @@ export function checkMedia(file: string, text: string): Problem[] {
 export function checkMediaSpacing(file: string, text: string): Problem[] {
   const out: Problem[] = []
   const body = stripCssComments(text)
+  const lineAt = lineNumbers(body)
   const raw = text.split('\n')
   for (const m of body.matchAll(NARROW_MEDIA)) {
     const open = m.index + m[0].length
@@ -163,7 +181,7 @@ export function checkMediaSpacing(file: string, text: string): Problem[] {
       const bad = [...r[2].matchAll(SPACING)].filter(([, , v]) => /(?<![\w.-])(?!0px)[0-9.]+px/.test(v) && !v.includes('clamp(')).map(([, p]) => p)
       if (!bad.length) continue
       const start = open + r.index + (r[1].length - r[1].trimStart().length)
-      const line = body.slice(0, start).split('\n').length
+      const line = lineAt(start)
       if (okAt(raw, line)) continue
       out.push({ path: file, line, message: `区切りで余白（${[...new Set(bad)].sort().join(' ')}）の値を段で変えない。clamp() でなめらかに変える（組み方が変わって現れる部品なら design-ok で理由を書く）` })
     }
@@ -175,13 +193,15 @@ export function checkMediaSpacing(file: string, text: string): Problem[] {
 export function checkOverride(file: string, text: string, parts: RegExp = DS_PARTS): Problem[] {
   const out: Problem[] = []
   const body = stripCssComments(text)
+  const lineAt = lineNumbers(body)
   const raw = text.split('\n')
   for (const m of body.matchAll(/([^{}@;]+)\{([^{}]*)\}/g)) {
     const [, sel, decl] = m
     const part = sel.match(parts)
+    if (!part) continue
     const props = [...decl.matchAll(LOOK_PROPS)].map((p) => p[1])
-    if (!part || !props.length) continue
-    const line = body.slice(0, m.index + (sel.length - sel.trimStart().length)).split('\n').length
+    if (!props.length) continue
+    const line = lineAt(m.index + sel.length - sel.trimStart().length)
     if (okAt(raw, line)) continue
     out.push({ path: file, line, message: `Ignite の部品（${part[0]}）の見た目（${[...new Set(props)].sort().join(' ')}）を上書きしない。Ignite に修飾を足すかアプリの部品を作る` })
   }
@@ -192,12 +212,13 @@ export function checkOverride(file: string, text: string, parts: RegExp = DS_PAR
 export function checkShellCss(file: string, text: string): Problem[] {
   const out: Problem[] = []
   const body = stripCssComments(text)
+  const lineAt = lineNumbers(body)
   const raw = text.split('\n')
   for (const m of body.matchAll(/([^{}@;]+)\{[^{}]*\}/g)) {
-    const line = body.slice(0, m.index + (m[1].length - m[1].trimStart().length)).split('\n').length
-    if (okAt(raw, line)) continue
     const sel = m[1].split(',').map((s) => s.trim()).find((s) => SHELL_PARTS.test(s))
-    if (sel) out.push({ path: file, line, message: `アプリの枠の部品（${sel}）を CSS で書かない。大きさへの対応は AppShell（sizes・shellLayout）で` })
+    if (!sel) continue
+    const line = lineAt(m.index + m[1].length - m[1].trimStart().length)
+    if (!okAt(raw, line)) out.push({ path: file, line, message: `アプリの枠の部品（${sel}）を CSS で書かない。大きさへの対応は AppShell（sizes・shellLayout）で` })
   }
   return out
 }
@@ -295,16 +316,21 @@ export function checkWords(file: string, text: string, rule: ForbiddenWords): Pr
 const within = (file: string, roots: string[]) => roots.some((r) => file === r || file.startsWith(r.replace(/\/$/, '') + '/'))
 const isTest = (file: string) => /\.(test|spec|audit|perf)\.tsx?$/.test(file) || file.endsWith('.d.ts')
 
-/** added があるとき（コミットされる差分の行番号を返す）、既存の部品の上書きは警告にして、新しく足した行だけを止める */
-export function run(files: Map<string, string>, config: CheckConfig, added?: (file: string) => Set<number>): { problems: Problem[]; warnings: Problem[] } {
+const eligible = (file: string, config: CheckConfig) =>
+  !within(file, config.ignore) && !isTest(file) && /\.(?:css|tsx?)$/.test(file)
+
+export function run(files: Map<string, string>, config: CheckConfig, added?: (file: string) => Set<number>) {
+  const names = [...files.keys()].filter((file) => eligible(file, config)).sort()
+  return checkEntries(readFiles(names, (file) => files.get(file)!), config, added)
+}
+
+/** 入力はパス順。既存の上書きは警告、ステージに追加された行の上書きはエラーにする。 */
+function checkEntries(entries: Iterable<[string, string]>, config: CheckConfig, added?: (file: string) => Set<number>) {
   const problems: Problem[] = []
   const warnings: Problem[] = []
-  for (const file of [...files.keys()].sort()) {
-    if (within(file, config.ignore) || isTest(file)) continue
-    const text = files.get(file)!
+  for (const [file, text] of entries) {
     const css = file.endsWith('.css')
-    const code = /\.tsx?$/.test(file)
-    if (!css && !code) continue
+    const code = !css
     const theme = within(file, config.themes)
     problems.push(...checkMedia(file, text))
     if (css) problems.push(...checkMediaSpacing(file, text))
@@ -313,7 +339,7 @@ export function run(files: Map<string, string>, config: CheckConfig, added?: (fi
     if (css && !config.self) {
       problems.push(...checkShellCss(file, text))
       const found = checkOverride(file, text)
-      const lines = added?.(file)
+      const lines = found.length ? added?.(file) : undefined
       problems.push(...found.filter((p) => lines?.has(p.line) ?? !added))
       if (added) warnings.push(...found.filter((p) => !lines?.has(p.line)))
       if (!theme) warnings.push(...checkOverride(file, text, NEW_PARTS))
@@ -341,30 +367,69 @@ export function loadConfig(root: string): CheckConfig {
   return { ...DEFAULT_CONFIG, ...given }
 }
 
-function walk(root: string, rel: string, out: Map<string, string>) {
+function walk(root: string, rel: string, out: Set<string>) {
   const full = path.join(root, rel)
-  if (!fs.existsSync(full)) return
-  if (fs.statSync(full).isFile()) {
-    out.set(rel, fs.readFileSync(full, 'utf8'))
-    return
-  }
-  for (const name of fs.readdirSync(full)) {
-    if (name !== 'node_modules' && name !== 'dist') walk(root, path.posix.join(rel, name), out)
+  const stat = fs.statSync(full, { throwIfNoEntry: false })
+  if (!stat) return
+  if (stat.isFile()) { out.add(rel); return }
+  for (const entry of fs.readdirSync(full, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === 'dist') continue
+    const name = path.posix.join(rel, entry.name)
+    if (entry.isFile()) out.add(name)
+    else walk(root, name, out)
   }
 }
 
 const git = (root: string, args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
 
-/** コミットされる内容（git の index）を読む。並行して作業中のファイルを巻き込まない */
-function stagedFiles(root: string, config: CheckConfig): Map<string, string> {
-  const out = new Map<string, string>()
-  for (const name of git(root, ['ls-files', '--cached', '--', ...config.source]).split('\n').filter(Boolean)) out.set(name, git(root, ['show', `:./${name}`]))
-  return out
+function* readFiles(names: string[], read: (name: string) => string): Generator<[string, string]> {
+  for (const name of names) yield [name, read(name)]
+}
+
+function stagedObjects(root: string, config: CheckConfig) {
+  const objects = new Map<string, string>()
+  for (const entry of git(root, ['ls-files', '--stage', '-z', '--', ...config.source]).split('\0')) {
+    if (!entry) continue
+    const tab = entry.indexOf('\t')
+    const [, oid, stage] = entry.slice(0, tab).split(' ')
+    const name = entry.slice(tab + 1)
+    if (stage !== '0') throw new Error(`未解決のファイルがあります: ${name}`)
+    objects.set(name, oid)
+  }
+  return objects
+}
+
+/** index のオブジェクトをパス順に読む。通常は1回4 MiBまで、大きなファイルは単独で従来の64 MiBまで読む。 */
+function* stagedFiles(root: string, names: string[], objects: Map<string, string>): Generator<[string, string]> {
+  if (!names.length) return
+  const ids = names.map(name => objects.get(name)!)
+  const sizes = execFileSync('git', ['cat-file', '--batch-check=%(objectsize)'], {
+    cwd: root, input: ids.join('\n') + '\n', encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
+  }).trimEnd().split('\n').map(Number)
+  for (let start = 0; start < names.length;) {
+    let end = start, bytes = 0
+    do {
+      const size = sizes[end]
+      if (!Number.isSafeInteger(size) || size < 0 || size > 64 * 1024 * 1024) throw new Error(`ステージ内容を読み取れません: ${names[end]}`)
+      bytes += size + ids[end].length + 32
+      end++
+    } while (end < names.length && bytes + sizes[end] + ids[end].length + 32 <= 4 * 1024 * 1024)
+    const data = execFileSync('git', ['cat-file', '--batch'], { cwd: root, input: ids.slice(start, end).join('\n') + '\n', maxBuffer: bytes })
+    let offset = 0
+    for (let i = start; i < end; i++) {
+      const newline = data.indexOf(10, offset)
+      if (data.toString('ascii', offset, newline) !== `${ids[i]} blob ${sizes[i]}`) throw new Error(`ステージ内容が一致しません: ${names[i]}`)
+      const next = newline + 1 + sizes[i]
+      yield [names[i], data.toString('utf8', newline + 1, next)]
+      offset = next + 1
+    }
+    start = end
+  }
 }
 
 function addedLines(root: string, file: string): Set<number> {
   const lines = new Set<number>()
-  for (const m of git(root, ['diff', '--cached', '-U0', '--', file]).matchAll(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/gm)) {
+  for (const m of git(root, ['--literal-pathspecs', 'diff', '--cached', '-U0', '--', file]).matchAll(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/gm)) {
     const start = Number(m[1])
     for (let i = 0; i < Number(m[2] ?? 1); i++) lines.add(start + i)
   }
@@ -374,10 +439,13 @@ function addedLines(root: string, file: string): Set<number> {
 export function main(root: string, argv: string[]): number {
   const staged = argv.includes('--staged')
   const config = loadConfig(root)
-  const files = new Map<string, string>()
-  if (staged) stagedFiles(root, config).forEach((v, k) => files.set(k, v))
-  else config.source.forEach((s) => walk(root, s, files))
-  const { problems, warnings } = run(files, config, staged ? (f) => addedLines(root, f) : undefined)
+  const objects = staged ? stagedObjects(root, config) : undefined
+  const paths = new Set<string>()
+  if (!staged) config.source.forEach((source) => walk(root, source, paths))
+  const files = objects ?? paths
+  const names = [...files.keys()].filter((file) => eligible(file, config)).sort()
+  const entries = objects ? stagedFiles(root, names, objects) : readFiles(names, (file) => fs.readFileSync(path.join(root, file), 'utf8'))
+  const { problems, warnings } = checkEntries(entries, config, staged ? (f) => addedLines(root, f) : undefined)
   const html = path.join(root, 'index.html')
   if (!config.self && !staged && fs.existsSync(html)) warnings.push(...checkFontLink('index.html', fs.readFileSync(html, 'utf8')))
   if (warnings.length) {

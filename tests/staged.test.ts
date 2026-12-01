@@ -37,3 +37,27 @@ it.each(cases)('--staged は $subdir から index を読み、テーマ指定 $t
     fs.rmSync(repo, { recursive: true, force: true })
   }
 }, 30_000)
+
+it('日本語と改行を含むパスも index の順序で検査し、除外したファイルも件数に含める', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ignite-index-names-'))
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+  try {
+    const dir = path.join(root, 'src')
+    fs.mkdirSync(dir)
+    const names = ['名.css', 'a\nb.css']
+    for (const name of names) fs.writeFileSync(path.join(dir, name), '.a{color:#fff}')
+    fs.writeFileSync(path.join(dir, 'file.bin'), '画像')
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: root })
+    git('init', '-q')
+    git('add', '--', 'src')
+    for (const name of names) fs.writeFileSync(path.join(dir, name), '.a{color:var(--ink)}')
+    expect(main(root, ['--staged'])).toBe(1)
+    expect(log.mock.calls.slice(0, 2).map(([msg]) => msg.split(':')[0])).toEqual(['src/a\nb.css', 'src/名.css'])
+    git('add', '--', 'src')
+    expect(main(root, ['--staged'])).toBe(0)
+    expect(log).toHaveBeenLastCalledWith('[ignite] OK（3 ファイル）')
+  } finally {
+    log.mockRestore()
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+}, 30_000)
