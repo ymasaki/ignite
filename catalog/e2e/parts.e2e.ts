@@ -3172,3 +3172,71 @@ test('フローティングラベル: 入力開始と値保持で枠内上段へ
   expect(await areaBox.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none')
   expect(await mailLabel.evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration))).toBeLessThan(0.01)
 })
+
+test('NotificationBell: 通知到着で揺れと波紋が再生され、動きを減らす・強制カラーに対応する', async ({ page }) => {
+  await open(page, 'feedback')
+  const spec = page.locator('[data-spec="bell"]')
+  await spec.scrollIntoViewIfNeeded()
+
+  const stdBtn = spec.locator('.bell-btn').first()
+  const stdIcon = stdBtn.locator('.bell-icon')
+  const standaloneIcon = spec.getByRole('button', { name: '通知を鳴らす' }).locator('.bell-icon')
+
+  // 初期状態では鳴らず、バッジは 2、読み上げ名は「通知 2件」
+  await expect(stdIcon).not.toHaveClass(/ringing/)
+  await expect(stdBtn.locator('.bell-count')).toHaveText('2')
+  await expect(stdBtn).toHaveAttribute('aria-label', '通知 2件')
+
+  // 通知を届けると 1 回揺れ、途中時刻で回転が付き、終了後に ringing が外れる
+  await spec.getByRole('button', { name: '通知を届ける' }).click()
+  await expect(stdIcon).toHaveClass(/ringing/)
+  await expect(stdBtn).toHaveAttribute('aria-label', '通知 3件')
+  await expect(stdBtn.locator('.bell-count')).toHaveText('3')
+
+  const swing = stdIcon.locator('.bell-swing')
+  const rotated = await swing.evaluate((el) => {
+    const anims = el.getAnimations()
+    const a = anims.find((x) => (x as CSSAnimation).animationName === 'bellSwing')
+    if (!a) return { found: false, transform: 'none' }
+    a.pause()
+    a.currentTime = 90
+    const transform = getComputedStyle(el).transform
+    a.play()
+    return { found: true, transform }
+  })
+  expect(rotated.found).toBe(true)
+  expect(rotated.transform).not.toBe('none')
+  await expect(stdIcon).not.toHaveClass(/ringing/, { timeout: 3000 })
+
+  // アイコンだけの BellIcon も通知を鳴らすで 1 回鳴る
+  await spec.getByRole('button', { name: '通知を鳴らす' }).click()
+  await expect(standaloneIcon).toHaveClass(/ringing/)
+  await expect(standaloneIcon).not.toHaveClass(/ringing/, { timeout: 3000 })
+
+  // 既読にしても鳴らず、バッジが消えてラベルが「通知」に戻る
+  await spec.getByRole('button', { name: '既読にする' }).click()
+  await expect(stdIcon).not.toHaveClass(/ringing/)
+  await expect(stdBtn.locator('.bell-count')).toHaveCount(0)
+  await expect(stdBtn).toHaveAttribute('aria-label', '通知')
+
+  // 端末の reducedMotion: reduce では鳴らず、件数とラベルだけ更新される
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await spec.getByRole('button', { name: '通知を届ける' }).click()
+  await expect(stdIcon).not.toHaveClass(/ringing/)
+  await expect(stdBtn).toHaveAttribute('aria-label', '通知 1件')
+
+  // 設定の「動きを減らす」（data-motion="reduce"）でも鳴らない
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.evaluate(() => {
+    const root = document.documentElement
+    root.dataset.assist = JSON.stringify({ ...JSON.parse(root.dataset.assist || '{}'), motion: 'reduce' })
+    root.dataset.motion = 'reduce'
+  })
+  await spec.getByRole('button', { name: '通知を届ける' }).click()
+  await expect(stdIcon).not.toHaveClass(/ringing/)
+  await expect(stdBtn).toHaveAttribute('aria-label', '通知 2件')
+
+  // 強制カラー（active）でバッジの forced-color-adjust が none になる
+  await page.emulateMedia({ forcedColors: 'active' })
+  await expect.poll(() => stdBtn.locator('.bell-count').evaluate((el) => getComputedStyle(el).forcedColorAdjust)).toBe('none')
+})

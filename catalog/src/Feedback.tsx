@@ -1,7 +1,27 @@
 import { IconArchive, IconTrash } from '@tabler/icons-react'
-import { Button, ConfirmDialog, DangerRow, DangerZone, Dialog, EmptyState, FormField, LinkButton, Notice, PasswordField, ProgressBar, Prose, Select, Spinner, TextField, toast } from '@ymasaki/ignite'
+import { BellIcon, Button, ConfirmDialog, DangerRow, DangerZone, Dialog, EmptyState, FormField, LinkButton, Notice, NotificationBell, PasswordField, ProgressBar, Prose, Select, Spinner, TextField, toast } from '@ymasaki/ignite'
 import { useState } from 'react'
 import { Case, Cases, Page, Spec } from './kit'
+
+function BellDemo() {
+  const [count, setCount] = useState(2)
+  const [unread, setUnread] = useState(false)
+  const [ring, setRing] = useState(0)
+  return (
+    <div className="cat-stack">
+      <Cases>
+        <Case label="標準"><NotificationBell count={count} ringKey={ring || undefined} onClick={() => setCount(0)} /></Case>
+        <Case label="ヘッダー"><NotificationBell size="lg" count={count} ringKey={ring || undefined} onClick={() => setCount(0)} /></Case>
+        <Case label="未読の点"><NotificationBell unread={unread} onClick={() => setUnread(false)} /></Case>
+        <Case label="アイコンだけ"><Button icon={<BellIcon ringKey={ring || undefined} />} onClick={() => setRing((n) => n + 1)}>通知を鳴らす</Button></Case>
+      </Cases>
+      <div className="cat-row">
+        <Button onClick={() => { setCount((n) => n + 1); setUnread(true); setRing((n) => n + 1) }}>通知を届ける</Button>
+        <Button onClick={() => { setCount(0); setUnread(false) }}>既読にする</Button>
+      </div>
+    </div>
+  )
+}
 
 export function FeedbackPage({ target }: { target?: string | null }) {
   const p = 'feedback'
@@ -36,6 +56,7 @@ export function FeedbackPage({ target }: { target?: string | null }) {
           <Notice tone="info">新しい版があります</Notice>
         </div>
       </Spec>
+      <Spec page={p} id="bell"><BellDemo /></Spec>
       <Spec page={p} id="progress">
         <Cases>
           <Case label="小"><Spinner /></Case>

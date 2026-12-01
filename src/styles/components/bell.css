@@ -1,0 +1,77 @@
+/* 通知ベルのアイコンとボタン（ui/NotificationBell.tsx） */
+.bell-btn{position:relative}
+.bell-icon{display:block;flex:none;overflow:visible;pointer-events:none}
+
+/* 上部のリングを軸に減衰振動させ、舌の遅れ揺れと音の波紋を重ねる */
+.bell-swing{transform-box:view-box;transform-origin:12px 4px}
+.bell-clapper{transform-box:view-box;transform-origin:12px 17px}
+.bell-wave{opacity:0;transform-box:view-box;transform-origin:12px 6px}
+
+.bell-icon.ringing .bell-swing{animation:bellSwing .8s ease-in-out}
+.bell-icon.ringing .bell-clapper{animation:bellClapper .8s ease-in-out}
+.bell-icon.ringing .bell-wave-l{animation:bellWaveL .8s ease-out}
+.bell-icon.ringing .bell-wave-r{animation:bellWaveR .8s ease-out}
+
+@keyframes bellSwing{
+  0%{transform:rotate(0deg)}
+  11%{transform:rotate(16deg)}
+  24%{transform:rotate(-14deg)}
+  38%{transform:rotate(11deg)}
+  52%{transform:rotate(-8deg)}
+  66%{transform:rotate(4.5deg)}
+  80%{transform:rotate(-2deg)}
+  92%{transform:rotate(.8deg)}
+  100%{transform:rotate(0deg)}
+}
+@keyframes bellClapper{
+  0%{transform:translateX(0)}
+  11%{transform:translateX(.8px)}
+  17%{transform:translateX(-1.4px)}
+  30%{transform:translateX(1.3px)}
+  44%{transform:translateX(-1px)}
+  58%{transform:translateX(.7px)}
+  72%{transform:translateX(-.35px)}
+  86%{transform:translateX(.15px)}
+  100%{transform:translateX(0)}
+}
+@keyframes bellWaveL{
+  0%,6%{opacity:0;transform:translate(1.5px,0) scale(.8)}
+  18%{opacity:1;transform:translate(0,0) scale(1)}
+  42%,100%{opacity:0;transform:translate(-1.8px,-.6px) scale(1.12)}
+}
+@keyframes bellWaveR{
+  0%,18%{opacity:0;transform:translate(-1.5px,0) scale(.8)}
+  30%{opacity:1;transform:translate(0,0) scale(1)}
+  56%,100%{opacity:0;transform:translate(1.8px,-.6px) scale(1.12)}
+}
+
+/* 未読件数バッジと未読ドット（ボタン内の補助印のため、押せる要素の背景と区別する輪郭を添える） */
+.bell-count{position:absolute;top:-5px;right:-5px;display:inline-flex;align-items:center;justify-content:center;min-width:16px;padding:0 4px;border-radius:99px;background:var(--solid);color:var(--on-solid);box-shadow:0 0 0 2px var(--panel);font-size:var(--fs-11);font-weight:700;line-height:1.45;white-space:nowrap;pointer-events:none}
+.bell-btn.lg .bell-count{top:-4px;right:-4px}
+.bell-dot{position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:var(--solid);box-shadow:0 0 0 2px var(--panel);pointer-events:none}
+.bell-btn.lg .bell-dot{top:7px;right:7px}
+
+.bell-count.pop,.bell-dot.pop{animation:bellBadgePop .36s var(--ease-spring)}
+@keyframes bellBadgePop{
+  0%{scale:.7}
+  55%{scale:1.15}
+  100%{scale:1}
+}
+
+@media (prefers-reduced-motion: reduce){
+  .bell-icon.ringing .bell-swing,.bell-icon.ringing .bell-clapper,.bell-icon.ringing .bell-wave-l,.bell-icon.ringing .bell-wave-r,.bell-count.pop,.bell-dot.pop{animation:none}
+  .bell-wave{opacity:0}
+}
+:root[data-motion="reduce"] .bell-icon.ringing .bell-swing,
+:root[data-motion="reduce"] .bell-icon.ringing .bell-clapper,
+:root[data-motion="reduce"] .bell-icon.ringing .bell-wave-l,
+:root[data-motion="reduce"] .bell-icon.ringing .bell-wave-r,
+:root[data-motion="reduce"] .bell-count.pop,
+:root[data-motion="reduce"] .bell-dot.pop{animation:none}
+:root[data-motion="reduce"] .bell-wave{opacity:0}
+
+/* 強制カラー（DESIGN.md 12 章）: 影が消えてもバッジ・ドットをボタンと区別する */
+@media (forced-colors: active){
+  .bell-count{forced-color-adjust:none;background:Highlight;color:HighlightText;box-shadow:none;outline:1px solid Canvas}
+  .bell-dot{forced-color-adjust:none;background:Highlight;box-shadow:none;outline:1px solid Canvas}
+}

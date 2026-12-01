@@ -115,6 +115,7 @@ export const PAGES: PageDef[] = [
   { key: 'feedback', label: '知らせと確認', group: '部品', icon: icon(IconBell), specs: [
     { id: 'toast', title: '操作の結果', parts: ['toast'] },
     { id: 'notice', title: '画面の知らせ', parts: ['Notice'] },
+    { id: 'bell', title: '通知のベル', parts: ['NotificationBell', 'BellIcon'] },
     { id: 'progress', title: '進み具合', parts: ['Spinner', 'ProgressBar'] },
     { id: 'dialog', title: '確認の窓', parts: ['Dialog', 'ConfirmDialog'] },
     { id: 'danger', title: '危険な操作', parts: ['DangerZone', 'DangerRow'] },
