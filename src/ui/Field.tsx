@@ -31,8 +31,8 @@ export function FormField({ label, hint, error, required = false, group = false,
   const hintId = `${id}-hint`
   const errorId = `${id}-error`
   const describedBy = [hint ? hintId : '', error ? errorId : ''].filter(Boolean).join(' ') || undefined
-  const childFloating = isValidElement<{ floating?: boolean }>(children) && !!children.props.floating
-  const isFloating = !group && (floating ?? childFloating)
+  const childFloating = isValidElement<{ floating?: boolean }>(children) && children.props.floating === true
+  const isFloating = !group && !!label && (floating ?? childFloating)
   return (
     <div className="form-field">
       {!isFloating && (

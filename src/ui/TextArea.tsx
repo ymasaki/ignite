@@ -19,7 +19,7 @@ export function TextArea({ value, onChange, label, placeholder, maxLength, rows 
   const f = useField(label)
   const ownId = useId()
   const areaRef = useRef<HTMLTextAreaElement>(null)
-  const isFloating = !!(floating ?? f.floating) && !!f.label
+  const isFloating = (f.floating ?? !!floating) && !!f.label
   const inputId = f.id ?? (isFloating ? ownId : undefined)
   if (!isFloating) {
     return <textarea className="field area" aria-label={f.label} {...fieldProps(f)} placeholder={placeholder} maxLength={maxLength} rows={rows} disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)} />
@@ -40,7 +40,7 @@ export function TextArea({ value, onChange, label, placeholder, maxLength, rows 
 export function TextField({ value, onChange, label, placeholder, maxLength, disabled = false, secret = false, floating, type = 'text', autoComplete, name, autoCapitalize }: { value: string; onChange: (v: string) => void; label?: string; placeholder?: string; maxLength?: number; disabled?: boolean; secret?: boolean; floating?: boolean; type?: 'text' | 'email' | 'tel' | 'url' } & Pick<InputHTMLAttributes<HTMLInputElement>, 'autoComplete' | 'name' | 'autoCapitalize'>) {
   const f = useField(label)
   const ownId = useId()
-  const isFloating = !!(floating ?? f.floating) && !!f.label
+  const isFloating = (f.floating ?? !!floating) && !!f.label
   const inputId = f.id ?? (isFloating ? ownId : undefined)
   if (!isFloating) {
     return <input className="field wide" type={secret ? 'password' : type} autoComplete={autoComplete ?? (secret ? 'new-password' : undefined)} name={name} autoCapitalize={autoCapitalize} aria-label={f.label} {...fieldProps(f)} placeholder={placeholder} maxLength={maxLength} disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)} />
@@ -61,7 +61,7 @@ export function TextField({ value, onChange, label, placeholder, maxLength, disa
 export function PasswordField({ value, onChange, label, placeholder, autoComplete = 'current-password', name, maxLength, disabled = false, floating }: { value: string; onChange: (v: string) => void; label?: string; placeholder?: string; autoComplete?: 'current-password' | 'new-password'; name?: string; maxLength?: number; disabled?: boolean; floating?: boolean }) {
   const f = useField(label)
   const ownId = useId()
-  const isFloating = !!(floating ?? f.floating) && !!f.label
+  const isFloating = (f.floating ?? !!floating) && !!f.label
   const inputId = f.id ?? (isFloating ? ownId : undefined)
   const [shown, setShown] = useState(false)
   const input = useRef<HTMLInputElement>(null)

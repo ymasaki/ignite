@@ -80,6 +80,47 @@ it('フローティングラベルは見出しを枠内に結び、単独・Form
     expect(document.querySelector('label')).toBeNull();
     render(<FormField label="通知" group floating><span/></FormField>);
     expect(el('.ff-head .ff-label').textContent).toBe('通知');
+
+    // 親と子の指定が異なる場合や Fragment・group 越しでも、枠内は親の判定に統一して消失や二重ラベルを防ぐ
+    render(<FormField label="親優先" required floating><TextField floating={false} value="" onChange={change}/></FormField>);
+    expect(document.querySelector('.ff-head')).toBeNull();
+    expect(document.querySelectorAll('label.fl-label')).toHaveLength(1);
+    expect(el('.fl-label .fl-label-t').textContent).toBe('親優先');
+    expect(el('.fl-label .ff-req').getAttribute('aria-hidden')).toBe('true');
+    expect(el('input').getAttribute('aria-label')).toBeNull();
+
+    render(<FormField label="親オフ" floating={false}><TextField floating value="x" onChange={change}/></FormField>);
+    expect(el('.ff-head .ff-label').textContent).toBe('親オフ');
+    expect(document.querySelector('.fl-field')).toBeNull();
+    expect(document.querySelectorAll('label')).toHaveLength(1);
+
+    render(<FormField label="親オフ鍵" floating={false}><PasswordField floating value="x" onChange={change}/></FormField>);
+    expect(document.querySelector('.fl-field')).toBeNull();
+    expect(document.querySelectorAll('label')).toHaveLength(1);
+
+    render(<FormField label="親オフ複数" floating={false}><TextArea floating value="x" onChange={change}/></FormField>);
+    expect(document.querySelector('.fl-field')).toBeNull();
+    expect(document.querySelectorAll('label')).toHaveLength(1);
+
+    render(<FormField label="グループ" group><TextField floating value="x" onChange={change}/></FormField>);
+    expect(el('.ff-head .ff-label').textContent).toBe('グループ');
+    expect(document.querySelector('.fl-field')).toBeNull();
+    expect(document.querySelector('label.fl-label')).toBeNull();
+
+    render(<FormField label="グループ2" group floating><TextField floating value="x" onChange={change}/></FormField>);
+    expect(el('.ff-head .ff-label').textContent).toBe('グループ2');
+    expect(document.querySelector('.fl-field')).toBeNull();
+    expect(document.querySelector('label.fl-label')).toBeNull();
+
+    render(<FormField label="包み"><><TextField floating value="x" onChange={change}/></></FormField>);
+    expect(el('.ff-head .ff-label').textContent).toBe('包み');
+    expect(document.querySelector('.fl-field')).toBeNull();
+    expect(document.querySelectorAll('label')).toHaveLength(1);
+
+    render(<FormField label="親ラップ" floating><div><TextField value="" onChange={change}/></div></FormField>);
+    expect(document.querySelector('.ff-head')).toBeNull();
+    expect(document.querySelectorAll('label.fl-label')).toHaveLength(1);
+    expect(el('.fl-label .fl-label-t').textContent).toBe('親ラップ');
 });
 it('パスワードの表示を切り替え、フォーム送信で伏せ直す', () => {
     const change = vi.fn();

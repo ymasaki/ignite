@@ -128,7 +128,7 @@
 .fl-field:is(.filled,:has(> .field:focus),:has(> .field:autofill),:has(> .field:-webkit-autofill)) > .fl-label{top:7px;translate:0 0;font-size:var(--fs-11);font-weight:600;color:var(--ink-2)}
 .fl-field:has(> .field:focus) > .fl-label{color:var(--pri-ink)}
 .fl-field:has(> .field[aria-invalid="true"]) > .fl-label,.fl-field.invalid > .fl-label{color:var(--danger)}
-.fl-field:has(> .field:disabled) > .fl-label{opacity:.45}
+.fl-field:not(.fl-area):has(> .field:disabled) > .fl-label{opacity:.45}
 @media (pointer:coarse){
   .fl-label{font-size:var(--fs-16)}
   .fl-field:is(.filled,:has(> .field:focus),:has(> .field:autofill),:has(> .field:-webkit-autofill)) > .fl-label{font-size:var(--fs-11)}
@@ -144,8 +144,6 @@
 .fl-field.fl-area > .field.area{min-height:64px;padding:0 var(--field-pr,12px) 8px var(--field-pl,12px);border:0;border-radius:0 0 10px 10px;background:transparent;box-shadow:none}
 .fl-field.fl-area > .field.area:focus{outline:none;box-shadow:none}
 .fl-field.fl-area > .field.area:disabled{opacity:1}
-.fl-field.fl-area > .fl-label{top:14px;translate:0 0;pointer-events:auto;cursor:text}
-.fl-field.fl-area:is(.filled,:has(> .field:focus),:has(> .field:autofill),:has(> .field:-webkit-autofill)) > .fl-label{top:7px;translate:0 0}
 @media (forced-colors: active){
   .fl-field.fl-area:has(> .field:focus){outline:2px solid Highlight;outline-offset:1px}
   .fl-field.fl-area > .field.area:focus{outline:none}

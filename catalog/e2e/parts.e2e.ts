@@ -3106,13 +3106,17 @@ test('フローティングラベル: 入力開始と値保持で枠内上段へ
   const [pwLabelRect, pwToggleRect] = await Promise.all([pwLabel.boundingBox(), pwToggle.boundingBox()])
   expect(pwLabelRect!.x + pwLabelRect!.width).toBeLessThanOrEqual(pwToggleRect!.x + 0.5)
 
-  // TextArea: スクロールしても本文とラベルが重ならない
+  // TextArea: 未入力時は外枠の縦中央に収まり、クリックで上段へ移り、スクロールでも本文と重ならず、空に戻すと中央へ戻る
   const areaBox = spec.locator('.fl-field.fl-area')
   const area = areaBox.getByRole('textbox', { name: '自己紹介' })
   const areaLabel = areaBox.locator('.fl-label')
-  await spec.getByText('自己紹介', { exact: true }).click()
+  await expect(areaLabel).toHaveCSS('font-size', '13px')
+  const [areaBoxBefore, areaLabelBefore] = await Promise.all([areaBox.boundingBox(), areaLabel.boundingBox()])
+  expect(Math.abs((areaLabelBefore!.y + areaLabelBefore!.height / 2) - (areaBoxBefore!.y + areaBoxBefore!.height / 2))).toBeLessThan(2)
+  await page.mouse.click(areaLabelBefore!.x + 16, areaLabelBefore!.y + areaLabelBefore!.height / 2)
   await expect(area).toBeFocused()
   await expect(areaLabel).toHaveCSS('font-size', '11px')
+  await expect.poll(() => areaLabel.evaluate((el) => parseFloat(getComputedStyle(el).top))).toBeLessThan(10)
   await area.fill('1行目\n2行目\n3行目\n4行目\n5行目\n6行目')
   await area.evaluate((el) => { el.scrollTop = el.scrollHeight })
   const areaMetrics = await areaBox.evaluate((el) => ({
@@ -3120,6 +3124,20 @@ test('フローティングラベル: 入力開始と値保持で枠内上段へ
     areaTop: el.querySelector('textarea')!.getBoundingClientRect().top,
   }))
   expect(areaMetrics.areaTop).toBeGreaterThanOrEqual(areaMetrics.labelBottom - 0.5)
+  // 上段へ移ったラベル帯を押しても外枠のクリック転送で textarea に再フォーカスする
+  await area.blur()
+  const areaLabelFloated = await areaLabel.boundingBox()
+  await page.mouse.click(areaLabelFloated!.x + 16, areaLabelFloated!.y + areaLabelFloated!.height / 2)
+  await expect(area).toBeFocused()
+  // 入力を空にしてフォーカスを外すと中央へ戻る
+  await area.fill('')
+  await area.blur()
+  await expect(areaBox).not.toHaveClass(/filled/)
+  await expect(areaLabel).toHaveCSS('font-size', '13px')
+  await expect.poll(async () => {
+    const [b, l] = await Promise.all([areaBox.boundingBox(), areaLabel.boundingBox()])
+    return Math.abs((l!.y + l!.height / 2) - (b!.y + b!.height / 2))
+  }).toBeLessThan(2)
 
   // FormField エラー連携: aria-invalid・補足とラベルの色が変わる
   await spec.getByRole('button', { name: 'エラーを確かめる' }).click()
@@ -3138,6 +3156,7 @@ test('フローティングラベル: 入力開始と値保持で枠内上段へ
   // 文字サイズ特大でも上段ラベルと入力文字位置が重ならない
   const nickBox = spec.locator('.fl-field', { hasText: '表示名' })
   await page.evaluate(() => { document.documentElement.dataset.text = 'larger' })
+  await expect(nickBox.locator('.fl-label')).toHaveCSS('font-size', '13.75px')
   const largeMetrics = await nickBox.evaluate((el) => {
     const lr = el.querySelector('.fl-label')!.getBoundingClientRect()
     const inp = el.querySelector('input')!
