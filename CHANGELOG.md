@@ -4,6 +4,12 @@
 
 採用アプリは `npx ignite upgrade ./vendor/次の版.tgz`（[採用手順](docs/adopting.md#更新を取り込む)）でこの内容を確かめて取り込む。形式は [docs/releasing.md](docs/releasing.md)。
 
+## 1.41.1（2026-12-02）
+
+### 変更
+
+- 開発と検証に使う外部パッケージを更新した（ESLint 10.16.0、`eslint-plugin-sonarjs` 4.2.3、`@typescript-eslint/parser` 8.74.0、Vite 8.4.0、Vitest 5.1.2、`@playwright/test` 1.65.2、`@axe-core/playwright` 4.14.1、`@tabler/icons-react` 3.55.0、`@types/node` 26.6.11、`@types/react` 19.3.3、および `cross-spawn` 7.1.2 など連動する依存）。あわせて GitHub Pages のカタログビルド環境を Node.js 26 に、CLI と監査のビルド出力対象を Node.js 22 へ更新した。採用アプリの対応は要らない。
+
 ## 1.41.0（2026-12-02）
 
 ### 変更

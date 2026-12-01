@@ -35,7 +35,7 @@ export function analyzeText(file, text) {
   const functions = []
   const suppressions = new Set()
   let codeLines = 0
-  // 固定版 SonarJS 4.2.2 S3776 は :function:exit 内で同期的に当該関数を報告する。
+  // 固定バージョン SonarJS 4.2.3 S3776 は :function:exit 内で同期的に当該関数を報告する。
   // 診断位置や英語メッセージを解析せず、元 visitor 実行中の関数へ数値を直接結び付ける。
   const base = sonar.rules['cognitive-complexity']
   const rule = {
