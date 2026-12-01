@@ -3240,3 +3240,334 @@ test('NotificationBell: 通知到着で揺れと波紋が再生され、動き�
   await page.emulateMedia({ forcedColors: 'active' })
   await expect.poll(() => stdBtn.locator('.bell-count').evaluate((el) => getComputedStyle(el).forcedColorAdjust)).toBe('none')
 })
+
+test('テキスト入力欄: エラー時に左右へシェイクし、動きを減らす設定では揺れない', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await open(page, 'forms')
+
+  const name = page.getByRole('textbox', { name: '名前' })
+  expect(await name.evaluate((el) => getComputedStyle(el).animationName)).toBe('none')
+
+  await page.getByRole('button', { name: '保存する' }).click()
+  await expect(name).toHaveAttribute('aria-invalid', 'true')
+
+  const meta = await name.evaluate((el) => {
+    const cs = getComputedStyle(el)
+    return { name: cs.animationName, dur: cs.animationDuration, count: cs.animationIterationCount }
+  })
+  expect(meta).toEqual({ name: 'fieldShake', dur: '0.36s', count: '1' })
+
+  const positions = await name.evaluate((el) => {
+    const anim = el.getAnimations().find((a) => (a as CSSAnimation).animationName === 'fieldShake')
+    if (!anim) throw new Error('fieldShake animation not found')
+    anim.pause()
+    const at = (ms: number) => {
+      anim.currentTime = ms
+      return el.getBoundingClientRect().left
+    }
+    return { left: at(72), right: at(144), rest: at(360) }
+  })
+  expect(positions.left).toBeLessThan(positions.rest - 2)
+  expect(positions.right).toBeGreaterThan(positions.rest + 2)
+
+  // エラーが消えるとアニメーション定義が外れる
+  await name.fill('佐藤 葵')
+  await expect(name).not.toHaveAttribute('aria-invalid', 'true')
+  expect(await name.evaluate((el) => getComputedStyle(el).animationName)).toBe('none')
+
+  // OS の「視差効果を減らす」が有効ならエラー時も揺れない
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await name.fill('')
+  await expect(name).toHaveAttribute('aria-invalid', 'true')
+  expect(await name.evaluate((el) => ({
+    name: getComputedStyle(el).animationName,
+    running: el.getAnimations().some((a) => (a as CSSAnimation).animationName === 'fieldShake'),
+  }))).toEqual({ name: 'none', running: false })
+
+  // アプリの補助設定 data-motion="reduce" でも揺れない
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await name.fill('佐藤 葵')
+  await page.evaluate(() => {
+    const root = document.documentElement
+    root.dataset.assist = JSON.stringify({ ...JSON.parse(root.dataset.assist || '{}'), motion: 'reduce' })
+    root.dataset.motion = 'reduce'
+  })
+  await name.fill('')
+  await expect(name).toHaveAttribute('aria-invalid', 'true')
+  expect(await name.evaluate((el) => ({
+    name: getComputedStyle(el).animationName,
+    running: el.getAnimations().some((a) => (a as CSSAnimation).animationName === 'fieldShake'),
+  }))).toEqual({ name: 'none', running: false })
+
+  // 非テキスト部品（Select・DatePicker・Switch）はエラー時でもシェイクしない
+  await page.evaluate(() => { delete document.documentElement.dataset.motion })
+  for (const locator of [
+    page.getByRole('button', { name: /^担当/ }),
+    page.getByRole('button', { name: /^開始日/ }),
+    page.getByRole('switch', { name: '同意' }),
+  ]) {
+    await expect(locator).toHaveAttribute('aria-invalid', 'true')
+    expect(await locator.evaluate((el) => getComputedStyle(el).animationName)).toBe('none')
+  }
+
+  // ログイン画面の TextField・PasswordField：PasswordField は表示切替ボタンごと一体で揺れる
+  await open(page, 'login')
+  await page.getByRole('button', { name: 'ログインする' }).click()
+  const email = page.getByRole('textbox', { name: 'メールアドレス' })
+  const password = page.getByRole('textbox', { name: 'パスワード' })
+  await expect(email).toHaveAttribute('aria-invalid', 'true')
+  await expect(password).toHaveAttribute('aria-invalid', 'true')
+  expect(await email.evaluate((el) => getComputedStyle(el).animationName)).toBe('fieldShake')
+
+  const pwCheck = await password.evaluate((el) => {
+    const wrap = el.closest('.pw-field') as HTMLElement
+    const toggle = wrap.querySelector('.pw-toggle') as HTMLElement
+    const anim = wrap.getAnimations().find((a) => (a as CSSAnimation).animationName === 'fieldShake')
+    if (!anim) throw new Error('PasswordField fieldShake animation not found')
+    anim.pause()
+    const measure = (ms: number) => {
+      anim.currentTime = ms
+      const ir = el.getBoundingClientRect()
+      const tr = toggle.getBoundingClientRect()
+      return { left: ir.left, gap: ir.right - tr.right }
+    }
+    const at72 = measure(72)
+    const at360 = measure(360)
+    return {
+      wrapAnim: getComputedStyle(wrap).animationName,
+      inputAnim: getComputedStyle(el).animationName,
+      dx: at72.left - at360.left,
+      gapDiff: Math.abs(at72.gap - at360.gap),
+    }
+  })
+  expect(pwCheck.wrapAnim).toBe('fieldShake')
+  expect(pwCheck.inputAnim).toBe('none')
+  expect(pwCheck.dx).toBeLessThan(-2)
+  expect(pwCheck.gapDiff).toBeLessThan(0.5)
+})
+
+test('複合入力欄・確認コード: エラー時に部品一式で左右へシェイクする', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await open(page, 'forms')
+
+  // TextArea
+  const memo = page.getByRole('textbox', { name: 'メモ' })
+  const memoCheck = await memo.evaluate((el) => {
+    el.setAttribute('aria-invalid', 'true')
+    const anim = el.getAnimations().find((a) => (a as CSSAnimation).animationName === 'fieldShake')
+    if (!anim) throw new Error('TextArea fieldShake not found')
+    anim.pause()
+    const at = (ms: number) => { anim.currentTime = ms; return el.getBoundingClientRect().left }
+    return { anim: getComputedStyle(el).animationName, left: at(72), right: at(144), rest: at(360) }
+  })
+  expect(memoCheck.anim).toBe('fieldShake')
+  expect(memoCheck.left).toBeLessThan(memoCheck.rest - 2)
+  expect(memoCheck.right).toBeGreaterThan(memoCheck.rest + 2)
+
+  // NumberField（枠・増減ボタンごと一体で揺れ、中の input は二重に揺れない）
+  const count = page.getByRole('spinbutton', { name: '人数' })
+  const nfCheck = await count.evaluate((el) => {
+    el.setAttribute('aria-invalid', 'true')
+    const box = el.closest('.nf-box') as HTMLElement
+    const btn = box.querySelector('.nf-btn') as HTMLElement
+    const anim = box.getAnimations().find((a) => (a as CSSAnimation).animationName === 'fieldShake')
+    if (!anim) throw new Error('NumberField fieldShake not found')
+    anim.pause()
+    const measure = (ms: number) => {
+      anim.currentTime = ms
+      const ir = el.getBoundingClientRect()
+      const br = btn.getBoundingClientRect()
+      return { left: ir.left, gap: ir.right - br.right }
+    }
+    const at72 = measure(72)
+    const at360 = measure(360)
+    return {
+      boxAnim: getComputedStyle(box).animationName,
+      inputAnim: getComputedStyle(el).animationName,
+      dx: at72.left - at360.left,
+      gapDiff: Math.abs(at72.gap - at360.gap),
+    }
+  })
+  expect(nfCheck.boxAnim).toBe('fieldShake')
+  expect(nfCheck.inputAnim).toBe('none')
+  expect(nfCheck.dx).toBeLessThan(-2)
+  expect(nfCheck.gapDiff).toBeLessThan(0.5)
+
+  // Combobox（入力欄と右端矢印 .combo-chev が同時に揺れ、外枠 .combo は揺れない）
+  const combo = page.getByRole('combobox', { name: '拠点' })
+  const comboCheck = await combo.evaluate((el) => {
+    el.setAttribute('aria-invalid', 'true')
+    const wrap = el.closest('.combo') as HTMLElement
+    const chev = wrap.querySelector('.combo-chev') as HTMLElement
+    const inputAnim = el.getAnimations().find((a) => (a as CSSAnimation).animationName === 'fieldShake')
+    const chevAnim = chev.getAnimations().find((a) => (a as CSSAnimation).animationName === 'fieldShake')
+    if (!inputAnim || !chevAnim) throw new Error('Combobox fieldShake not found')
+    inputAnim.pause()
+    chevAnim.pause()
+    const measure = (ms: number) => {
+      inputAnim.currentTime = ms
+      chevAnim.currentTime = ms
+      const ir = el.getBoundingClientRect()
+      const cr = chev.getBoundingClientRect()
+      return { left: ir.left, chevLeft: cr.left, gap: ir.right - cr.right }
+    }
+    const at72 = measure(72)
+    const at360 = measure(360)
+    return {
+      wrapAnim: getComputedStyle(wrap).animationName,
+      inputAnim: getComputedStyle(el).animationName,
+      chevAnim: getComputedStyle(chev).animationName,
+      dx: at72.left - at360.left,
+      chevDx: at72.chevLeft - at360.chevLeft,
+      gapDiff: Math.abs(at72.gap - at360.gap),
+    }
+  })
+  expect(comboCheck.wrapAnim).toBe('none')
+  expect(comboCheck.inputAnim).toBe('fieldShake')
+  expect(comboCheck.chevAnim).toBe('fieldShake')
+  expect(comboCheck.dx).toBeLessThan(-2)
+  expect(comboCheck.chevDx).toBeLessThan(-2)
+  expect(comboCheck.gapDiff).toBeLessThan(0.5)
+
+  // フローティングラベル付き入力欄（TextField・PasswordField・TextArea）：外枠・ラベル・ボタンごと一体で揺れ、二重アニメせず、動きを減らす設定で止まる
+  const floatSpec = page.locator('[data-spec="floating"]')
+  await floatSpec.scrollIntoViewIfNeeded()
+  const floatMail = floatSpec.getByRole('textbox', { name: 'メールアドレス' })
+  await floatSpec.getByRole('button', { name: 'エラーを確かめる' }).click()
+  await expect(floatMail).toHaveAttribute('aria-invalid', 'true')
+  const floatMailCheck = await floatMail.evaluate((el) => {
+    const wrap = el.closest('.fl-field') as HTMLElement
+    const label = wrap.querySelector('.fl-label') as HTMLElement
+    const anim = wrap.getAnimations().find((a) => (a as CSSAnimation).animationName === 'fieldShake')
+    if (!anim) throw new Error('Floating TextField fieldShake not found')
+    anim.pause()
+    const measure = (ms: number) => {
+      anim.currentTime = ms
+      const ir = el.getBoundingClientRect()
+      const lr = label.getBoundingClientRect()
+      return { left: ir.left, gap: ir.left - lr.left }
+    }
+    const at72 = measure(72)
+    const at360 = measure(360)
+    return {
+      wrapAnim: getComputedStyle(wrap).animationName,
+      inputAnim: getComputedStyle(el).animationName,
+      dx: at72.left - at360.left,
+      gapDiff: Math.abs(at72.gap - at360.gap),
+    }
+  })
+  expect(floatMailCheck.wrapAnim).toBe('fieldShake')
+  expect(floatMailCheck.inputAnim).toBe('none')
+  expect(floatMailCheck.dx).toBeLessThan(-2)
+  expect(floatMailCheck.gapDiff).toBeLessThan(0.5)
+
+  // 動きを減らす設定（prefers-reduced-motion・data-motion="reduce"）でフローティング欄も揺れない
+  await floatSpec.getByRole('button', { name: 'エラーを消す' }).click()
+  await expect(floatMail).not.toHaveAttribute('aria-invalid', 'true')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await floatSpec.getByRole('button', { name: 'エラーを確かめる' }).click()
+  await expect(floatMail).toHaveAttribute('aria-invalid', 'true')
+  expect(await floatMail.evaluate((el) => {
+    const wrap = el.closest('.fl-field') as HTMLElement
+    return {
+      name: getComputedStyle(wrap).animationName,
+      running: wrap.getAnimations().some((a) => (a as CSSAnimation).animationName === 'fieldShake'),
+    }
+  })).toEqual({ name: 'none', running: false })
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await floatSpec.getByRole('button', { name: 'エラーを消す' }).click()
+  await page.evaluate(() => { document.documentElement.dataset.motion = 'reduce' })
+  await floatSpec.getByRole('button', { name: 'エラーを確かめる' }).click()
+  await expect(floatMail).toHaveAttribute('aria-invalid', 'true')
+  expect(await floatMail.evaluate((el) => {
+    const wrap = el.closest('.fl-field') as HTMLElement
+    return {
+      name: getComputedStyle(wrap).animationName,
+      running: wrap.getAnimations().some((a) => (a as CSSAnimation).animationName === 'fieldShake'),
+    }
+  })).toEqual({ name: 'none', running: false })
+  await page.evaluate(() => { delete document.documentElement.dataset.motion })
+
+  // フローティング PasswordField（枠・ラベル・表示切替ボタンごと揺れ、内部 input は揺れない）
+  const floatPw = floatSpec.locator('.pw-field.fl-field input')
+  const floatPwCheck = await floatPw.evaluate((el) => {
+    el.setAttribute('aria-invalid', 'true')
+    const wrap = el.closest('.fl-field') as HTMLElement
+    const label = wrap.querySelector('.fl-label') as HTMLElement
+    const toggle = wrap.querySelector('.pw-toggle') as HTMLElement
+    const anim = wrap.getAnimations().find((a) => (a as CSSAnimation).animationName === 'fieldShake')
+    if (!anim) throw new Error('Floating PasswordField fieldShake not found')
+    anim.pause()
+    const measure = (ms: number) => {
+      anim.currentTime = ms
+      const ir = el.getBoundingClientRect()
+      const lr = label.getBoundingClientRect()
+      const tr = toggle.getBoundingClientRect()
+      return { left: ir.left, labelGap: ir.left - lr.left, toggleGap: ir.right - tr.right }
+    }
+    const at72 = measure(72)
+    const at360 = measure(360)
+    return {
+      wrapAnim: getComputedStyle(wrap).animationName,
+      inputAnim: getComputedStyle(el).animationName,
+      dx: at72.left - at360.left,
+      labelGapDiff: Math.abs(at72.labelGap - at360.labelGap),
+      toggleGapDiff: Math.abs(at72.toggleGap - at360.toggleGap),
+    }
+  })
+  expect(floatPwCheck.wrapAnim).toBe('fieldShake')
+  expect(floatPwCheck.inputAnim).toBe('none')
+  expect(floatPwCheck.dx).toBeLessThan(-2)
+  expect(floatPwCheck.labelGapDiff).toBeLessThan(0.5)
+  expect(floatPwCheck.toggleGapDiff).toBeLessThan(0.5)
+
+  // フローティング TextArea（aria-invalid のみでも外枠 .fl-area・ラベルごと揺れ、内部 textarea は揺れない）
+  const floatArea = floatSpec.locator('.fl-field.fl-area textarea')
+  const floatAreaCheck = await floatArea.evaluate((el) => {
+    el.setAttribute('aria-invalid', 'true')
+    const wrap = el.closest('.fl-field.fl-area') as HTMLElement
+    const label = wrap.querySelector('.fl-label') as HTMLElement
+    const anim = wrap.getAnimations().find((a) => (a as CSSAnimation).animationName === 'fieldShake')
+    if (!anim) throw new Error('Floating TextArea fieldShake not found')
+    anim.pause()
+    const measure = (ms: number) => {
+      anim.currentTime = ms
+      const wr = wrap.getBoundingClientRect()
+      const tr = el.getBoundingClientRect()
+      const lr = label.getBoundingClientRect()
+      return { left: wr.left, textareaGap: tr.left - wr.left, labelGap: lr.left - wr.left }
+    }
+    const at72 = measure(72)
+    const at360 = measure(360)
+    return {
+      wrapAnim: getComputedStyle(wrap).animationName,
+      areaAnim: getComputedStyle(el).animationName,
+      dx: at72.left - at360.left,
+      textareaGapDiff: Math.abs(at72.textareaGap - at360.textareaGap),
+      labelGapDiff: Math.abs(at72.labelGap - at360.labelGap),
+    }
+  })
+  expect(floatAreaCheck.wrapAnim).toBe('fieldShake')
+  expect(floatAreaCheck.areaAnim).toBe('none')
+  expect(floatAreaCheck.dx).toBeLessThan(-2)
+  expect(floatAreaCheck.textareaGapDiff).toBeLessThan(0.5)
+  expect(floatAreaCheck.labelGapDiff).toBeLessThan(0.5)
+
+  // OtpField（共通 fieldShake を使い、動きを減らす設定で止まる）
+  const code = page.getByRole('textbox', { name: '確認コード' })
+  const otp = page.locator('.otp')
+  await code.fill('111111')
+  await expect(otp).toHaveClass(/invalid/)
+  expect(await otp.evaluate((el) => getComputedStyle(el).animationName)).toBe('fieldShake')
+
+  await code.press('Backspace')
+  await expect(otp).not.toHaveClass(/invalid/)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await code.press('1')
+  await expect(otp).toHaveClass(/invalid/)
+  expect(await otp.evaluate((el) => ({
+    name: getComputedStyle(el).animationName,
+    running: el.getAnimations().some((a) => (a as CSSAnimation).animationName === 'fieldShake'),
+  }))).toEqual({ name: 'none', running: false })
+})

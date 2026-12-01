@@ -46,6 +46,8 @@ mark{background:var(--hl);color:inherit;font-weight:700;border-radius:3px;paddin
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @keyframes fadeOut{from{opacity:1}to{opacity:0}}
 @keyframes spin{to{transform:rotate(360deg)}}
+/* 入力エラー時の横揺れ（.field・.otp。DESIGN.md 8 章「状態の見せ方」） */
+@keyframes fieldShake{20%{translate:-4px 0}40%{translate:4px 0}60%{translate:-2px 0}80%{translate:2px 0}}
 
 @media (prefers-reduced-motion:reduce){
   /* 回り続ける動き（更新中の回転など）は 1 回で止める（長さだけ縮めると、ちらつくほど速く回り続ける） */

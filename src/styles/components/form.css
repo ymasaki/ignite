@@ -59,6 +59,9 @@
 .numfield{display:inline-flex;align-items:center;gap:var(--space-2);min-width:0}
 .nf-box{position:relative;display:inline-flex;align-items:center;min-width:0;--field-pr:64px}
 .nf-box > .field{width:136px;max-width:100%;font-family:var(--font-num);font-variant-numeric:tabular-nums}
+/* エラー時は − ＋ のボタンと回る数字ごと 1 回揺らし、中の欄だけの揺れとは重ねない */
+.nf-box:has(> .field[aria-invalid="true"]){animation:fieldShake .36s var(--ease-in-out)}
+.nf-box > .field[aria-invalid="true"]{animation:none}
 .nf-btn{position:absolute;right:32px;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;color:var(--ink-2);transition:var(--press-back)}
 .nf-btn:last-child{right:4px}
 .nf-btn:hover{background:var(--hover);color:var(--ink)}
@@ -74,6 +77,8 @@
 .combo{display:block;width:100%}
 .combo > .field{padding-right:32px}
 .combo-chev{position:absolute;right:10px;top:10px;color:var(--ink-3);pointer-events:none}
+/* エラー時は右端の矢印も入力欄と同時に揺らす（外枠 .combo を揺らすと開いた候補の一覧の配置に影響するため） */
+.combo:has(> .field[aria-invalid="true"]) > .combo-chev{animation:fieldShake .36s var(--ease-in-out)}
 .combo .popover-body{overflow:visible;max-height:none}
 /* スクロールするのは候補の一覧そのもの（フォーカスは入力欄に残り、↑↓ で一覧が送られる） */
 .combo [role="listbox"]{max-height:min(348px,var(--pop-room,348px));overflow-y:auto}
@@ -103,3 +108,7 @@
 .cal-d.on,.cal-d.on:hover,.cal-d.on:active{background:var(--solid);color:var(--on-solid)}
 .cal-d:disabled{opacity:.45;pointer-events:none}
 .cal-foot{display:flex;justify-content:space-between;gap:var(--space-3);min-height:18px}
+@media (prefers-reduced-motion: reduce){
+  .nf-box:has(> .field[aria-invalid="true"]),.combo:has(> .field[aria-invalid="true"]) > .combo-chev{animation:none}
+}
+:root[data-motion="reduce"] .nf-box:has(> .field[aria-invalid="true"]),:root[data-motion="reduce"] .combo:has(> .field[aria-invalid="true"]) > .combo-chev{animation:none}
