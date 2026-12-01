@@ -20,7 +20,7 @@
 .burst-fx{position:absolute;left:50%;top:50%;width:52px;height:52px;transform:translate(-50%,-50%);overflow:visible;pointer-events:none;z-index:1}
 .burst-btn.lg .burst-fx{width:60px;height:60px}
 .burst-ring{fill:none;stroke:var(--pri);stroke-width:1.8;transform-origin:0 0;animation:burstRing .36s cubic-bezier(.16,1,.3,1) both}
-.burst-p{transform-origin:0 0;animation:burstParticle .5s cubic-bezier(.16,1,.3,1) var(--bd,0ms) both}
+.burst-p{transform-origin:0 0;animation:burstParticle .72s cubic-bezier(.16,1,.3,1) var(--bd,0ms) both}
 .burst-p.p-a{fill:var(--pri)}
 .burst-p.p-b{fill:var(--chart-2)}
 .burst-p.p-c{fill:var(--pri-ink)}
@@ -41,11 +41,12 @@
   0%{opacity:.8;transform:scale(.28)}
   100%{opacity:0;transform:scale(1.55)}
 }
+/* 広がりきったら、急に縮めず緩やかなカーブで薄くしながら少し漂わせて消す */
 @keyframes burstParticle{
   0%{opacity:0;transform:translate(calc(var(--bx) * .22),calc(var(--by) * .22)) scale(.2)}
-  16%{opacity:1;transform:translate(calc(var(--bx) * .62),calc(var(--by) * .62)) scale(1.15)}
-  68%{opacity:1;transform:translate(var(--bx),var(--by)) scale(.8)}
-  100%{opacity:0;transform:translate(calc(var(--bx) * 1.12),calc(var(--by) * 1.12)) scale(0)}
+  12%{opacity:1;transform:translate(calc(var(--bx) * .62),calc(var(--by) * .62)) scale(1.15)}
+  46%{opacity:1;transform:translate(var(--bx),var(--by)) scale(.85);animation-timing-function:ease}
+  100%{opacity:0;transform:translate(calc(var(--bx) * 1.16),calc(var(--by) * 1.16)) scale(.45)}
 }
 
 /* 動きを減らす設定ではアイコンは残し、弾ける動きだけを止める */

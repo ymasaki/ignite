@@ -43,8 +43,8 @@ const STAR_PARTICLES: readonly Particle[] = Array.from({ length: 5 }, (_, i) => 
   ]
 }).flat()
 
-// 最大遅延 45ms + 粒アニメ 500ms の後に片づける
-const BURST_MS = 620
+// 最大遅延 45ms + 粒アニメ 720ms の後に片づける
+const BURST_MS = 840
 
 function BurstButton({
   kind,

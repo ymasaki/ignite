@@ -475,7 +475,7 @@ it('HeartButtonとStarButtonはオフからオンへの切替時だけ弾ける�
     expect(heart.querySelector('.burst-ic')?.classList.contains('pop')).toBe(true);
     expect(heart.querySelectorAll('.burst-fx .burst-ring')).toHaveLength(1);
     expect(heart.querySelectorAll('.burst-fx .burst-p')).toHaveLength(14);
-    advance(620);
+    advance(840);
     expect(heart.querySelectorAll('.burst-fx')).toHaveLength(0);
     expect(heart.querySelector('.burst-ic')?.classList.contains('pop')).toBe(false);
 
