@@ -2980,9 +2980,8 @@ test('StackTimeline: 末尾から開き、空き期間をまとめ、軸を下�
   expect(await width('2013')).toBeLessThan(await width('2025'))
   // 枠が低くなっても、軸からの距離を保ち、軸は下端に固定して見える
   await page.locator('.cat-join').evaluate((el) => { el.style.height = '220px' })
-  await expect.poll(async () => (await pos()).maxT).toBeGreaterThan(0)
-  const low = await pos()
-  expect(low.top).toBe(low.maxT)
+  // 下端に寄せ直すのは ResizeObserver の通知（描く前）なので、はみ出しが測れた直後の読み取りより遅れることがある。寄るまで待つ
+  await expect.poll(async () => { const p = await pos(); return p.maxT > 0 && p.top === p.maxT }).toBe(true)
   await body.evaluate((el) => { el.scrollTop = 0 })
   const bottoms = await body.evaluate((el) => [el.getBoundingClientRect().bottom, el.querySelector('.stk-axes')!.getBoundingClientRect().bottom])
   expect(Math.abs(bottoms[0] - bottoms[1])).toBeLessThanOrEqual(1)
