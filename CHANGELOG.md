@@ -9,6 +9,7 @@
 ### 変更
 
 - テキスト入力欄（`TextField`・`TextArea`・`PasswordField`・`NumberField`・`Combobox`）に入力エラー（`aria-invalid="true"`、`FormField` の `error`）が付いたとき、左右に 1 回シェイクするようにした（`PasswordField` は表示切替ボタンごと、フローティングラベル付きは枠・ラベルごと、`NumberField` は増減ボタンと回る数字ごと、`Combobox` は右端の矢印と同時に揺れる）。既存の `OtpField` と共通の `@keyframes fieldShake`（0.36s・`--ease-in-out`）にそろえ、動きを減らす設定（`prefers-reduced-motion: reduce` および `data-motion="reduce"`）では揺らさない。公開している引数とクラス名は変えておらず、採用アプリの対応は要らない。
+- `FormField` のエラー文（`.ff-error`）は `Collapse` で押し下げず即座に表示し、シェイク中に縦位置が動かないようにした。
 
 ## 1.39.0（2026-12-01）
 

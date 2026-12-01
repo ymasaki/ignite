@@ -2,7 +2,6 @@
 
 import { IconAlertCircle } from '@tabler/icons-react'
 import { createContext, isValidElement, useContext, useId, type ReactNode } from 'react'
-import { Collapse } from './Motion'
 
 interface FieldState {
   id?: string
@@ -43,13 +42,13 @@ export function FormField({ label, hint, error, required = false, group = false,
       )}
       <FieldContext.Provider value={{ id: group ? undefined : id, label, describedBy, invalid: !!error, required, floating: isFloating }}>{children}</FieldContext.Provider>
       {hint && <small className="ff-hint" id={hintId}>{hint}</small>}
-      {/* エラーの出し入れで下を押し下げるので Collapse で包む（6 章） */}
-      <Collapse open={!!error}>
-        <small className="ff-error" id={error ? errorId : undefined}>
+      {/* エラー文は即座に出し、入力欄のシェイク中に縦位置が動かないようにする */}
+      {!!error && (
+        <small className="ff-error" id={errorId}>
           <IconAlertCircle size={14} stroke={1.8} aria-hidden="true" />
           {error}
         </small>
-      </Collapse>
+      )}
     </div>
   )
 }

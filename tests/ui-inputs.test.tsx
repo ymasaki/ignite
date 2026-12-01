@@ -122,6 +122,19 @@ it('フローティングラベルは見出しを枠内に結び、単独・Form
     expect(document.querySelectorAll('label.fl-label')).toHaveLength(1);
     expect(el('.fl-label .fl-label-t').textContent).toBe('親ラップ');
 });
+it('FormFieldのエラー文はCollapseで包まず即座に出し入れする', () => {
+    const change = vi.fn();
+    render(<FormField label="名前"><TextField value="" onChange={change}/></FormField>);
+    expect(document.querySelector('.ff-error')).toBeNull();
+    expect(document.querySelector('.collapse')).toBeNull();
+    render(<FormField label="名前" error="必須です"><TextField value="" onChange={change}/></FormField>);
+    expect(document.querySelector('.collapse')).toBeNull();
+    const errorEl = el('.ff-error');
+    expect(errorEl.textContent).toBe('必須です');
+    expect(el('input').getAttribute('aria-describedby')).toBe(errorEl.id);
+    render(<FormField label="名前"><TextField value="山田" onChange={change}/></FormField>);
+    expect(document.querySelector('.ff-error')).toBeNull();
+});
 it('パスワードの表示を切り替え、フォーム送信で伏せ直す', () => {
     const change = vi.fn();
     render(<form><PasswordField label="鍵" value="abc" onChange={change}/></form>);

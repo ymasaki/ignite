@@ -3310,6 +3310,84 @@ test('テキスト入力欄: エラー時に左右へシェイクし、動きを
     expect(await locator.evaluate((el) => getComputedStyle(el).animationName)).toBe('none')
   }
 
+  // ログイン画面：エラーメッセージは即座に出て、シェイク中に縦位置が動かない
+  await open(page, 'login')
+  const layoutCheck = await page.evaluate(() => new Promise<{
+    collapseCount: number
+    firstFrameErrors: { height: number; opacity: string }[]
+    emailTopDelta: number
+    pwTopDelta: number
+    emailAnim: string
+    pwWrapAnim: string
+    pwInputAnim: string
+    frameCount: number
+  }>((resolve) => {
+    const form = document.querySelector<HTMLFormElement>('form[aria-label="ログイン"]')!
+    const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!
+    const emailEl = form.querySelector<HTMLInputElement>('input[name="username"]')!
+    const pwWrap = form.querySelector<HTMLElement>('.pw-field')!
+    const pwEl = pwWrap.querySelector<HTMLInputElement>('input')!
+
+    const emailTops: number[] = []
+    const pwTops: number[] = []
+    let collapseCount = 0
+    let firstFrameErrors: { height: number; opacity: string }[] = []
+    let emailAnim = ''
+    let pwWrapAnim = ''
+    let pwInputAnim = ''
+    let start = 0
+
+    const sample = (now: number) => {
+      const errors = [...form.querySelectorAll<HTMLElement>('.ff-error')]
+      if (!start) {
+        if (errors.length < 2) {
+          requestAnimationFrame(sample)
+          return
+        }
+        start = now
+        collapseCount = form.querySelectorAll('.form-field .collapse').length
+        firstFrameErrors = errors.map((err) => ({
+          height: err.getBoundingClientRect().height,
+          opacity: getComputedStyle(err).opacity,
+        }))
+        emailAnim = getComputedStyle(emailEl).animationName
+        pwWrapAnim = getComputedStyle(pwWrap).animationName
+        pwInputAnim = getComputedStyle(pwEl).animationName
+      }
+      emailTops.push(emailEl.getBoundingClientRect().top)
+      pwTops.push(pwWrap.getBoundingClientRect().top)
+      if (now - start < 420) {
+        requestAnimationFrame(sample)
+      } else {
+        const span = (values: number[]) => Math.max(...values) - Math.min(...values)
+        resolve({
+          collapseCount,
+          firstFrameErrors,
+          emailTopDelta: span(emailTops),
+          pwTopDelta: span(pwTops),
+          emailAnim,
+          pwWrapAnim,
+          pwInputAnim,
+          frameCount: emailTops.length,
+        })
+      }
+    }
+    requestAnimationFrame(sample)
+    submit.click()
+  }))
+  expect(layoutCheck.collapseCount).toBe(0)
+  expect(layoutCheck.firstFrameErrors).toHaveLength(2)
+  for (const err of layoutCheck.firstFrameErrors) {
+    expect(err.height).toBeGreaterThan(0)
+    expect(err.opacity).toBe('1')
+  }
+  expect(layoutCheck.frameCount).toBeGreaterThanOrEqual(2)
+  expect(layoutCheck.emailTopDelta).toBeLessThan(0.5)
+  expect(layoutCheck.pwTopDelta).toBeLessThan(0.5)
+  expect(layoutCheck.emailAnim).toBe('fieldShake')
+  expect(layoutCheck.pwWrapAnim).toBe('fieldShake')
+  expect(layoutCheck.pwInputAnim).toBe('none')
+
   // ログイン画面の TextField・PasswordField：PasswordField は表示切替ボタンごと一体で揺れる
   await open(page, 'login')
   await page.getByRole('button', { name: 'ログインする' }).click()
