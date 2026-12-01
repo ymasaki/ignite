@@ -25,7 +25,7 @@ const times = async (fn, count) => {
 try {
   const outfile = path.join(dir, 'subject.mjs')
   await build({ entryPoints: [path.join(source, mode === 'audit' ? 'audit/measure.ts' : 'cli/check.ts')], outfile,
-    bundle: true, format: 'esm', platform: 'node', target: 'node22' })
+    bundle: true, format: 'esm', platform: 'node', target: 'node24' })
   const subject = await import(pathToFileURL(outfile))
   const css = n => Array.from({ length: n }, (_, i) => `.x${i} { color: var(--ink); }`).join('\n')
   if (mode === 'audit') {

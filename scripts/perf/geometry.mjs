@@ -1,5 +1,5 @@
 // node --expose-gc scripts/perf/geometry.mjs [ソースのディレクトリ]
-// Node.js 22.22.2 以降。入力作成・ウォームアップ2回・明示GCを計測から外し、7回の中央値を出す。
+// Node.js 24.15.0 以降。入力作成・ウォームアップ2回・明示GCを計測から外し、7回の中央値を出す。
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'

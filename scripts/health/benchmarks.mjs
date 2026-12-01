@@ -7,7 +7,7 @@ const output = outputPath()
 await temporary(async (dir) => {
   const outfile = path.join(dir, 'benchmarks.mjs')
   await build({ entryPoints: [path.join(root, 'scripts/health/benchmarks.ts')], outfile,
-    bundle: true, platform: 'node', format: 'esm', target: 'node22', write: true })
+    bundle: true, platform: 'node', format: 'esm', target: 'node24', write: true })
   const { benchmarks } = await import(pathToFileURL(outfile).href)
   const result = benchmarks()
   writeOutput(output, result)
