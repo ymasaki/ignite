@@ -34,6 +34,29 @@
     "benchmarks": "IGNITE_HEALTH_OUTPUT=\"$DEVBOARD_HEALTH_OUTPUT\" npm run health:benchmarks"
   },
   "dependencies": {
+    "components": [
+      {
+        "name": "Node.js（GitHub Pages ビルド・.github/workflows/pages.yml）",
+        "version": "26",
+        "eol": "nodejs"
+      },
+      {
+        "name": "GitHub REST API（公開リリース・scripts/release.mjs）",
+        "version": "2022-11-28",
+        "eolDate": "2028-03-10",
+        "source": "https://docs.github.com/en/rest/about-the-rest-api/api-versions",
+        "watch": "https://github.blog/changelog/feed/"
+      },
+      {
+        "name": "GitHub（Pages・Actions・Releases）",
+        "watch": "https://github.blog/changelog/feed/"
+      },
+      {
+        "name": "GitHub CLI（公開リリース・scripts/release.mjs・2026-12-02 実測）",
+        "version": "2.103.3",
+        "watch": "https://github.com/cli/cli/releases.atom"
+      }
+    ],
     "waiting": [
       {
         "id": "npm|@babel/helper-string-parser|registry.npmjs.org",
