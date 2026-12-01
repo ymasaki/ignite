@@ -95,9 +95,5 @@
     "typescript-native": "npm:typescript@7.0.2",
     "vite": "^8.4.0",
     "vitest": "5.1.2"
-  },
-  "overrides": {
-    "minimatch@^9": "11.0.9",
-    "minimatch@^10": "11.0.9"
   }
 }
