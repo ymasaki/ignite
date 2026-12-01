@@ -141,7 +141,8 @@ await installHook(process.argv[1], {beforePublish: async () => { process.send('r
   await installHook(f.root)
 })
 
-test('指定indexを使い、検査中のindex更新と中断を成功にしない', { timeout: 30000 }, async t => {
+// 最初のコミットは実tscのhookを通すため、並列の検査で重いときも足りるよう他の実コミットのテストと同じ60秒にする。
+test('指定indexを使い、検査中のindex更新と中断を成功にしない', { timeout: 60000 }, async t => {
   const f = await fixture(t)
   await installHook(f.root)
   f.git('add', '.gitignore', 'tsconfig.json', 'src/value.ts', 'scripts')
