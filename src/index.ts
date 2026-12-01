@@ -2,6 +2,7 @@
 // アプリはこの上に自分の層（部品・テーマ）を重ねる（アプリの部品の入口がこれを再エクスポートして足す）。
 export { announce, focusFirstInvalid, keepFocus, useReturnFocus, useScrollFocus } from './ui/A11y'
 export { Button, ExternalLink, IconButton, LinkButton } from './ui/Button'
+export { HeartButton, StarButton, type BurstButtonProps } from './ui/BurstButton'
 export { Badge, Chip, Tag } from './ui/Chip'
 export { Code, CodeBlock } from './ui/Code'
 export { CODE_LANGUAGES, codeLines, type CodeKind, type CodeLanguage, type CodeToken } from './ui/codeTokens'

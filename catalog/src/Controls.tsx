@@ -1,5 +1,5 @@
 import { IconBold, IconBookmark, IconCopy, IconDownload, IconFilter, IconItalic, IconLink, IconList, IconPencil, IconPlus, IconRefresh, IconSearch, IconSend, IconSettings, IconShare, IconTrash, IconUnderline } from '@tabler/icons-react'
-import { Accordion, Button, CopyText, FormField, KeyCaps, TextField, TipGroup, Crumbs, ExternalLink, IconButton, KeyValues, LinkButton, Menu, MonthStepper, Pagination, Popover, ProviderLogo, Segmented, Stepper, Steps, Tabs, toast } from '@ymasaki/ignite'
+import { Accordion, Button, CopyText, FormField, HeartButton, KeyCaps, StarButton, TextField, TipGroup, Crumbs, ExternalLink, IconButton, KeyValues, LinkButton, Menu, MonthStepper, Pagination, Popover, ProviderLogo, Segmented, Stepper, Steps, Tabs, toast } from '@ymasaki/ignite'
 import { useEffect, useState } from 'react'
 import { STEPPER_MONTHS, MONTHS } from './data'
 import { Case, Cases, Page, Spec } from './kit'
@@ -24,6 +24,36 @@ function SubmitDemo() {
       <FormField label="件名"><TextField value={memo} onChange={setMemo} /></FormField>
       <div className="cat-row"><Button type="submit" variant="primary" icon={<IconSend {...I} />} loading={busy}>送信する</Button><Button type="submit" loading>保存する</Button></div>
     </form>
+  )
+}
+
+/** いいね（ハート）とブックマーク（スター）。クリックしてオンにすると粒が弾ける */
+function ReactionDemo() {
+  const [liked, setLiked] = useState(false)
+  const [likedCount, setLikedCount] = useState(false)
+  const [starred, setStarred] = useState(false)
+  const [starredLg, setStarredLg] = useState(true)
+  return (
+    <Cases>
+      <Case label="ハート">
+        <div className="cat-row">
+          <HeartButton pressed={liked} onChange={setLiked} />
+          <HeartButton pressed={likedCount} onChange={setLikedCount} count={likedCount ? 13 : 12} />
+        </div>
+      </Case>
+      <Case label="スター">
+        <div className="cat-row">
+          <StarButton pressed={starred} onChange={setStarred} />
+          <StarButton size="lg" pressed={starredLg} onChange={setStarredLg} label="お気に入り" />
+        </div>
+      </Case>
+      <Case label="押せない">
+        <div className="cat-row">
+          <HeartButton pressed={false} onChange={() => undefined} disabled />
+          <StarButton pressed onChange={() => undefined} disabled />
+        </div>
+      </Case>
+    </Cases>
   )
 }
 
@@ -57,6 +87,7 @@ export function ActionsPage({ target }: { target?: string | null }) {
           <Case label="ヘッダー"><IconButton size="lg" label="更新する"><IconRefresh size={18} stroke={1.8} /></IconButton></Case>
         </Cases>
       </Spec>
+      <Spec page={p} id="reaction"><ReactionDemo /></Spec>
       <Spec page={p} id="tipgroup">
         <TipGroup label="文字の書式">
           <IconButton label="太字"><IconBold {...I} /></IconButton>

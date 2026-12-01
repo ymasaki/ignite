@@ -2374,6 +2374,9 @@ test('強制カラー（Windows のハイコントラスト）でも、選んだ
   expect(await css(dlg, 'border-top-width')).toBe('2px')
   expect(await css(dlg.locator('.danger-stripe'), 'background-color')).toBe(canvasText)
   expect(await css(dlg.locator('.dlg-danger-ic'), 'border-top-width')).toBe('1px')
+  // いいね・ブックマーク: オン状態の色を系統色の強調に保つ
+  await open(page, 'actions')
+  expect(await css(page.getByRole('button', { name: 'お気に入り' }), 'color')).toBe(highlight)
 })
 
 test('Button の shortcut: キーで押し、押している間はキャップが沈む。1 文字のキーは入力中には効かない', async ({ page }) => {
@@ -3003,4 +3006,55 @@ test('StackTimeline: 末尾から開き、空き期間をまとめ、軸を下�
   await expect(page.getByRole('group', { name: '年表の表示単位' }).getByRole('button', { name: '月', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(body.getByText('2016・1名').first()).toBeVisible()
   await expect(body.getByRole('button', { name: /^20\d\d年 / })).toHaveCount(0)
+})
+
+test('HeartButton・StarButton: オンにしたときだけ粒が弾け、動きを減らす設定とオフ切替では弾けない', async ({ page }) => {
+  await open(page, 'actions')
+  const spec = page.locator('[data-spec="reaction"]')
+  const heartCase = spec.locator('.cat-case', { hasText: 'ハート' })
+  const starCase = spec.locator('.cat-case', { hasText: 'スター' })
+  const heart = heartCase.getByRole('button', { name: 'いいね', exact: true })
+  const heartCount = heartCase.getByRole('button', { name: /^いいね 1/ })
+  const star = starCase.getByRole('button', { name: 'ブックマーク', exact: true })
+  const starLg = starCase.getByRole('button', { name: 'お気に入り', exact: true })
+
+  // 初期表示ではオンのボタンがあっても弾けていない
+  await expect(heart).toHaveAttribute('aria-pressed', 'false')
+  await expect(starLg).toHaveAttribute('aria-pressed', 'true')
+  await expect(spec.locator('.burst-fx')).toHaveCount(0)
+
+  // クリックしてオンにすると粒とリングが現れ、アニメーション終了後に片づく
+  await heart.click()
+  await expect(heart).toHaveAttribute('aria-pressed', 'true')
+  await expect(heart.locator('.burst-fx .burst-ring')).toHaveCount(1)
+  await expect(heart.locator('.burst-fx .burst-p')).toHaveCount(14)
+  await expect(heart.locator('.burst-fx')).toHaveCount(0, { timeout: 2000 })
+
+  // オンからオフへ戻しても弾けない
+  await heart.click()
+  await expect(heart).toHaveAttribute('aria-pressed', 'false')
+  await expect(heart.locator('.burst-fx')).toHaveCount(0)
+
+  // 件数付きでもボタンの高さがずれず、読み上げ名と数字が更新される
+  const beforeBox = (await heartCount.boundingBox())!
+  await heartCount.click()
+  await expect(heartCount).toHaveAttribute('aria-pressed', 'true')
+  await expect(heartCount).toHaveAttribute('aria-label', 'いいね 13')
+  await expect(heartCount.locator('.burst-fx')).toHaveCount(1)
+  await expect(heartCount.locator('.burst-fx')).toHaveCount(0, { timeout: 2000 })
+  const afterBox = (await heartCount.boundingBox())!
+  expect(Math.abs(beforeBox.height - afterBox.height)).toBeLessThanOrEqual(0.5)
+
+  // キーボード操作でもスターをオンにして粒を弾けさせられる
+  await star.focus()
+  await page.keyboard.press('Space')
+  await expect(star).toHaveAttribute('aria-pressed', 'true')
+  await expect(star.locator('.burst-fx .burst-p')).toHaveCount(10)
+  await expect(star.locator('.burst-fx')).toHaveCount(0, { timeout: 2000 })
+
+  // 動きを減らす設定ではオンに切り替わっても弾けない
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await heart.click()
+  await expect(heart).toHaveAttribute('aria-pressed', 'true')
+  await expect(heart.locator('.burst-fx')).toHaveCount(0)
 })

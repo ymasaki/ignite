@@ -1,7 +1,7 @@
 # Ignite デザインシステム：部品：操作と入力
 
 <!-- 読むとき: ボタン・入力欄・選択・認証の部品を使う・足す・直すとき -->
-<!-- 見直した日: 2026-11-28 -->
+<!-- 見直した日: 2026-11-29 -->
 
 [DESIGN.md](../../DESIGN.md) の 7 章。層・原則・文言など全体の決まりと章の一覧は DESIGN.md にある。
 
@@ -12,6 +12,7 @@
 | `Button` | `Button.tsx` / `button.css` | 通常と `variant="primary"`（1 画面に 1 つまで）、`variant="danger"`（取り消せない操作の確定だけ。通常時は `--panel` の地に `--danger` の 1.5px 枠・太字の危険文字にして赤テーマの主ボタンと区別し、ホバーで `--danger-solid` のベタ塗りへ反転する。一覧の行などに常に並べない）。`active` で押し込まれた状態、`icon` で先頭のアイコン、`loading` で処理中（アイコンが回転に替わり、フォーカスを保ったまま押せなくなる）、`type="submit"` はフォームを送る（処理中は送らない。文字のある送信のボタンの `loading` は、幅を保ったまま文字を上へ抜き、中央の回転でボタンそのものを待ちの印にする）。`shortcut`（`mod+k`・`shift+n`・`e`。`mod` は Mac で ⌘、ほかで Ctrl）で右にキーのキャップを添え、そのキーで押す（`aria-keyshortcuts`）。押しているキーのキャップは 1px 沈んで影が消え、ボタンも押した形になる。修飾キーのない 1 文字は入力中と設定で切ったときは受けず、キャップも出さない。押せない・見えない・開いた窓の外のボタンは受けない |
 | `KeyCaps` / `useShortcut` | `Shortcut.tsx` / `button.css` | キーのキャップの並び（飾り）/ ショートカットを受けて要素を押し、押しているキーを返す（`Button` の `shortcut` の下の仕組み）。書き方の読み取りは `parseShortcut`、照合は `matchShortcut`、キャップの文字は `shortcutCaps`、読み上げの形は `ariaShortcut`。キーボードのない端末ではキャップを出さない |
 | `IconButton` | 同上 | アイコンだけのボタン。`label` は必須（`aria-label` と `data-tip` になる）。記号だけで動作が明らかなボタン（前後送り・増減）は `tip={false}` で吹き出しを出さない。`size="lg"` はヘッダー。置き場所で大きさ・枠・角丸を変えるときは `--icon-btn-size` / `--icon-btn-border` / `--icon-btn-radius` |
+| `HeartButton` / `StarButton` | `BurstButton.tsx` / `burst.css` | いいね・ブックマークの入/切ボタン（`pressed`・`onChange`）。オフからオンにしたときだけアイコンが弾んで粒と輪が放射状に弾ける（動きを減らす設定と初期オンでは弾けない）。`count` を渡すと右に件数を `RollingNumber` で添える（読み上げ名にも含める）。`size="lg"` はヘッダー |
 | `TipGroup` | `TipGroup.tsx` / `tipgroup.css` | 同じまとまりのアイコンのボタン（書式・道具の並び）の吹き出しを 1 つにまとめる。最初は通常の吹き出しと同じく 0.25s 待って出し、出ているあいだに隣へ移ると待たずに位置と幅を滑らせて移る。中のボタンの `data-tip` は出さない。`label` はまとまりの読み上げ名。Esc・押す・外れると消える。窓の端では横に寄せる（`tipShift`） |
 | `LinkButton` / `ExternalLink` | 同上 | 文字だけのボタン / 外部のページへのリンク（新しいタブ、末尾に外部リンクのアイコン） |
 | `CopyText` | `CopyText.tsx` / `button.css` | 値そのものがコピーのボタン。コピー後は「コピーしました」。地を文字の外へ広げる負の余白の分だけ上限を広げ、狭い入れ物でも値とアイコンを重ねない。詳細パネルの見出しの名前は `PanelHeader` の `copyTitle` で同じボタンにする |

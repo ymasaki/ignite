@@ -1,0 +1,65 @@
+/* いいね・ブックマークの弾けるボタン（ui/BurstButton.tsx）。土台は .icon-btn（button.css）を継承する */
+
+.burst-btn.has-count{display:inline-flex;align-items:center;justify-content:center;gap:5px;width:auto;min-width:var(--icon-btn-size,30px);padding:0 8px}
+.burst-btn.lg.has-count{min-width:var(--control-h);padding:0 12px;gap:6px}
+.burst-btn.lg:hover{background:var(--hover)}
+.burst-btn.lg:active{background:var(--press)}
+.burst-btn[aria-pressed="true"],.burst-btn[aria-pressed="true"]:hover,.burst-btn[aria-pressed="true"]:active{color:var(--pri)}
+/* 件数は小さい文字のため、白地でも 4.5 以上を保つ --pri-ink を使う */
+.burst-n{font-size:var(--fs-12);font-weight:600;line-height:1;color:var(--ink-3);transition:color var(--dur-fast) ease-out}
+.burst-btn:hover .burst-n,.burst-btn:active .burst-n{color:var(--ink-2)}
+.burst-btn[aria-pressed="true"] .burst-n{color:var(--pri-ink)}
+
+/* アイコンと弾ける演出の重ね基準 */
+.burst-ic{position:relative;display:grid;place-items:center;flex:none}
+.burst-ic > svg:not(.burst-fx){display:block}
+.burst-heart .burst-ic.pop > svg:not(.burst-fx){animation:burstHeartPop .42s var(--ease-in-out) both}
+.burst-star .burst-ic.pop > svg:not(.burst-fx){animation:burstStarPop .44s var(--ease-in-out) both}
+
+/* 弾ける粒と輪（アイコンの中央から放射状に広がり、ボタン枠の外側にも抜ける） */
+.burst-fx{position:absolute;left:50%;top:50%;width:52px;height:52px;transform:translate(-50%,-50%);overflow:visible;pointer-events:none;z-index:1}
+.burst-btn.lg .burst-fx{width:60px;height:60px}
+.burst-ring{fill:none;stroke:var(--pri);stroke-width:1.8;transform-origin:0 0;animation:burstRing .36s cubic-bezier(.16,1,.3,1) both}
+.burst-p{transform-origin:0 0;animation:burstParticle .5s cubic-bezier(.16,1,.3,1) var(--bd,0ms) both}
+.burst-p.p-a{fill:var(--pri)}
+.burst-p.p-b{fill:var(--chart-2)}
+.burst-p.p-c{fill:var(--pri-ink)}
+
+@keyframes burstHeartPop{
+  0%{transform:scale(.32)}
+  42%{transform:scale(1.28)}
+  72%{transform:scale(.92)}
+  100%{transform:scale(1)}
+}
+@keyframes burstStarPop{
+  0%{transform:scale(.32) rotate(-30deg)}
+  45%{transform:scale(1.28) rotate(10deg)}
+  74%{transform:scale(.93) rotate(-3deg)}
+  100%{transform:scale(1) rotate(0deg)}
+}
+@keyframes burstRing{
+  0%{opacity:.8;transform:scale(.28)}
+  100%{opacity:0;transform:scale(1.55)}
+}
+@keyframes burstParticle{
+  0%{opacity:0;transform:translate(calc(var(--bx) * .22),calc(var(--by) * .22)) scale(.2)}
+  16%{opacity:1;transform:translate(calc(var(--bx) * .62),calc(var(--by) * .62)) scale(1.15)}
+  68%{opacity:1;transform:translate(var(--bx),var(--by)) scale(.8)}
+  100%{opacity:0;transform:translate(calc(var(--bx) * 1.12),calc(var(--by) * 1.12)) scale(0)}
+}
+
+/* 動きを減らす設定ではアイコンは残し、弾ける動きだけを止める */
+@media (prefers-reduced-motion: reduce){
+  .burst-ic.pop > svg:not(.burst-fx){animation:none}
+  .burst-fx{display:none}
+}
+:root[data-motion="reduce"] .burst-ic.pop > svg:not(.burst-fx){animation:none}
+:root[data-motion="reduce"] .burst-fx{display:none}
+
+/* 強制カラー（Windows のハイコントラスト。DESIGN.md 原則 3 の例外） */
+@media (forced-colors: active){
+  .burst-btn[aria-pressed="true"],.burst-btn[aria-pressed="true"]:hover,.burst-btn[aria-pressed="true"]:active{color:Highlight}
+  .burst-btn[aria-pressed="true"] .burst-n{color:Highlight}
+  .burst-ring{stroke:Highlight}
+  .burst-p{fill:Highlight}
+}

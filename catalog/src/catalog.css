@@ -83,18 +83,18 @@
   --flame-a:oklch(from var(--pri) l c calc(h + 18));
   --flame-b:oklch(from var(--pri) calc(l + .1) c calc(h + 40));
   --flame-c:oklch(from var(--pri) .92 .14 calc(h + 70))}
-/* 炎は面（Board）の中の文字の背後に重なる。小さな文字が 4.5:1 を保つよう薄く敷く */
+/* 炎は面（Board）の中の文字の背後に重なる。2 枚が重なる場所でも小さな文字（--ink-3）が 4.5:1 を保つよう薄く敷く */
 /* 掛け合わせは器（回転しない）でまとめて行い、面ごとには掛けない。回転する面を面ごとに掛け合わせると、
    Chromium で面の四角い縁が明るい線として見えるため */
-.cat-fx>span{position:absolute;border-radius:50%;filter:blur(90px);opacity:.1}
+.cat-fx>span{position:absolute;border-radius:50%;filter:blur(90px);opacity:.07}
 .cat-fx>span:nth-child(1){width:60%;height:60%;left:-10%;top:45%;background:var(--pri)}
 .cat-fx>span:nth-child(2){width:50%;height:55%;left:35%;top:55%;background:var(--flame-b)}
 .cat-fx>span:nth-child(3){width:55%;height:60%;left:55%;top:-5%;background:var(--flame-a)}
-.cat-fx>span:nth-child(4){width:45%;height:45%;left:15%;top:-10%;background:var(--flame-c);opacity:.13}
+.cat-fx>span:nth-child(4){width:45%;height:45%;left:15%;top:-10%;background:var(--flame-c);opacity:.1}
 /* 暗い地では掛け合わせると沈むので、光として足す。黄色は暗い地で薄めると濁るので控えめにする */
 [data-mode="dark"] .cat-fx{mix-blend-mode:screen}
-[data-mode="dark"] .cat-fx>span{opacity:.17}
-[data-mode="dark"] .cat-fx>span:nth-child(4){opacity:.09}
+[data-mode="dark"] .cat-fx>span{opacity:.1}
+[data-mode="dark"] .cat-fx>span:nth-child(4){opacity:.08}
 @media (prefers-reduced-motion:no-preference){
   .cat-fx>span:nth-child(1){animation:cat-heat-1 11s ease-in-out infinite alternate}
   .cat-fx>span:nth-child(2){animation:cat-heat-2 9s ease-in-out infinite alternate}

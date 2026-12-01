@@ -3,13 +3,14 @@ import { act, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { expect, it, vi } from 'vitest';
 import { Checkbox, RadioGroup, Switch, NumberField, Combobox } from '../src/ui/Form';
+import { HeartButton, StarButton } from '../src/ui/BurstButton';
 import { FormField } from '../src/ui/Field';
 import { TextArea, TextField, PasswordField } from '../src/ui/TextArea';
 import { OtpField } from '../src/ui/OtpField';
 import { Scrubber } from '../src/ui/Scrubber';
 import { SearchSuggest } from '../src/ui/Search';
 import { DataTable } from '../src/ui/Table';
-import { domSetup, render, el, event, click, input, key, frame, host } from './dom';
+import { domSetup, render, el, event, click, input, key, frame, host, advance } from './dom';
 domSetup();
 it('見出し・補足・検証エラーを入力と結び、入力内容を通知する', () => {
     const change = vi.fn();
@@ -334,4 +335,77 @@ it('表の行全体のクリックでチェックを切り替え、行内の操�
     expect(el('tbody tr').classList.contains('pick')).toBe(false);
     render(<DataTable label="読込表" columns={['名前']} rows={[]} rowKeys={[]} selected={[]} onSelect={plainSelect} loading/>);
     expect(el('tbody tr').classList.contains('pick')).toBe(false);
+});
+it('HeartButtonとStarButtonはオフからオンへの切替時だけ弾ける演出を出し、初期オンや動きを減らす設定では出さない', () => {
+    delete document.documentElement.dataset.motion;
+    const change = vi.fn();
+    function Demo({ initial = false, count }: { initial?: boolean; count?: number }) {
+        const [liked, setLiked] = useState(initial);
+        const [starred, setStarred] = useState(initial);
+        return (
+            <>
+                <HeartButton pressed={liked} count={count != null ? (liked ? count + 1 : count) : undefined} onChange={v => { setLiked(v); change('heart', v); }} />
+                <StarButton pressed={starred} onChange={v => { setStarred(v); change('star', v); }} />
+            </>
+        );
+    }
+    render(<Demo count={12} />);
+    const heart = el<HTMLButtonElement>('.burst-heart');
+    const star = el<HTMLButtonElement>('.burst-star');
+    expect(heart.getAttribute('aria-label')).toBe('いいね 12');
+    expect(heart.getAttribute('aria-pressed')).toBe('false');
+    expect(heart.getAttribute('data-tip')).toBe('いいね');
+    expect(star.getAttribute('aria-label')).toBe('ブックマーク');
+    expect(star.getAttribute('aria-pressed')).toBe('false');
+    expect(document.querySelectorAll('.burst-fx')).toHaveLength(0);
+
+    // オフ→オンで粒とリングが出て、一定時間後に片づく
+    click('.burst-heart');
+    expect(change).toHaveBeenLastCalledWith('heart', true);
+    expect(heart.getAttribute('aria-pressed')).toBe('true');
+    expect(heart.getAttribute('aria-label')).toBe('いいね 13');
+    expect(heart.querySelector('.burst-ic')?.classList.contains('pop')).toBe(true);
+    expect(heart.querySelectorAll('.burst-fx .burst-ring')).toHaveLength(1);
+    expect(heart.querySelectorAll('.burst-fx .burst-p')).toHaveLength(14);
+    advance(620);
+    expect(heart.querySelectorAll('.burst-fx')).toHaveLength(0);
+    expect(heart.querySelector('.burst-ic')?.classList.contains('pop')).toBe(false);
+
+    // オン→オフでは弾けず、星をオフ→オンにすると10粒が弾ける
+    click('.burst-heart');
+    expect(heart.getAttribute('aria-pressed')).toBe('false');
+    expect(heart.querySelectorAll('.burst-fx')).toHaveLength(0);
+    click('.burst-star');
+    expect(change).toHaveBeenLastCalledWith('star', true);
+    expect(star.querySelectorAll('.burst-fx .burst-p')).toHaveLength(10);
+    // 途中でオフへ戻すと演出もすぐ閉じる
+    click('.burst-star');
+    expect(star.querySelectorAll('.burst-fx')).toHaveLength(0);
+
+    // 動きを減らす設定ではオンにしても弾けない
+    document.documentElement.dataset.motion = 'reduce';
+    click('.burst-heart');
+    expect(heart.getAttribute('aria-pressed')).toBe('true');
+    expect(heart.querySelectorAll('.burst-fx')).toHaveLength(0);
+
+    // 初期描画でオン・tip={false}・disabled・onClick のキャンセル扱いを確認する
+    delete document.documentElement.dataset.motion;
+    change.mockClear();
+    render(
+        <>
+            <StarButton size="lg" pressed tip={false} onChange={v => change('init', v)} />
+            <HeartButton pressed={false} disabled onChange={v => change('dis', v)} />
+            <HeartButton pressed={false} onClick={e => e.preventDefault()} onChange={v => change('prev', v)} />
+            <StarButton pressed={false} onClick={e => e.stopPropagation()} onChange={v => change('stop', v)} />
+        </>
+    );
+    expect(document.querySelectorAll('.burst-fx')).toHaveLength(0);
+    const lgStar = el<HTMLButtonElement>('.burst-star.lg');
+    expect(lgStar.hasAttribute('data-tip')).toBe(false);
+    expect(lgStar.hasAttribute('data-no-tip')).toBe(true);
+    click('.burst-heart:disabled');
+    click('.burst-heart:not(:disabled)');
+    expect(change).not.toHaveBeenCalled();
+    click('.burst-star:not(.lg)');
+    expect(change).toHaveBeenLastCalledWith('stop', true);
 });

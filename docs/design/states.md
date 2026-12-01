@@ -1,7 +1,7 @@
 # Ignite デザインシステム：状態の見せ方
 
 <!-- 読むとき: 読み込み中・空・エラー・知らせ・ホバー・押している間の見せ方を決める・直すとき -->
-<!-- 見直した日: 2026-11-28 -->
+<!-- 見直した日: 2026-11-29 -->
 
 [DESIGN.md](../../DESIGN.md) の 8 章。層・原則・文言など全体の決まりと章の一覧は DESIGN.md にある。
 
@@ -43,7 +43,7 @@
 | 枠のある部品 | 枠 `--pri`（ボタンは文字も `--pri-ink`） | `Button`・`Select`・入力欄（`SearchField`・`TextField`・`TextArea`） |
 | 主ボタン | 地 `--solid-hover` | `Button variant="primary"` |
 | 危険ボタン | 地 `--danger-solid`、枠 `--danger-solid`、文字 `--on-danger` | `Button variant="danger"` |
-| 地のない部品（行・項目・アイコン） | `--hover` の地（キーボードで選んでいる `Select` の選択肢も同じ地に枠） | `EntityRow`・`IconButton`・メニューの項目・`Select` の選択肢・`Menu` の項目・`Checkbox`・`RadioGroup`・`Switch`・`Accordion` の見出し・`Pagination` の番号・カレンダーの日・押せる `Kpi`・押せる `SettingRow`・テーマカラーの見本 |
+| 地のない部品（行・項目・アイコン） | `--hover` の地（キーボードで選んでいる `Select` の選択肢も同じ地に枠） | `EntityRow`・`IconButton`・`HeartButton`・`StarButton`・メニューの項目・`Select` の選択肢・`Menu` の項目・`Checkbox`・`RadioGroup`・`Switch`・`Accordion` の見出し・`Pagination` の番号・カレンダーの日・押せる `Kpi`・押せる `SettingRow`・テーマカラーの見本 |
 | 地のない文字だけの部品 | 文字を濃く（`--link-hover`・`--pri-ink`） | `LinkButton`・`Crumbs`・`Brand` |
 | 切り替えの選んでいない項目 | `--hover-strong` の地、文字 `--ink`（沈んだ地の上でわかる濃さ。選択中の淡い主要色の地と別の色） | `Segmented`・`Tabs` |
 | 文中のリンク・値 | `--pri-soft` の地、文字 `--pri-ink` | `CopyText` |
@@ -60,7 +60,7 @@
 
 押せるものは、押している間（`:active`。マウスのボタン・指を離すまで）にホバーからもう一段見た目を進め、押したことが手応えとして伝わるようにする（2026-10-19、#78）。ホバーと同じく部品の形で決め、ホバーの次の段にする。新しい部品を足すときも、下のどれかに当てはめる。
 
-- **大きさ**: 小さな部品（`Button`・`IconButton`・`Segmented`・`Tabs`・人名や取り消せるタグの × などのチップ・押せる `Tag`・テーマカラーとマーカー色の見本）は押している間 `--press-scale`（96%）に縮め、離すと `--press-back`（ばね）で戻す。広い面（一覧の行・メニューの項目・`Select` の選択肢・カード・`Kpi`・`SettingRow`）、文中の文字（`LinkButton`・`Crumbs`・`CopyText`）、絵の上の部品は縮めない（広い面が縮むと揺れて文字がにじみ、文中の文字が縮むと行が揺れる）。隣り合う小さな部品どうしの反応をそろえるための決まりで、Material 3 Expressive がボタンの仲間だけを押したときに形を変え、行・カードは色を重ねるのと同じ分け方（2026-10-20、#78。オーナー判断）。縮める量は 0.95〜0.98 の目安の中で、切り替えでも手応えがわかり、ボタンで大げさにならない 96% にする。縮める指定は `scale` で書き、部品の `transform` の動きと重ねない。
+- **大きさ**: 小さな部品（`Button`・`IconButton`・`HeartButton`・`StarButton`・`Segmented`・`Tabs`・人名や取り消せるタグの × などのチップ・押せる `Tag`・テーマカラーとマーカー色の見本）は押している間 `--press-scale`（96%）に縮め、離すと `--press-back`（ばね）で戻す。広い面（一覧の行・メニューの項目・`Select` の選択肢・カード・`Kpi`・`SettingRow`）、文中の文字（`LinkButton`・`Crumbs`・`CopyText`）、絵の上の部品は縮めない（広い面が縮むと揺れて文字がにじみ、文中の文字が縮むと行が揺れる）。隣り合う小さな部品どうしの反応をそろえるための決まりで、Material 3 Expressive がボタンの仲間だけを押したときに形を変え、行・カードは色を重ねるのと同じ分け方（2026-10-20、#78。オーナー判断）。縮める量は 0.95〜0.98 の目安の中で、切り替えでも手応えがわかり、ボタンで大げさにならない 96% にする。縮める指定は `scale` で書き、部品の `transform` の動きと重ねない。
 - **色**: 下の表（ホバーの次の段）。
 
 | 部品の形 | 押している間 | 例 |
@@ -68,7 +68,7 @@
 | 枠のある部品 | ホバーの枠・文字のまま、地 `--press` | `Button`・`Select`・枠のあるパンくず・人のカード・テーマカラーの見本・左メニューの開閉のつまみ |
 | 主ボタン | 地 `--solid-press` | `Button variant="primary"` |
 | 危険ボタン | 地 `--danger-solid-press`、枠 `--danger-solid-press`、文字 `--on-danger` | `Button variant="danger"` |
-| 地のない部品（行・項目・アイコン） | `--press` の地 | `EntityRow`・`IconButton`・メニューの項目・`Select` の選択肢・押せる `Kpi`・押せる `SettingRow`・チェックの行 |
+| 地のない部品（行・項目・アイコン） | `--press` の地 | `EntityRow`・`IconButton`・`HeartButton`・`StarButton`・メニューの項目・`Select` の選択肢・押せる `Kpi`・押せる `SettingRow`・チェックの行 |
 | 地のない文字だけの部品 | 文字 `--link-press` | `LinkButton`・`Crumbs`・`Brand` |
 | 切り替えの選んでいない項目 | 色はホバーのまま（縮むだけ）。押した手応えは形で、選んだ結果は選択中の地のスライドで伝え、色の変化を重ねない（2026-10-20、#78） | `Segmented`・`Tabs` |
 | 文中のリンク・値 | `--pri-soft-2` の地、文字 `--pri-ink-2` | `CopyText`・人名 |
