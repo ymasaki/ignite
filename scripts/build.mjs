@@ -12,8 +12,8 @@ fs.mkdirSync(dist, { recursive: true })
 
 const builds = []
 builds.push(await build({ absWorkingDir: root, metafile: true, entryPoints: [path.join(root, 'src/index.ts')], outfile: path.join(dist, 'index.js'), bundle: true, format: 'esm', jsx: 'automatic', target: 'es2022', external: ['react', 'react/jsx-runtime', 'react-dom', '@tabler/icons-react'] }))
-builds.push(await build({ absWorkingDir: root, metafile: true, entryPoints: [path.join(root, 'audit/index.ts')], outfile: path.join(dist, 'audit.js'), bundle: true, format: 'esm', platform: 'node', target: 'node20', external: ['@playwright/test', '@axe-core/playwright'] }))
-builds.push(await build({ absWorkingDir: root, metafile: true, entryPoints: [path.join(root, 'cli/index.ts')], outfile: path.join(dist, 'cli.js'), bundle: true, format: 'esm', platform: 'node', target: 'node20', banner: { js: '#!/usr/bin/env node' } }))
+builds.push(await build({ absWorkingDir: root, metafile: true, entryPoints: [path.join(root, 'audit/index.ts')], outfile: path.join(dist, 'audit.js'), bundle: true, format: 'esm', platform: 'node', target: 'node22', external: ['@playwright/test', '@axe-core/playwright'] }))
+builds.push(await build({ absWorkingDir: root, metafile: true, entryPoints: [path.join(root, 'cli/index.ts')], outfile: path.join(dist, 'cli.js'), bundle: true, format: 'esm', platform: 'node', target: 'node22', banner: { js: '#!/usr/bin/env node' } }))
 fs.chmodSync(path.join(dist, 'cli.js'), 0o755)
 // 外部パッケージのコードを同梱したときだけ、その権利表記を dist に添える（いまは react などを利用者側で入れるので同梱しない）
 const bundled = builds.flatMap(result => Object.keys(result.metafile.inputs).map(input => path.resolve(root, input)))
