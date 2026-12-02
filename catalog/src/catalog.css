@@ -179,6 +179,7 @@
 .cat-demo-chart{display:flex;flex-direction:column;justify-content:center;min-width:0;min-height:190px}
 .cat-demo-chart .gauge{align-self:center}
 .cat-demo-foot{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+.cat-demo-react{display:flex;align-items:center;gap:4px}
 /* シンプルの見本: 個人の設定。部品は枠を重ねず、段の間は 20px の余白と罫線で分ける。
    入と切は左にチェック・右にスイッチの 2 列で行の高さをそろえ、狭いときは 1 列にする */
 .cat-demo-me{gap:20px}
