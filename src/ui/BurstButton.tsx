@@ -43,11 +43,9 @@ const STAR_PARTICLES: readonly Particle[] = Array.from({ length: 5 }, (_, i) => 
   ]
 }).flat()
 
-// 押すたびに軌道を少しずつ変える。向き ±9°・距離と大きさ ±15%・遅れ +0〜30ms、
-// 中心の周りに左右どちらかへ 5〜16° 回して、まっすぐな放射ではなく弧を描かせる
-type Flight = Particle & { swirl: number }
+// 押すたびに軌道を少しずつ変える。向き ±9°・距離と大きさ ±15%・遅れ +0〜30ms（軌道は曲げず、まっすぐ外へ飛ばす）
 const jitter = (rand: () => number, range: number) => (rand() * 2 - 1) * range
-function scatter(particles: readonly Particle[], rand: () => number = Math.random): Flight[] {
+function scatter(particles: readonly Particle[], rand: () => number = Math.random): Particle[] {
   return particles.map((p) => {
     const turn = rad(jitter(rand, 9))
     const k = 1 + jitter(rand, 0.15)
@@ -59,7 +57,6 @@ function scatter(particles: readonly Particle[], rand: () => number = Math.rando
       y: Math.round(y * 10) / 10,
       r: Math.round(p.r * (1 + jitter(rand, 0.15)) * 100) / 100,
       delay: p.delay + Math.round(rand() * 30),
-      swirl: Math.round((rand() < 0.5 ? -1 : 1) * (5 + rand() * 11) * 10) / 10,
     }
   })
 }
@@ -132,9 +129,14 @@ function BurstButton({
           <svg key={burst} className="burst-fx" viewBox="-26 -26 52 52" width="52" height="52" aria-hidden="true">
             <circle className="burst-ring" cx="0" cy="0" r="11" />
             {flights.map((p, i) => (
-              <g key={i} className="burst-pg" style={{ '--bx': `${p.x}px`, '--by': `${p.y}px`, '--bd': `${p.delay}ms`, '--bs': `${p.swirl}deg` } as CSSProperties}>
-                <circle className={`burst-p p-${p.tone}`} cx="0" cy="0" r={p.r} />
-              </g>
+              <circle
+                key={i}
+                className={`burst-p p-${p.tone}`}
+                cx="0"
+                cy="0"
+                r={p.r}
+                style={{ '--bx': `${p.x}px`, '--by': `${p.y}px`, '--bd': `${p.delay}ms` } as CSSProperties}
+              />
             ))}
           </svg>
         )}

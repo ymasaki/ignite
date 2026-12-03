@@ -475,18 +475,15 @@ it('HeartButtonとStarButtonはオフからオンへの切替時だけ弾ける�
     expect(heart.querySelector('.burst-ic')?.classList.contains('pop')).toBe(true);
     expect(heart.querySelectorAll('.burst-fx .burst-ring')).toHaveLength(1);
     expect(heart.querySelectorAll('.burst-fx .burst-p')).toHaveLength(14);
-    // 粒の軌道は押すたびにばらつく。距離は基準の ±15%（17.5〜21.5px）、弧は左右に 5〜16°、遅れは 0〜75ms に収まる
-    const flights = () => [...heart.querySelectorAll<SVGGElement>('.burst-fx .burst-pg')].map(g => ({
-        d: Math.hypot(parseFloat(g.style.getPropertyValue('--bx')), parseFloat(g.style.getPropertyValue('--by'))),
-        s: Math.abs(parseFloat(g.style.getPropertyValue('--bs'))),
-        delay: parseFloat(g.style.getPropertyValue('--bd')),
+    // 粒の軌道は押すたびにばらつく。距離は基準の ±15%（17.5〜21.5px）、遅れは 0〜75ms に収まる
+    const flights = () => [...heart.querySelectorAll<SVGCircleElement>('.burst-fx .burst-p')].map(c => ({
+        d: Math.hypot(parseFloat(c.style.getPropertyValue('--bx')), parseFloat(c.style.getPropertyValue('--by'))),
+        delay: parseFloat(c.style.getPropertyValue('--bd')),
     }));
     const first = flights();
     for (const f of first) {
         expect(f.d).toBeGreaterThanOrEqual(17.5 * 0.85 - 0.1);
         expect(f.d).toBeLessThanOrEqual(21.5 * 1.15 + 0.1);
-        expect(f.s).toBeGreaterThanOrEqual(5);
-        expect(f.s).toBeLessThanOrEqual(16);
         expect(f.delay).toBeGreaterThanOrEqual(0);
         expect(f.delay).toBeLessThanOrEqual(75);
     }
