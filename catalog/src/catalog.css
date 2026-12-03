@@ -178,7 +178,8 @@
 /* 種類を変えても高さを変えない（下の操作が跳ねないように） */
 .cat-demo-chart{display:flex;flex-direction:column;justify-content:center;min-width:0;min-height:190px}
 .cat-demo-chart .gauge{align-self:center}
-.cat-demo-foot{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+/* 高さの違う部品（スイッチ・♥☆・ラベル付きの入力欄）を、箱の下端ではなく最後の行の文字の下端でそろえる */
+.cat-demo-foot{display:flex;flex-wrap:wrap;align-items:last baseline;justify-content:space-between;gap:12px}
 .cat-demo-react{display:flex;align-items:center;gap:4px}
 /* シンプルの見本: 個人の設定。部品は枠を重ねず、段の間は 20px の余白と罫線で分ける。
    入と切は左にチェック・右にスイッチの 2 列で行の高さをそろえ、狭いときは 1 列にする */
