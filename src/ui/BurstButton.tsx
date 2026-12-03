@@ -2,7 +2,7 @@
 // オフからオンへ切り替わったときだけ、アイコンが弾んで粒と輪が放射状に弾ける。
 
 import { IconHeart, IconHeartFilled, IconStar, IconStarFilled } from '@tabler/icons-react'
-import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type CSSProperties } from 'react'
 import { reducedMotion, RollingNumber } from './Motion'
 
 export type BurstButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type' | 'onChange' | 'children'> & {
@@ -43,7 +43,28 @@ const STAR_PARTICLES: readonly Particle[] = Array.from({ length: 5 }, (_, i) => 
   ]
 }).flat()
 
-// 最大遅延 45ms + 粒アニメ 720ms の後に片づける
+// 押すたびに軌道を少しずつ変える。向き ±9°・距離と大きさ ±15%・遅れ +0〜30ms、
+// 中心の周りに左右どちらかへ 5〜16° 回して、まっすぐな放射ではなく弧を描かせる
+type Flight = Particle & { swirl: number }
+const jitter = (rand: () => number, range: number) => (rand() * 2 - 1) * range
+function scatter(particles: readonly Particle[], rand: () => number = Math.random): Flight[] {
+  return particles.map((p) => {
+    const turn = rad(jitter(rand, 9))
+    const k = 1 + jitter(rand, 0.15)
+    const x = (p.x * Math.cos(turn) - p.y * Math.sin(turn)) * k
+    const y = (p.x * Math.sin(turn) + p.y * Math.cos(turn)) * k
+    return {
+      ...p,
+      x: Math.round(x * 10) / 10,
+      y: Math.round(y * 10) / 10,
+      r: Math.round(p.r * (1 + jitter(rand, 0.15)) * 100) / 100,
+      delay: p.delay + Math.round(rand() * 30),
+      swirl: Math.round((rand() < 0.5 ? -1 : 1) * (5 + rand() * 11) * 10) / 10,
+    }
+  })
+}
+
+// 最大遅延 75ms + 粒アニメ 720ms の後に片づける
 const BURST_MS = 840
 
 function BurstButton({
@@ -63,6 +84,7 @@ function BurstButton({
   const seq = useRef(0)
   const prev = useRef(pressed)
   const [burst, setBurst] = useState(0)
+  const flights = useMemo(() => (burst ? scatter(particles) : []), [burst, particles])
 
   useLayoutEffect(() => {
     const was = prev.current
@@ -109,15 +131,10 @@ function BurstButton({
         {burst > 0 && (
           <svg key={burst} className="burst-fx" viewBox="-26 -26 52 52" width="52" height="52" aria-hidden="true">
             <circle className="burst-ring" cx="0" cy="0" r="11" />
-            {particles.map((p, i) => (
-              <circle
-                key={i}
-                className={`burst-p p-${p.tone}`}
-                cx="0"
-                cy="0"
-                r={p.r}
-                style={{ '--bx': `${p.x}px`, '--by': `${p.y}px`, '--bd': `${p.delay}ms` } as CSSProperties}
-              />
+            {flights.map((p, i) => (
+              <g key={i} className="burst-pg" style={{ '--bx': `${p.x}px`, '--by': `${p.y}px`, '--bd': `${p.delay}ms`, '--bs': `${p.swirl}deg` } as CSSProperties}>
+                <circle className={`burst-p p-${p.tone}`} cx="0" cy="0" r={p.r} />
+              </g>
             ))}
           </svg>
         )}
