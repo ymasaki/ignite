@@ -58,10 +58,17 @@ function getCoarse() {
 
 /**
  * タッチ端末（pointer: coarse）で target が縦にはみ出すときに、右端へ細いスクロールバーを重ねて出す。
- * 親の position: relative な要素の中で target の兄弟として置く（target の中に入れるとスクロールと一緒に流れたり監査の段数に混ざるため）
+ * 通常は親の position: relative な要素の中で target の兄弟として置く。
+ * target の中に置く場合は流れない固定位置に置く。topInset で固定ヘッダーの高さをよける。
  */
-export function ScrollBar({ target, inset = 10 }: { target: RefObject<HTMLElement | null>; inset?: number }) {
+export function ScrollBar({ target, inset = 10, topInset = inset, always = false }: {
+  target: RefObject<HTMLElement | null>
+  inset?: number
+  topInset?: number
+  always?: boolean
+}) {
   const coarse = useSyncExternalStore(subscribeCoarse, getCoarse, () => false)
+  const enabled = coarse || always
   const railRef = useRef<HTMLDivElement>(null)
   const thumbRef = useRef<HTMLDivElement>(null)
   const stateRef = useRef({
@@ -95,7 +102,7 @@ export function ScrollBar({ target, inset = 10 }: { target: RefObject<HTMLElemen
     const el = target.current
     const rail = railRef.current
     const thumb = thumbRef.current
-    if (!coarse || !el || !rail || !thumb) return
+    if (!enabled || !el || !rail || !thumb) return
 
     el.dataset.scrollRail = ''
     const state = stateRef.current
@@ -131,9 +138,9 @@ export function ScrollBar({ target, inset = 10 }: { target: RefObject<HTMLElemen
       const pr = isRoot ? { left: 0, top: 0 } : host.getBoundingClientRect()
       const originX = pr.left + (isRoot ? 0 : host.clientLeft)
       const originY = pr.top + (isRoot ? 0 : host.clientTop)
-      const top = Math.round(tr.top - originY + el.clientTop + inset)
+      const top = Math.round(tr.top - originY + el.clientTop + topInset)
       const left = Math.round(tr.left - originX + el.clientLeft + el.clientWidth - RAIL_W)
-      const trackH = Math.max(0, Math.round(el.clientHeight - inset * 2))
+      const trackH = Math.max(0, Math.round(el.clientHeight - topInset - inset))
 
       if (top !== state.top) {
         state.top = top
@@ -209,9 +216,9 @@ export function ScrollBar({ target, inset = 10 }: { target: RefObject<HTMLElemen
       delete rail.dataset.scrolling
       delete rail.dataset.dragging
     }
-  }, [coarse, target, inset])
+  }, [enabled, target, inset, topInset])
 
-  if (!coarse) return null
+  if (!enabled) return null
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     const el = target.current
@@ -220,7 +227,7 @@ export function ScrollBar({ target, inset = 10 }: { target: RefObject<HTMLElemen
     if (!el || !rail || !thumb) return
     if (e.isPrimary === false || (e.pointerType === 'mouse' && e.button !== 0)) return
 
-    const trackH = Math.max(0, Math.round(el.clientHeight - inset * 2))
+    const trackH = Math.max(0, Math.round(el.clientHeight - topInset - inset))
     const m = scrollBarMetrics(el.scrollHeight, el.clientHeight, el.scrollTop, trackH)
     if (m.travel <= 0 || m.maxScroll <= 0) return
 

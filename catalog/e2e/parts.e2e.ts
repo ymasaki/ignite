@@ -1075,6 +1075,33 @@ test('PanelHeader: 任意のボタンを置け、タブは見出しの 16px 下�
   await expect(page.getByText('編集を開きました')).toBeVisible()
 })
 
+for (const { width, host } of [{ width: 1280, host: '.panel' }, { width: 760, host: '.drawer' }]) {
+  test(`PanelHeader: ${host} のスクロールバーは固定ヘッダーより下に収まり、ドラッグで先頭に戻れる`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 540 })
+    await page.goto('/?nav=list&open=p1')
+    const panel = page.locator(host)
+    const rail = panel.locator('.scroll-rail')
+    const stick = panel.locator('.pstick')
+    await expect(rail).toHaveAttribute('data-visible', '', { timeout: 30000 })
+    await expect(panel).toHaveCSS('scrollbar-width', 'none')
+    await panel.evaluate((el) => { el.scrollTop = el.scrollHeight })
+    await expect(stick).toHaveClass(/\bon\b/)
+    await expect(stick.locator('.pstick-bar')).toHaveCSS('opacity', '1')
+    const track = (await rail.boundingBox())!
+    const header = (await stick.locator('.pstick-bar').boundingBox())!
+    expect(track.y).toBeGreaterThanOrEqual(header.y + header.height - 1)
+    const thumb = (await rail.locator('.scroll-thumb').boundingBox())!
+    const x = thumb.x + thumb.width / 2
+    await page.mouse.move(x, thumb.y + thumb.height / 2)
+    await page.mouse.down()
+    await expect(rail).toHaveAttribute('data-dragging', '')
+    await page.mouse.move(x, track.y, { steps: 8 })
+    await page.mouse.up()
+    await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBe(0)
+    await expect(stick).not.toHaveClass(/\bon\b/)
+  })
+}
+
 test('PanelHeader: copyTitle の名前はふだん文字のまま、ホバーでコピーの見た目になり、長くても重ならずはみ出さない', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/?nav=list&open=p1')

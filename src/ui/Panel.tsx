@@ -8,10 +8,11 @@
 // 名前がスクロールで隠れたら、同じ内容を小さくした固定ヘッダーを出す（高さ 0 の sticky に重ねるので本文は動かない）。
 
 import { IconX } from '@tabler/icons-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { IconButton } from './Button'
 import { CopyText } from './CopyText'
+import { ScrollBar } from './ScrollBar'
 
 // 固定ヘッダーの高さ（styles/components/panel.css の .pstick-bar と合わせる）
 const STICK_H = 64
@@ -73,6 +74,10 @@ export function PanelHeader({
   onClose?: () => void
 }) {
   const [titleRef, stuck] = useStuck<HTMLHeadingElement>()
+  const scrollRef = useRef<HTMLElement | null>(null)
+  const setSticky = useCallback((el: HTMLDivElement | null) => {
+    scrollRef.current = el?.closest<HTMLElement>('.panel, .drawer') ?? null
+  }, [])
   const barRef = useRef<HTMLDivElement>(null)
   // 固定ヘッダーでアイコンだけになる文字ボタンにも、ボタンの文字を吹き出しで出す（actions の中身はアプリが渡すので描画後に付ける）
   useEffect(() => {
@@ -87,8 +92,10 @@ export function PanelHeader({
   )
   return (
     <>
-      <div className={`pstick ${stuck ? 'on' : ''}`} inert={!stuck}>
-        <div className="pstick-bar" ref={barRef}>
+      <div className={`pstick ${stuck ? 'on' : ''}`} ref={setSticky}>
+        {/* つまみをドラッグしながら見出しが切り替わっても、バーの範囲は動かさない */}
+        <ScrollBar target={scrollRef} always topInset={STICK_H} />
+        <div className="pstick-bar" ref={barRef} inert={!stuck}>
           {smallVisual}
           <div className="pstick-t">
             <b>{title}</b>
