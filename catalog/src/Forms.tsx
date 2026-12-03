@@ -7,6 +7,8 @@ import { Case, Cases, Page, Spec } from './kit'
 const CITIES = ['札幌', '仙台', '東京', '横浜', '名古屋', '京都', '大阪', '神戸', '広島', '福岡', '那覇'].map((c) => ({ value: c, label: c }))
 
 const person = (p: (typeof PROJECTS)[number]) => ({ key: p.id, title: p.owner, reading: p.ownerReading, titleExtra: <span className="cat-reading">{p.ownerReading}</span>, sub: p.name, lead: <Avatar initial={p.initial} tone={p.tone} /> })
+// 顔アイコン付きの選択肢（Select の lead）。名前は中身の文字から作るので、頭文字が見えていても名前とずれない（カタログ監査の axe が測る）
+const OWNERS = PROJECTS.map((p) => ({ value: p.id, label: p.owner, lead: <Avatar initial={p.initial} tone={p.tone} size="xs" /> }))
 const work = (p: (typeof PROJECTS)[number]) => ({ key: `w-${p.id}`, title: p.name, reading: p.reading, sub: p.owner, trailing: <Tag>{p.status}</Tag>, lead: <Avatar initial={p.initial} tone={p.tone} /> })
 
 /** 打つたびに候補を絞る例。「完了も含めて探す」で範囲を広げ、打ち直すと戻す */
@@ -136,6 +138,7 @@ export function FormsPage({ target }: { target?: string | null }) {
   const [live, setLive] = useState(true)
   const [weekly, setWeekly] = useState(false)
   const [role, setRole] = useState('edit')
+  const [owner, setOwner] = useState('p1')
   const [sent, setSent] = useState(false)
   const [channel, setChannel] = useState<string | null>(null)
   const [q, setQ] = useState('')
@@ -149,6 +152,7 @@ export function FormsPage({ target }: { target?: string | null }) {
           <div className="cat-form two">
             <FormField label="名前" required hint="画面に出る名前" error={sent && !name ? '名前を入れてください' : undefined}><TextField value={name} onChange={setName} placeholder="佐藤 葵" /></FormField>
             <FormField label="権限" required><Select value={role} onChange={setRole} options={[{ value: 'edit', label: '編集できる' }, { value: 'view', label: '見るだけ' }]} /></FormField>
+            <FormField label="責任者"><Select value={owner} onChange={setOwner} options={OWNERS} /></FormField>
             <div className="span"><FormField label="通知先" group required error={sent && !channel ? '通知先を選んでください' : undefined}><RadioGroup value={channel} onChange={setChannel} inline options={[{ value: 'mail', label: 'メール' }, { value: 'chat', label: 'チャット' }]} /></FormField></div>
             <div className="span"><FormField label="メモ" hint="200 字まで"><TextArea value={memo} onChange={setMemo} maxLength={200} rows={2} /></FormField></div>
             <div className="span cat-end"><Button variant="primary" onClick={() => { setSent(true); if (name && channel) toast('保存しました', { tone: 'ok' }); else requestAnimationFrame(() => focusFirstInvalid()) }}>保存する</Button></div>

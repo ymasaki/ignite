@@ -1,7 +1,7 @@
 // 入力欄の見出し・補足・エラーの枠（FormField）と、中の入力欄へ渡す仕組み（useField）。見た目は styles/components/form.css。
 
 import { IconAlertCircle } from '@tabler/icons-react'
-import { createContext, isValidElement, useContext, useId, type ReactNode } from 'react'
+import { createContext, isValidElement, useContext, useEffect, useId, type ReactNode, type RefObject } from 'react'
 
 interface FieldState {
   id?: string
@@ -15,6 +15,26 @@ const FieldContext = createContext<FieldState | null>(null)
 
 /** FormField の中なら枠の名前・補足・エラーを受け取る。label は枠の外で使うときの名前（枠の中では省ける） */
 export const useField = (label?: string): FieldState => ({ ...useContext(FieldContext), ...(label ? { label } : {}) })
+
+/**
+ * 見出し（FormField の label）を押したら、欄へフォーカスを移して押す。ネイティブの label が結んだボタンにする動きと同じ。
+ * 名前を中身の文字から作るボタン（Select）は、label を for で結ぶと名前が見出しだけになって値が抜けるので、結ばずにこれを使う
+ */
+export function useLabelClick(id: string | undefined, ref: RefObject<HTMLElement | null>, disabled = false) {
+  useEffect(() => {
+    const el = ref.current
+    if (!id || !el || disabled) return
+    const root = el.getRootNode() as Document | ShadowRoot
+    const label = root.querySelector<HTMLLabelElement>(`label[for="${CSS.escape(id)}"]`)
+    if (!label) return
+    const onClick = () => {
+      el.focus()
+      el.click()
+    }
+    label.addEventListener('click', onClick)
+    return () => label.removeEventListener('click', onClick)
+  }, [id, ref, disabled])
+}
 
 /** input・textarea に渡す属性 */
 export const fieldProps = (f: FieldState) => ({ id: f.id, 'aria-describedby': f.describedBy, 'aria-invalid': f.invalid || undefined, 'aria-required': f.required || undefined })

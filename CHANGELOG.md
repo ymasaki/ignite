@@ -4,6 +4,17 @@
 
 採用アプリは `npx ignite upgrade ./vendor/次の版.tgz`（[採用手順](docs/adopting.md#更新を取り込む)）でこの内容を確かめて取り込む。形式は [docs/releasing.md](docs/releasing.md)。
 
+## 1.43.2（2026-12-03）
+
+### 修正
+
+- `Select` のボタンが `aria-label` で名前を上書きしていたため、選んだ項目の `lead` に `Avatar` の頭文字など見える文字があると、見える文字が名前に含まれず axe の `label-content-name-mismatch` に外れていた。`aria-label` をやめ、ボタンの中身の文字から名前を作るようにした（見出しは `.sr-only` で足し、`lead` は `aria-hidden`）。読み上げ名は従来と同じ「見出し: 値」で、文字列・数値の `meta` は「見出し: 値 補足」のまま含め、それ以外の `meta` と `lead` は含めない。`display`（回る数字など）を渡したときは、見える表示を `aria-hidden` にして選んだ項目の `label` を読む。見出しが空のときは「: 値」とせず値だけを読む。
+- `FormField` の中の `Select` は、ボタンに `id` を付けず見出しの `label` を結ばないようにした（結ぶと名前が見出しだけになり値が抜ける）。見出しを押すとボタンへ移って一覧を開く動きは保っている。`aria-describedby`・`aria-invalid` は従来どおり。`DatePicker` は変えていない（名前が見える日付を含み、規則に通る）。
+
+### 破壊的変更
+
+- `Select` のボタンから `aria-label` 属性と `id` 属性がなくなった。採用アプリのテストで `button[aria-label="…"]` や `#<FormField の id>` で Select のボタンを引いている場合は、`getByRole('button', { name: '見出し: 値' })`（前方一致なら `{ name: /^見出し/ }`）で引くように直す。読み上げ名そのものは変わらないので、`getByRole`・`toHaveAccessibleName` で確かめているテストは直さなくてよい。
+
 ## 1.43.1（2026-12-03）
 
 ### 修正

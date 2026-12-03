@@ -693,6 +693,44 @@ test('Select: 開いているあいだに親が描き直しても、今の項目
   await expect(opt).toBeFocused()
 })
 
+test('Select: 顔アイコン付きでも名前は中身の文字から作り、見える文字とずれない', async ({ page }) => {
+  await open(page, 'forms')
+  const btn = page.getByRole('button', { name: /^責任者/ })
+  await expect(btn).toHaveAccessibleName('責任者: 佐藤 葵')
+  await expect(btn).not.toHaveAttribute('aria-label')
+  await expect(btn).not.toHaveAttribute('id')
+  const axe = () => new AxeBuilder({ page }).withRules(['label-content-name-mismatch']).analyze()
+  expect((await axe()).violations).toEqual([])
+  await btn.click()
+  await page.getByRole('option', { name: '鈴木 陸' }).click()
+  await expect(btn).toHaveAccessibleName('責任者: 鈴木 陸')
+  expect((await axe()).violations).toEqual([])
+  // 検出力の確認: 以前のように aria-label で名前を上書きすると、頭文字（鈴）が名前に含まれず同じ規則に外れる
+  await btn.evaluate((el) => el.setAttribute('aria-label', '責任者: 鈴木 陸'))
+  expect((await axe()).violations.map((v) => v.id)).toEqual(['label-content-name-mismatch'])
+})
+
+test('Select: FormField の見出しを押すと、ボタンへ移って一覧を開く', async ({ page }) => {
+  await open(page, 'forms')
+  await page.locator('label.ff-label', { hasText: /^責任者$/ }).click()
+  // 開くと選択中の選択肢へ移る。Esc で閉じるとボタンへ戻る（見出しから開いてもボタンを押したときと同じ）
+  await expect(page.getByRole('listbox', { name: '責任者' })).toBeVisible()
+  await expect(page.getByRole('option', { name: '佐藤 葵' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^責任者/ })).toBeFocused()
+})
+
+test('DatePicker: トリガーの名前は見える日付を含み、label-content-name-mismatch に外れない', async ({ page }) => {
+  await open(page, 'forms')
+  // 枠のスクロールの外にある文字を axe は見えない文字として扱い、規則の対象から外すので、見える位置へ運んでから測る
+  await page.getByRole('button', { name: /^期限/ }).scrollIntoViewIfNeeded()
+  const r = await new AxeBuilder({ page }).include('.datepicker').withRules(['label-content-name-mismatch']).analyze()
+  expect(r.violations).toEqual([])
+  // aria-label を持つので規則の対象になっている（測られずに通ったのではない）
+  expect(r.passes.find((p) => p.id === 'label-content-name-mismatch')?.nodes.length).toBeGreaterThan(0)
+})
+
 for (const [label, role, name, error] of [['スイッチ', 'switch', '同意', '同意してください'], ['プルダウン', 'button', /^担当/, '担当を選んでください'], ['日付', 'button', /^開始日/, '開始日を選んでください']] as const) {
   test(`focusFirstInvalid: ${label}のエラーが読み上げに伝わり、そこへ移る`, async ({ page }) => {
     await open(page, 'forms')

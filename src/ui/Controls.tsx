@@ -3,7 +3,7 @@
 import { IconCheck, IconChevronDown, IconChevronUp, IconSearch, IconX } from '@tabler/icons-react'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { shortcutsOn } from '../assist'
-import { useField } from './Field'
+import { useField, useLabelClick } from './Field'
 import { RollingNumber, reducedMotion } from './Motion'
 
 /**
@@ -175,6 +175,10 @@ export function Select<T extends string>({ value, options, onChange, label: labe
   const cur = options.find((o) => o.value === value) || options[0]
   const listRef = useRef<HTMLDivElement>(null)
   const btnRef = useRef<HTMLButtonElement>(null)
+  // FormField の見出しを押したらボタンへ移って開く（label を for で結ばないので、ネイティブの動きの代わり）
+  useLabelClick(f.id, btnRef, disabled)
+  const custom = display != null
+  const spokenMeta = typeof cur?.meta === 'string' || typeof cur?.meta === 'number'
   // fit: ボタンの幅が足りないとき、名前を省略する前に補足（meta）→ 先頭の印（lead）の順に隠して、名前をなるべく全部出す
   useLayoutEffect(() => {
     const b = btnRef.current
@@ -236,11 +240,18 @@ export function Select<T extends string>({ value, options, onChange, label: labe
     <Popover
       className={`select ${size}`}
       trigger={(open, toggle) => (
-        <button ref={btnRef} id={f.id} type="button" disabled={disabled} className={`btn select-btn ${open ? 'on' : ''}`} aria-invalid={f.invalid || undefined} aria-haspopup="listbox" aria-expanded={open} aria-label={`${label}: ${cur?.label ?? ''}${typeof cur?.meta === 'string' || typeof cur?.meta === 'number' ? ` ${cur.meta}` : ''}`} aria-describedby={f.describedBy} onClick={toggle}>
+        // 名前は aria-label で上書きせず中身の文字から作る（「見出し: 値 補足」）。上書きすると、見える文字（lead の頭文字など）が名前に含まれず
+        // 音声操作で呼べない（axe の label-content-name-mismatch）。id も付けない（FormField の label が結ばれると、名前が見出しだけになる）
+        <button ref={btnRef} type="button" disabled={disabled} className={`btn select-btn ${open ? 'on' : ''}`} aria-invalid={f.invalid || undefined} aria-haspopup="listbox" aria-expanded={open} aria-describedby={f.describedBy} onClick={toggle}>
+          {/* 見出しは読み上げにだけ渡す。display（回る数字など）を出すときは、読み上げには選んだ項目の label を渡す */}
+          {(label || custom) && <span className="sr-only">{label && `${label}: `}{custom && cur?.label}</span>}
           {/* data-fit: 狭いときに落とす順番の目印（DESIGN.md 5 章。監査が「主役を詰める前に extra を隠したか」を測る） */}
-          {cur?.lead && <span className="sel-lead" data-fit="extra">{cur.lead}</span>}
-          <span className="sel-label" data-fit="main">{display ?? cur?.label}</span>
-          {cur?.meta != null && <span className="sel-meta num" data-fit="extra">{cur.meta}</span>}
+          {/* 先頭の印（顔アイコンなど）は名前に入れない（従来の名前と同じ「見出し: 値 補足」に保つ） */}
+          {cur?.lead && <span className="sel-lead" data-fit="extra" aria-hidden="true">{cur.lead}</span>}
+          <span className="sel-label" aria-hidden={custom || undefined} data-fit="main">{custom ? display : cur?.label}</span>
+          {/* 補足は fit で隠しても名前から抜けないよう、読み上げには .sr-only で渡す（文字列・数値のときだけ。見える補足は読ませない） */}
+          {spokenMeta && <span className="sr-only">{cur.meta}</span>}
+          {cur?.meta != null && <span className="sel-meta num" data-fit="extra" aria-hidden="true">{cur.meta}</span>}
           <IconChevronDown className="sel-chev" size={15} stroke={1.8} />
         </button>
       )}

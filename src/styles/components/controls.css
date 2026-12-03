@@ -66,7 +66,8 @@
 .select .popover-body.flip{left:auto;right:0}
 
 /* 1 つを選ぶプルダウン（Select）。ボタンは .btn、一覧はポップオーバー。.lg はヘッダーに置く大きさ */
-.select-btn{max-width:340px;color:var(--ink)}
+/* position は読み上げ用の見出し（.sr-only）の位置の基準（狭い画面のヘッダーでは .select が static になり、基準がボタンの外へ出るため） */
+.select-btn{position:relative;max-width:340px;color:var(--ink)}
 /* 選んだものが変わって幅が変わるとき（Select が .resizing を付ける）。はみ出した文字は動いている間だけ隠す */
 .select-btn.resizing{overflow:hidden;transition:width .3s var(--ease-in-out)}
 /* 動いている間は名前を縮めない（省略記号で「…」に変わってちらつくため）。はみ出しは右端で隠れるだけにする */
