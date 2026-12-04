@@ -3137,7 +3137,7 @@ test('HeartButton・StarButton・CampfireButton: オンにしたときだけ演�
   await expect(fire.locator('.fire-flame')).toHaveCount(1)
   await expect(fire.locator('.burst-fx .fire-glow')).toHaveCount(1)
   await expect(fire.locator('.burst-fx .burst-p')).toHaveCount(9)
-  expect(await fire.locator('.fire-flame').evaluate((el) => getComputedStyle(el).animationName)).toBe('burstFlameRise')
+  expect(await fire.locator('.fire-burn').evaluate((el) => getComputedStyle(el).animationName)).toBe('burstFlameRise, burstFlameSway')
   await expect(fire.locator('.burst-fx')).toHaveCount(0, { timeout: 2500 })
   await fire.click()
   await expect(fire).toHaveAttribute('aria-pressed', 'false')

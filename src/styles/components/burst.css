@@ -33,10 +33,10 @@
 /* 焚き火。炎の芯は炎の色に白（--on-solid はどのスキン・モードでも白）を混ぜ、明暗どちらの地でも外炎より明るい芯に見せる */
 .fire-icon{overflow:visible}
 .fire-core{fill:color-mix(in srgb,currentColor 45%,var(--on-solid))}
-.fire-flame,.fire-core{transform-box:fill-box;transform-origin:50% 100%}
-/* 炎が根元から燃え上がって左右に揺れ、芯が少し遅れて伸びる。薪は火がついた瞬間に小さく沈んで戻る */
-.burst-campfire .burst-ic.pop .fire-flame{animation:burstFlameRise .72s both}
-.burst-campfire .burst-ic.pop .fire-core{animation:burstFlameRise .64s .09s both}
+.fire-burn{transform-box:fill-box;transform-origin:50% 100%}
+/* 炎と芯をまとめて、根元から 1 本の減速カーブで伸ばす（弾ませず、芯も遅らせない。加速が 2 回に分かれて見えないようにする）。
+   揺れは伸びとは別のアニメーション（rotate）にして、伸びる速さを乱さない。薪は火がついた瞬間に小さく沈んで戻る */
+.burst-campfire .burst-ic.pop .fire-burn{animation:burstFlameRise .62s cubic-bezier(.22,.8,.32,1) both,burstFlameSway .9s both}
 .burst-campfire .burst-ic.pop .fire-logs{animation:burstLogsSettle .3s ease-out both}
 /* 炎の後ろに広がって消える柔らかい光 */
 .fire-glow{fill:var(--pri);transform-origin:0 1px;animation:burstFireGlow .6s cubic-bezier(.16,1,.3,1) both}
@@ -59,11 +59,15 @@
   100%{transform:scale(1) rotate(0deg)}
 }
 @keyframes burstFlameRise{
-  0%{transform:scale(.25,0);animation-timing-function:cubic-bezier(.2,.7,.3,1)}
-  38%{transform:scale(.9,1.3) skewX(-7deg);animation-timing-function:cubic-bezier(.45,0,.55,1)}
-  58%{transform:scale(1.06,.92) skewX(5deg);animation-timing-function:cubic-bezier(.45,0,.55,1)}
-  78%{transform:scale(.97,1.05) skewX(-2deg);animation-timing-function:cubic-bezier(.45,0,.55,1)}
-  100%{transform:scale(1,1) skewX(0deg)}
+  0%{transform:scale(.45,0)}
+  100%{transform:scale(1,1)}
+}
+/* 根元を軸に左右へ小さく傾いて落ち着く（折り返しで速さが 0 になるようにつなぐ） */
+@keyframes burstFlameSway{
+  0%{rotate:0deg;animation-timing-function:cubic-bezier(.3,0,.5,1)}
+  32%{rotate:-4deg;animation-timing-function:cubic-bezier(.45,0,.55,1)}
+  64%{rotate:2.5deg;animation-timing-function:cubic-bezier(.45,0,.55,1)}
+  100%{rotate:0deg}
 }
 @keyframes burstLogsSettle{
   0%{transform:translateY(0)}
