@@ -97,9 +97,9 @@ type Kind = 'heart' | 'star' | 'campfire'
 function CampfireOffIcon({ size }: { size: number }) {
   return (
     <svg className="fire-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4.5 20.5l15 -4" />
-      <path d="M19.5 20.5l-15 -4" />
-      <path d="M12 16.1c-2.5 0 -4.1 -1.6 -4.1 -3.7c0 -2.8 2 -4.8 3.8 -8.3c.5 1.8 1.2 2.7 2 3.8c.9 1.1 2.4 2.4 2.4 4.5c0 2.1 -1.6 3.7 -4.1 3.7z" />
+      <path d="M2.5 21.5l19 -4.5" />
+      <path d="M21.5 21.5l-19 -4.5" />
+      <path d="M12 17.7c-3.5 0 -5.74 -1.92 -5.74 -4.44c0 -3.36 2.8 -5.76 5.32 -9.96c.7 2.16 1.68 3.24 2.8 4.56c1.26 1.32 3.36 2.88 3.36 5.4c0 2.52 -2.24 4.44 -5.74 4.44z" />
     </svg>
   )
 }
@@ -109,11 +109,11 @@ function CampfireOnIcon({ size }: { size: number }) {
   return (
     <svg className="fire-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <g className="fire-logs">
-        <path d="M4.5 20.5l15 -4" />
-        <path d="M19.5 20.5l-15 -4" />
+        <path d="M2.5 21.5l19 -4.5" />
+        <path d="M21.5 21.5l-19 -4.5" />
       </g>
-      <path className="fire-flame" stroke="none" fill="currentColor" d="M12 17c-3 0 -5 -2 -5 -4.6c0 -3.3 2.4 -5.6 4.6 -9.9c.5 2.2 1.4 3.3 2.4 4.6c1 1.3 3 2.9 3 5.3c0 2.6 -2 4.6 -5 4.6z" />
-      <path className="fire-core" stroke="none" d="M12 16c-1.5 0 -2.5 -1 -2.5 -2.3c0 -1.6 1.2 -2.6 2.4 -4.4c.5 1.4 2.6 2.4 2.6 4.4c0 1.3 -1 2.3 -2.5 2.3z" />
+      <path className="fire-flame" stroke="none" fill="currentColor" d="M12 18.6c-4.2 0 -7 -2.4 -7 -5.52c0 -3.96 3.36 -6.72 6.44 -11.88c.7 2.64 1.96 3.96 3.36 5.52c1.4 1.56 4.2 3.48 4.2 6.36c0 3.12 -2.8 5.52 -7 5.52z" />
+      <path className="fire-core" stroke="none" d="M12 17.4c-2.1 0 -3.5 -1.2 -3.5 -2.76c0 -1.92 1.68 -3.12 3.36 -5.28c.7 1.68 3.64 2.88 3.64 5.28c0 1.56 -1.4 2.76 -3.5 2.76z" />
     </svg>
   )
 }
