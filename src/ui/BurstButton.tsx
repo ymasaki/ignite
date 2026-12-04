@@ -1,5 +1,6 @@
 // いいね（HeartButton）とブックマーク（StarButton）。見た目は styles/components/burst.css。
-// オフからオンへ切り替わったときだけ、アイコンが弾んで粒と輪が放射状に弾ける。
+// オフからオンへ切り替わったときだけ演出を出す。ハートはやわらかく脈打ち、小さなハートがふわふわ浮かぶ。
+// スターは弾んで粒と輪が放射状に弾ける。
 
 import { IconHeart, IconHeartFilled, IconStar, IconStarFilled } from '@tabler/icons-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type CSSProperties } from 'react'
@@ -14,7 +15,8 @@ export type BurstButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'ty
   size?: 'md' | 'lg'
 }
 
-type Particle = { x: number; y: number; r: number; delay: number; tone: 'a' | 'b' | 'c' }
+// sway: 浮かびながら左右へゆれる幅（px。符号で最初にゆれる向き）。ハートの粒だけが使う
+type Particle = { x: number; y: number; r: number; delay: number; tone: 'a' | 'b' | 'c'; sway?: number }
 
 const rad = (deg: number) => (deg * Math.PI) / 180
 const pt = (deg: number, dist: number, r: number, delay: number, tone: 'a' | 'b' | 'c'): Particle => ({
@@ -25,14 +27,21 @@ const pt = (deg: number, dist: number, r: number, delay: number, tone: 'a' | 'b'
   tone,
 })
 
-// ハート: 7 方向×大小ペアの 14 粒で全周に有機的に散らす
-const HEART_PARTICLES: readonly Particle[] = Array.from({ length: 7 }, (_, i) => {
-  const base = -90 + (i * 360) / 7
-  return [
-    pt(base - 6, i % 2 === 0 ? 19 : 17.5, 2, 0, 'a'),
-    pt(base + 11, 21.5, 1.25, 45, i % 2 === 0 ? 'b' : 'c'),
-  ]
-}).flat()
+// ハート: 上へ扇形に広がる 6 つの小さなハート。少しずつ遅れて浮かび、左右へゆれながら薄れる
+const HEART_PARTICLES: readonly Particle[] = [
+  { ...pt(-112, 21, 3, 0, 'a'), sway: 3.5 },
+  { ...pt(-66, 22, 2.6, 70, 'b'), sway: -3.5 },
+  { ...pt(-144, 18, 2.2, 140, 'c'), sway: -3 },
+  { ...pt(-36, 18, 2.3, 110, 'a'), sway: 3 },
+  { ...pt(-90, 25, 2.1, 200, 'b'), sway: 4 },
+  { ...pt(-84, 14, 1.8, 40, 'c'), sway: -2.5 },
+]
+
+// 中心 (0,0)・半幅 r の小さなハートの形
+const heartPath = (r: number) => {
+  const f = (n: number) => Math.round(n * r * 100) / 100
+  return `M0 ${f(0.95)}C${f(-0.45)} ${f(0.6)} ${f(-1.1)} ${f(0.15)} ${f(-1.1)} ${f(-0.35)}C${f(-1.1)} ${f(-0.85)} ${f(-0.45)} ${f(-1.05)} 0 ${f(-0.55)}C${f(0.45)} ${f(-1.05)} ${f(1.1)} ${f(-0.85)} ${f(1.1)} ${f(-0.35)}C${f(1.1)} ${f(0.15)} ${f(0.45)} ${f(0.6)} 0 ${f(0.95)}Z`
+}
 
 // スター: 星の 5 頂点に沿った主粒と、その間の副粒の 10 粒
 const STAR_PARTICLES: readonly Particle[] = Array.from({ length: 5 }, (_, i) => {
@@ -57,12 +66,13 @@ function scatter(particles: readonly Particle[], rand: () => number = Math.rando
       y: Math.round(y * 10) / 10,
       r: Math.round(p.r * (1 + jitter(rand, 0.15)) * 100) / 100,
       delay: p.delay + Math.round(rand() * 30),
+      ...(p.sway != null && { sway: Math.round(p.sway * (1 + jitter(rand, 0.3)) * 10) / 10 }),
     }
   })
 }
 
-// 最大遅延 75ms + 粒アニメ 720ms の後に片づける
-const BURST_MS = 840
+// 最長の演出（ハート: 遅延 最大 230ms + 浮かぶ 1100ms）の後に片づける
+const BURST_MS = 1400
 
 function BurstButton({
   kind,
@@ -127,17 +137,15 @@ function BurstButton({
         {icon}
         {burst > 0 && (
           <svg key={burst} className="burst-fx" viewBox="-26 -26 52 52" width="52" height="52" aria-hidden="true">
-            <circle className="burst-ring" cx="0" cy="0" r="11" />
-            {flights.map((p, i) => (
-              <circle
-                key={i}
-                className={`burst-p p-${p.tone}`}
-                cx="0"
-                cy="0"
-                r={p.r}
-                style={{ '--bx': `${p.x}px`, '--by': `${p.y}px`, '--bd': `${p.delay}ms` } as CSSProperties}
-              />
-            ))}
+            {kind === 'heart'
+              ? <circle className="burst-glow" cx="0" cy="0" r="10" />
+              : <circle className="burst-ring" cx="0" cy="0" r="11" />}
+            {flights.map((p, i) => {
+              const style = { '--bx': `${p.x}px`, '--by': `${p.y}px`, '--bd': `${p.delay}ms`, '--bs': `${p.sway ?? 0}px`, '--br': `${Math.round((p.sway ?? 0) * 30) / 10}deg` } as CSSProperties
+              return kind === 'heart'
+                ? <path key={i} className={`burst-p p-${p.tone}`} d={heartPath(p.r)} style={style} />
+                : <circle key={i} className={`burst-p p-${p.tone}`} cx="0" cy="0" r={p.r} style={style} />
+            })}
           </svg>
         )}
       </span>
@@ -150,7 +158,7 @@ function BurstButton({
   )
 }
 
-/** いいね（ライク）用のハートボタン。オフからオンに切り替えられると粒が弾けてハートが弾む */
+/** いいね（ライク）用のハートボタン。オフからオンに切り替えられるとハートがやわらかく脈打ち、小さなハートがふわふわ浮かぶ */
 export function HeartButton(props: BurstButtonProps) {
   return <BurstButton kind="heart" particles={HEART_PARTICLES} defaultLabel="いいね" {...props} />
 }

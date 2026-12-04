@@ -444,7 +444,7 @@ it('表の行全体のクリックでチェックを切り替え、行内の操�
     render(<DataTable label="読込表" columns={['名前']} rows={[]} rowKeys={[]} selected={[]} onSelect={plainSelect} loading/>);
     expect(el('tbody tr').classList.contains('pick')).toBe(false);
 });
-it('HeartButtonとStarButtonはオフからオンへの切替時だけ弾ける演出を出し、初期オンや動きを減らす設定では出さない', () => {
+it('HeartButtonとStarButtonはオフからオンへの切替時だけ演出を出し、初期オンや動きを減らす設定では出さない', () => {
     delete document.documentElement.dataset.motion;
     const change = vi.fn();
     function Demo({ initial = false, count }: { initial?: boolean; count?: number }) {
@@ -467,34 +467,40 @@ it('HeartButtonとStarButtonはオフからオンへの切替時だけ弾ける�
     expect(star.getAttribute('aria-pressed')).toBe('false');
     expect(document.querySelectorAll('.burst-fx')).toHaveLength(0);
 
-    // オフ→オンで粒とリングが出て、一定時間後に片づく
+    // オフ→オンで淡い光と小さなハートが出て、一定時間後に片づく
     click('.burst-heart');
     expect(change).toHaveBeenLastCalledWith('heart', true);
     expect(heart.getAttribute('aria-pressed')).toBe('true');
     expect(heart.getAttribute('aria-label')).toBe('いいね 13');
     expect(heart.querySelector('.burst-ic')?.classList.contains('pop')).toBe(true);
-    expect(heart.querySelectorAll('.burst-fx .burst-ring')).toHaveLength(1);
-    expect(heart.querySelectorAll('.burst-fx .burst-p')).toHaveLength(14);
-    // 粒の軌道は押すたびにばらつく。距離は基準の ±15%（17.5〜21.5px）、遅れは 0〜75ms に収まる
-    const flights = () => [...heart.querySelectorAll<SVGCircleElement>('.burst-fx .burst-p')].map(c => ({
+    expect(heart.querySelectorAll('.burst-fx .burst-glow')).toHaveLength(1);
+    expect(heart.querySelectorAll('.burst-fx .burst-ring')).toHaveLength(0);
+    expect(heart.querySelectorAll('.burst-fx path.burst-p')).toHaveLength(6);
+    // 浮かぶ先は押すたびにばらつく。上へ向かい、距離は基準の ±15%（14〜25px）、遅れは 0〜230ms、ゆれ幅は 1.7〜5.2px に収まる
+    const flights = () => [...heart.querySelectorAll<SVGPathElement>('.burst-fx .burst-p')].map(c => ({
+        y: parseFloat(c.style.getPropertyValue('--by')),
         d: Math.hypot(parseFloat(c.style.getPropertyValue('--bx')), parseFloat(c.style.getPropertyValue('--by'))),
         delay: parseFloat(c.style.getPropertyValue('--bd')),
+        sway: Math.abs(parseFloat(c.style.getPropertyValue('--bs'))),
     }));
     const first = flights();
     for (const f of first) {
-        expect(f.d).toBeGreaterThanOrEqual(17.5 * 0.85 - 0.1);
-        expect(f.d).toBeLessThanOrEqual(21.5 * 1.15 + 0.1);
+        expect(f.y).toBeLessThan(0);
+        expect(f.d).toBeGreaterThanOrEqual(14 * 0.85 - 0.1);
+        expect(f.d).toBeLessThanOrEqual(25 * 1.15 + 0.1);
         expect(f.delay).toBeGreaterThanOrEqual(0);
-        expect(f.delay).toBeLessThanOrEqual(75);
+        expect(f.delay).toBeLessThanOrEqual(230);
+        expect(f.sway).toBeGreaterThanOrEqual(2.5 * 0.7 - 0.1);
+        expect(f.sway).toBeLessThanOrEqual(4 * 1.3 + 0.1);
     }
-    advance(840);
+    advance(1400);
     expect(heart.querySelectorAll('.burst-fx')).toHaveLength(0);
     expect(heart.querySelector('.burst-ic')?.classList.contains('pop')).toBe(false);
     click('.burst-heart');
     click('.burst-heart');
-    expect(flights()).toHaveLength(14);
+    expect(flights()).toHaveLength(6);
     expect(flights()).not.toEqual(first);
-    advance(840);
+    advance(1400);
 
     // オン→オフでは弾けず、星をオフ→オンにすると10粒が弾ける
     click('.burst-heart');
@@ -502,7 +508,8 @@ it('HeartButtonとStarButtonはオフからオンへの切替時だけ弾ける�
     expect(heart.querySelectorAll('.burst-fx')).toHaveLength(0);
     click('.burst-star');
     expect(change).toHaveBeenLastCalledWith('star', true);
-    expect(star.querySelectorAll('.burst-fx .burst-p')).toHaveLength(10);
+    expect(star.querySelectorAll('.burst-fx circle.burst-p')).toHaveLength(10);
+    expect(star.querySelectorAll('.burst-fx .burst-ring')).toHaveLength(1);
     // 途中でオフへ戻すと演出もすぐ閉じる
     click('.burst-star');
     expect(star.querySelectorAll('.burst-fx')).toHaveLength(0);

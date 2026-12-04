@@ -3083,7 +3083,7 @@ test('StackTimeline: 末尾から開き、空き期間をまとめ、軸を下�
   await expect(body.getByRole('button', { name: /^20\d\d年 / })).toHaveCount(0)
 })
 
-test('HeartButton・StarButton: オンにしたときだけ粒が弾け、動きを減らす設定とオフ切替では弾けない', async ({ page }) => {
+test('HeartButton・StarButton: オンにしたときだけ演出が出て、動きを減らす設定とオフ切替では弾けない', async ({ page }) => {
   await open(page, 'actions')
   const spec = page.locator('[data-spec="reaction"]')
   const heartCase = spec.locator('.cat-case', { hasText: 'ハート' })
@@ -3098,12 +3098,12 @@ test('HeartButton・StarButton: オンにしたときだけ粒が弾け、動き
   await expect(starLg).toHaveAttribute('aria-pressed', 'true')
   await expect(spec.locator('.burst-fx')).toHaveCount(0)
 
-  // クリックしてオンにすると粒とリングが現れ、アニメーション終了後に片づく
+  // クリックしてオンにすると淡い光と小さなハートが現れ、アニメーション終了後に片づく
   await heart.click()
   await expect(heart).toHaveAttribute('aria-pressed', 'true')
-  await expect(heart.locator('.burst-fx .burst-ring')).toHaveCount(1)
-  await expect(heart.locator('.burst-fx .burst-p')).toHaveCount(14)
-  await expect(heart.locator('.burst-fx')).toHaveCount(0, { timeout: 2000 })
+  await expect(heart.locator('.burst-fx .burst-glow')).toHaveCount(1)
+  await expect(heart.locator('.burst-fx path.burst-p')).toHaveCount(6)
+  await expect(heart.locator('.burst-fx')).toHaveCount(0, { timeout: 3000 })
 
   // オンからオフへ戻しても弾けない
   await heart.click()
@@ -3116,7 +3116,7 @@ test('HeartButton・StarButton: オンにしたときだけ粒が弾け、動き
   await expect(heartCount).toHaveAttribute('aria-pressed', 'true')
   await expect(heartCount).toHaveAttribute('aria-label', 'いいね 13')
   await expect(heartCount.locator('.burst-fx')).toHaveCount(1)
-  await expect(heartCount.locator('.burst-fx')).toHaveCount(0, { timeout: 2000 })
+  await expect(heartCount.locator('.burst-fx')).toHaveCount(0, { timeout: 3000 })
   const afterBox = (await heartCount.boundingBox())!
   expect(Math.abs(beforeBox.height - afterBox.height)).toBeLessThanOrEqual(0.5)
 
@@ -3124,7 +3124,8 @@ test('HeartButton・StarButton: オンにしたときだけ粒が弾け、動き
   await star.focus()
   await page.keyboard.press('Space')
   await expect(star).toHaveAttribute('aria-pressed', 'true')
-  await expect(star.locator('.burst-fx .burst-p')).toHaveCount(10)
+  await expect(star.locator('.burst-fx .burst-ring')).toHaveCount(1)
+  await expect(star.locator('.burst-fx circle.burst-p')).toHaveCount(10)
   await expect(star.locator('.burst-fx')).toHaveCount(0, { timeout: 2000 })
 
   // 動きを減らす設定ではオンに切り替わっても弾けない
