@@ -93,14 +93,13 @@ const CAMPFIRE_MS = 1420
 
 type Kind = 'heart' | 'star' | 'campfire'
 
-/** 火のついていない薪: 下で交差する 2 本の薪と、その上に組んだ 2 本の枝 */
+/** 火のついていない薪: 下で交差する 2 本の薪と、輪郭だけの炎（ハート・スターの輪郭と同じく、オンで塗りの炎になる） */
 function CampfireOffIcon({ size }: { size: number }) {
   return (
     <svg className="fire-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M4.5 20.5l15 -4" />
       <path d="M19.5 20.5l-15 -4" />
-      <path d="M8.6 15l4.6 -10.5" />
-      <path d="M15.4 15l-4.6 -10.5" />
+      <path d="M12 16.1c-2.5 0 -4.1 -1.6 -4.1 -3.7c0 -2.8 2 -4.8 3.8 -8.3c.5 1.8 1.2 2.7 2 3.8c.9 1.1 2.4 2.4 2.4 4.5c0 2.1 -1.6 3.7 -4.1 3.7z" />
     </svg>
   )
 }
@@ -219,7 +218,7 @@ export function StarButton(props: BurstButtonProps) {
   return <BurstButton kind="star" particles={STAR_PARTICLES} defaultLabel="ブックマーク" {...props} />
 }
 
-/** 焚き火ボタン。火のない薪から、オンに切り替えられると炎が燃え上がって火の粉が舞い、燃えている薪に変わる */
+/** 焚き火ボタン。輪郭の炎と薪（火のない状態）から、オンに切り替えられると炎が燃え上がって火の粉が舞い、燃えている薪に変わる */
 export function CampfireButton(props: BurstButtonProps) {
   return <BurstButton kind="campfire" particles={CAMPFIRE_PARTICLES} defaultLabel="焚き火" {...props} />
 }
