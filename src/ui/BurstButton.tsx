@@ -93,13 +93,13 @@ const CAMPFIRE_MS = 1420
 
 type Kind = 'heart' | 'star' | 'campfire'
 
-/** 火のついていない薪: 下で交差する 2 本の薪と、輪郭だけの炎（大小 2 つの舌。ハート・スターの輪郭と同じく、オンで塗りの炎になる） */
+/** 火のついていない薪: 下で交差する 2 本の薪と、輪郭だけの炎（中央が高い 3 つの舌。根元は薪の交点にのせる。ハート・スターの輪郭と同じく、オンで塗りの炎になる） */
 function CampfireOffIcon({ size }: { size: number }) {
   return (
     <svg className="fire-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M2.5 21.5l19 -4.5" />
-      <path d="M21.5 21.5l-19 -4.5" />
-      <path d="M12 10.5c1.98 -2.81 .14 -6.65 -.85 -7.6c0 2.89 -1.9 4.5 -3.12 5.7c-1.22 1.2 -1.98 2.8 -1.98 4.75c0 3.15 2.66 5.7 5.95 5.7c3.29 0 5.95 -2.55 5.95 -5.7c0 -1.46 -1.05 -3.74 -1.98 -4.75c-1.77 2.85 -2.77 2.85 -3.97 1.9" />
+      <path d="M3.5 21.6l17 -4" />
+      <path d="M20.5 21.6l-17 -4" />
+      <path d="M12 18.8C8.6 18.8 6.5 16.7 6.5 13.9C6.5 11.6 7.6 10.1 8.4 8.6C9.2 9.7 9.7 10.6 9.9 11.5C10.4 8.6 11.3 5.8 12.4 3.2C13.8 5.7 14.4 8.5 14.6 11.3C15 10.3 15.5 9.4 16.2 8.4C17 9.9 17.5 11.8 17.5 13.9C17.5 16.7 15.4 18.8 12 18.8Z" />
     </svg>
   )
 }
@@ -109,12 +109,12 @@ function CampfireOnIcon({ size }: { size: number }) {
   return (
     <svg className="fire-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <g className="fire-logs">
-        <path d="M2.5 21.5l19 -4.5" />
-        <path d="M21.5 21.5l-19 -4.5" />
+        <path d="M3.5 21.6l17 -4" />
+        <path d="M20.5 21.6l-17 -4" />
       </g>
       <g className="fire-burn">
-        <path className="fire-flame" stroke="none" fill="currentColor" d="M10.34 2.45c0 -.73 .88 -1.1 1.4 -.6c1.63 1.56 2.57 4.98 1.45 7.57l-.07 .14l.01 0c.52 .11 1 -.36 1.91 -1.8l.12 -.19a.83 .83 0 0 1 1.31 -.13c1.11 1.19 2.16 3.63 2.16 5.2c0 3.54 -2.98 6.4 -6.64 6.4s-6.64 -2.86 -6.64 -6.4c0 -1.87 .85 -3.91 2.18 -5.23l.5 -.49c.2 -.2 .36 -.36 .51 -.52c1.19 -1.25 1.78 -2.43 1.78 -3.97" />
-        <path className="fire-core" stroke="none" d="M12 17.55c-1.99 0 -3.32 -1.33 -3.32 -2.99c0 -1.66 1.16 -2.74 2.32 -3.98c.33 1.33 1.16 1.83 1.99 1.83c.66 0 1.16 -.33 1.58 -1c.5 .83 .75 1.83 .75 2.99c0 1.83 -1.33 3.15 -3.32 3.15z" />
+        <path className="fire-flame" stroke="none" fill="currentColor" d="M12 18.8C8.6 18.8 6.5 16.7 6.5 13.9C6.5 11.6 7.6 10.1 8.4 8.6C9.2 9.7 9.7 10.6 9.9 11.5C10.4 8.6 11.3 5.8 12.4 3.2C13.8 5.7 14.4 8.5 14.6 11.3C15 10.3 15.5 9.4 16.2 8.4C17 9.9 17.5 11.8 17.5 13.9C17.5 16.7 15.4 18.8 12 18.8Z" />
+        <path className="fire-core" stroke="none" d="M12 18.5C10.5 18.5 9.6 17.5 9.6 16.2C9.6 14.8 10.6 13.8 11.6 12.1C12.4 13.4 14.4 14.4 14.4 16.2C14.4 17.5 13.5 18.5 12 18.5Z" />
       </g>
     </svg>
   )
