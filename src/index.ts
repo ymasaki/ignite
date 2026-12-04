@@ -3,7 +3,7 @@
 export { announce, focusFirstInvalid, keepFocus, useReturnFocus, useScrollFocus } from './ui/A11y'
 export { Button, ExternalLink, IconButton, LinkButton } from './ui/Button'
 export { BellIcon, NotificationBell, notificationBadgeText, notificationLabel, type BellIconProps, type NotificationBellProps } from './ui/NotificationBell'
-export { HeartButton, StarButton, type BurstButtonProps } from './ui/BurstButton'
+export { CampfireButton, HeartButton, StarButton, type BurstButtonProps } from './ui/BurstButton'
 export { Badge, Chip, Tag } from './ui/Chip'
 export { Code, CodeBlock } from './ui/Code'
 export { CODE_LANGUAGES, codeLines, type CodeKind, type CodeLanguage, type CodeToken } from './ui/codeTokens'

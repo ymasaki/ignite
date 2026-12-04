@@ -1,6 +1,6 @@
-// いいね（HeartButton）とブックマーク（StarButton）。見た目は styles/components/burst.css。
+// いいね（HeartButton）・ブックマーク（StarButton）・焚き火（CampfireButton）。見た目は styles/components/burst.css。
 // オフからオンへ切り替わったときだけ演出を出す。ハートはやわらかく脈打ち、小さなハートがふわふわ浮かぶ。
-// スターは弾んで粒と輪が放射状に弾ける。
+// スターは弾んで粒と輪が放射状に弾ける。焚き火は炎が燃え上がり、火の粉が上へ舞う。
 
 import { IconHeart, IconHeartFilled, IconStar, IconStarFilled } from '@tabler/icons-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type CSSProperties } from 'react'
@@ -15,8 +15,9 @@ export type BurstButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'ty
   size?: 'md' | 'lg'
 }
 
-// sway: 浮かびながら左右へゆれる幅（px。符号で最初にゆれる向き）。ハートの粒だけが使う
-type Particle = { x: number; y: number; r: number; delay: number; tone: 'a' | 'b' | 'c'; sway?: number }
+// x・y は飛ぶ先（アイコンの中心から）。sway は浮かびながら左右へゆれる幅（px。符号で最初にゆれる向き。ハートの粒だけが使う）。
+// ox・oy は飛び始める位置（省略時は中心。焚き火の火の粉だけが使う）
+type Particle = { x: number; y: number; r: number; delay: number; tone: 'a' | 'b' | 'c'; sway?: number; ox?: number; oy?: number }
 
 const rad = (deg: number) => (deg * Math.PI) / 180
 const pt = (deg: number, dist: number, r: number, delay: number, tone: 'a' | 'b' | 'c'): Particle => ({
@@ -52,6 +53,21 @@ const STAR_PARTICLES: readonly Particle[] = Array.from({ length: 5 }, (_, i) => 
   ]
 }).flat()
 
+// 焚き火: 炎の根元から上へ舞う火の粉 9 粒。真上 ±45° に広げ、炎が伸びてから（120ms 後）出だしをずらして次々に昇らせる
+const CAMPFIRE_PARTICLES: readonly Particle[] = (
+  [
+    [-90, 22, 1.6, 0, 'a', 0],
+    [-70, 19, 1.3, 60, 'b', 2],
+    [-110, 19, 1.3, 30, 'c', -2],
+    [-55, 16, 1.1, 110, 'a', 3],
+    [-125, 16, 1.1, 90, 'b', -3],
+    [-82, 24, 1, 160, 'c', 1],
+    [-98, 23, 1.2, 200, 'a', -1],
+    [-63, 21, 0.9, 240, 'b', 2],
+    [-117, 21, 0.9, 260, 'c', -2],
+  ] as const
+).map(([deg, dist, r, delay, tone, ox]) => ({ ...pt(deg, dist, r, delay + 120, tone), ox, oy: 2 }))
+
 // 押すたびに軌道を少しずつ変える。向き ±9°・距離と大きさ ±15%・遅れ +0〜30ms（軌道は曲げず、まっすぐ外へ飛ばす）
 const jitter = (rand: () => number, range: number) => (rand() * 2 - 1) * range
 function scatter(particles: readonly Particle[], rand: () => number = Math.random): Particle[] {
@@ -71,8 +87,37 @@ function scatter(particles: readonly Particle[], rand: () => number = Math.rando
   })
 }
 
-// 最長の演出（ハート: 遅延 最大 230ms + 浮かぶ 1100ms）の後に片づける
+// 最長の演出（ハート: 遅延 最大 230ms + 浮かぶ 1100ms）の後に片づける（焚き火は最大遅延 410ms + 火の粉 950ms）
 const BURST_MS = 1400
+const CAMPFIRE_MS = 1420
+
+type Kind = 'heart' | 'star' | 'campfire'
+
+/** 火のついていない薪: 下で交差する 2 本の薪と、その上に組んだ 2 本の枝 */
+function CampfireOffIcon({ size }: { size: number }) {
+  return (
+    <svg className="fire-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4.5 20.5l15 -4" />
+      <path d="M19.5 20.5l-15 -4" />
+      <path d="M8.6 15l4.6 -10.5" />
+      <path d="M15.4 15l-4.6 -10.5" />
+    </svg>
+  )
+}
+
+/** 燃えている薪: 交差する薪の上に炎（外炎と明るい芯） */
+function CampfireOnIcon({ size }: { size: number }) {
+  return (
+    <svg className="fire-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <g className="fire-logs">
+        <path d="M4.5 20.5l15 -4" />
+        <path d="M19.5 20.5l-15 -4" />
+      </g>
+      <path className="fire-flame" stroke="none" fill="currentColor" d="M12 17c-3 0 -5 -2 -5 -4.6c0 -3.3 2.4 -5.6 4.6 -9.9c.5 2.2 1.4 3.3 2.4 4.6c1 1.3 3 2.9 3 5.3c0 2.6 -2 4.6 -5 4.6z" />
+      <path className="fire-core" stroke="none" d="M12 16c-1.5 0 -2.5 -1 -2.5 -2.3c0 -1.6 1.2 -2.6 2.4 -4.4c.5 1.4 2.6 2.4 2.6 4.4c0 1.3 -1 2.3 -2.5 2.3z" />
+    </svg>
+  )
+}
 
 function BurstButton({
   kind,
@@ -87,7 +132,7 @@ function BurstButton({
   className = '',
   onClick,
   ...rest
-}: BurstButtonProps & { kind: 'heart' | 'star'; particles: readonly Particle[]; defaultLabel: string }) {
+}: BurstButtonProps & { kind: Kind; particles: readonly Particle[]; defaultLabel: string }) {
   const seq = useRef(0)
   const prev = useRef(pressed)
   const [burst, setBurst] = useState(0)
@@ -102,9 +147,9 @@ function BurstButton({
 
   useEffect(() => {
     if (!burst) return
-    const t = window.setTimeout(() => setBurst(0), BURST_MS)
+    const t = window.setTimeout(() => setBurst(0), kind === 'campfire' ? CAMPFIRE_MS : BURST_MS)
     return () => window.clearTimeout(t)
-  }, [burst])
+  }, [burst, kind])
 
   const name = label ?? defaultLabel
   const shownCount = count == null ? null : Math.max(0, Math.round(count))
@@ -116,9 +161,13 @@ function BurstButton({
       ? pressed
         ? <IconHeartFilled size={iconSize} aria-hidden="true" />
         : <IconHeart size={iconSize} stroke={1.8} aria-hidden="true" />
-      : pressed
-        ? <IconStarFilled size={iconSize} aria-hidden="true" />
-        : <IconStar size={iconSize} stroke={1.8} aria-hidden="true" />
+      : kind === 'star'
+        ? pressed
+          ? <IconStarFilled size={iconSize} aria-hidden="true" />
+          : <IconStar size={iconSize} stroke={1.8} aria-hidden="true" />
+        : pressed
+          ? <CampfireOnIcon size={iconSize} />
+          : <CampfireOffIcon size={iconSize} />
 
   return (
     <button
@@ -139,12 +188,14 @@ function BurstButton({
           <svg key={burst} className="burst-fx" viewBox="-26 -26 52 52" width="52" height="52" aria-hidden="true">
             {kind === 'heart'
               ? <circle className="burst-glow" cx="0" cy="0" r="10" />
-              : <circle className="burst-ring" cx="0" cy="0" r="11" />}
+              : kind === 'campfire'
+                ? <circle className="fire-glow" cx="0" cy="1" r="8" />
+                : <circle className="burst-ring" cx="0" cy="0" r="11" />}
             {flights.map((p, i) => {
               const style = { '--bx': `${p.x}px`, '--by': `${p.y}px`, '--bd': `${p.delay}ms`, '--bs': `${p.sway ?? 0}px`, '--br': `${Math.round((p.sway ?? 0) * 30) / 10}deg` } as CSSProperties
               return kind === 'heart'
                 ? <path key={i} className={`burst-p p-${p.tone}`} d={heartPath(p.r)} style={style} />
-                : <circle key={i} className={`burst-p p-${p.tone}`} cx="0" cy="0" r={p.r} style={style} />
+                : <circle key={i} className={`burst-p p-${p.tone}`} cx={p.ox ?? 0} cy={p.oy ?? 0} r={p.r} style={style} />
             })}
           </svg>
         )}
@@ -166,4 +217,9 @@ export function HeartButton(props: BurstButtonProps) {
 /** ブックマーク・お気に入り用のスターボタン。オフからオンに切り替えられると粒が弾けてスターが弾む */
 export function StarButton(props: BurstButtonProps) {
   return <BurstButton kind="star" particles={STAR_PARTICLES} defaultLabel="ブックマーク" {...props} />
+}
+
+/** 焚き火ボタン。火のない薪から、オンに切り替えられると炎が燃え上がって火の粉が舞い、燃えている薪に変わる */
+export function CampfireButton(props: BurstButtonProps) {
+  return <BurstButton kind="campfire" particles={CAMPFIRE_PARTICLES} defaultLabel="焚き火" {...props} />
 }

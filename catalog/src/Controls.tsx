@@ -1,5 +1,5 @@
 import { IconBold, IconBookmark, IconCopy, IconDownload, IconFilter, IconItalic, IconLink, IconList, IconPencil, IconPlus, IconRefresh, IconSearch, IconSend, IconSettings, IconShare, IconTrash, IconUnderline } from '@tabler/icons-react'
-import { Accordion, Button, CopyText, FormField, HeartButton, KeyCaps, StarButton, TextField, TipGroup, Crumbs, ExternalLink, IconButton, KeyValues, LinkButton, Menu, MonthStepper, Pagination, Popover, ProviderLogo, Segmented, Stepper, Steps, Tabs, toast } from '@ymasaki/ignite'
+import { Accordion, Button, CampfireButton, CopyText, FormField, HeartButton, KeyCaps, StarButton, TextField, TipGroup, Crumbs, ExternalLink, IconButton, KeyValues, LinkButton, Menu, MonthStepper, Pagination, Popover, ProviderLogo, Segmented, Stepper, Steps, Tabs, toast } from '@ymasaki/ignite'
 import { useEffect, useState } from 'react'
 import { STEPPER_MONTHS, MONTHS } from './data'
 import { Case, Cases, Page, Spec } from './kit'
@@ -27,12 +27,14 @@ function SubmitDemo() {
   )
 }
 
-/** いいね（ハート）とブックマーク（スター）。クリックしてオンにすると粒が弾ける */
+/** いいね（ハート）・ブックマーク（スター）・焚き火。クリックしてオンにすると粒が弾ける（焚き火は燃え上がる） */
 function ReactionDemo() {
   const [liked, setLiked] = useState(false)
   const [likedCount, setLikedCount] = useState(false)
   const [starred, setStarred] = useState(false)
   const [starredLg, setStarredLg] = useState(true)
+  const [lit, setLit] = useState(false)
+  const [litCount, setLitCount] = useState(false)
   return (
     <Cases>
       <Case label="ハート">
@@ -47,10 +49,17 @@ function ReactionDemo() {
           <StarButton size="lg" pressed={starredLg} onChange={setStarredLg} label="お気に入り" />
         </div>
       </Case>
+      <Case label="焚き火">
+        <div className="cat-row">
+          <CampfireButton pressed={lit} onChange={setLit} />
+          <CampfireButton pressed={litCount} onChange={setLitCount} count={litCount ? 6 : 5} />
+        </div>
+      </Case>
       <Case label="押せない">
         <div className="cat-row">
           <HeartButton pressed={false} onChange={() => undefined} disabled />
           <StarButton pressed onChange={() => undefined} disabled />
+          <CampfireButton pressed={false} onChange={() => undefined} disabled />
         </div>
       </Case>
     </Cases>

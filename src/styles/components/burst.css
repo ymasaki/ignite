@@ -1,4 +1,4 @@
-/* いいね・ブックマークの弾けるボタン（ui/BurstButton.tsx）。土台は .icon-btn（button.css）を継承する */
+/* いいね・ブックマーク・焚き火の弾けるボタン（ui/BurstButton.tsx）。土台は .icon-btn（button.css）を継承する */
 
 .burst-btn.has-count{display:inline-flex;align-items:center;justify-content:center;gap:5px;width:auto;min-width:var(--icon-btn-size,30px);padding:0 8px}
 .burst-btn.lg.has-count{min-width:var(--control-h);padding:0 12px;gap:6px}
@@ -30,6 +30,19 @@
 .burst-p.p-b{fill:var(--chart-2)}
 .burst-p.p-c{fill:var(--pri-ink)}
 
+/* 焚き火。炎の芯は炎の色に白（--on-solid はどのスキン・モードでも白）を混ぜ、明暗どちらの地でも外炎より明るい芯に見せる */
+.fire-icon{overflow:visible}
+.fire-core{fill:color-mix(in srgb,currentColor 45%,var(--on-solid))}
+.fire-flame,.fire-core{transform-box:fill-box;transform-origin:50% 100%}
+/* 炎が根元から燃え上がって左右に揺れ、芯が少し遅れて伸びる。薪は火がついた瞬間に小さく沈んで戻る */
+.burst-campfire .burst-ic.pop .fire-flame{animation:burstFlameRise .72s both}
+.burst-campfire .burst-ic.pop .fire-core{animation:burstFlameRise .64s .09s both}
+.burst-campfire .burst-ic.pop .fire-logs{animation:burstLogsSettle .3s ease-out both}
+/* 炎の後ろに広がって消える柔らかい光 */
+.fire-glow{fill:var(--pri);transform-origin:0 1px;animation:burstFireGlow .6s cubic-bezier(.16,1,.3,1) both}
+/* 火の粉は放射状ではなく、少し揺れながら上へ昇って消える */
+.burst-campfire .burst-p{animation:burstEmberMove .95s cubic-bezier(.2,.6,.35,1) var(--bd,0ms) both,burstParticleFade .95s linear var(--bd,0ms) both}
+
 /* 弾みは、伸びきる・縮みきる折り返しで速さが 0 になるようにつなぎ、跳ね返りで動きが引っかからないようにする */
 /* ハートはふわっと膨らみ、とくん・とくんと 2 回小さく脈打って落ち着く（弾みを小さくし、時間を長めにとる） */
 @keyframes burstHeartBeat{
@@ -44,6 +57,29 @@
   42%{transform:scale(1.26) rotate(10deg);animation-timing-function:cubic-bezier(.45,0,.55,1)}
   72%{transform:scale(.95) rotate(-3deg);animation-timing-function:cubic-bezier(.45,0,.55,1)}
   100%{transform:scale(1) rotate(0deg)}
+}
+@keyframes burstFlameRise{
+  0%{transform:scale(.25,0);animation-timing-function:cubic-bezier(.2,.7,.3,1)}
+  38%{transform:scale(.9,1.3) skewX(-7deg);animation-timing-function:cubic-bezier(.45,0,.55,1)}
+  58%{transform:scale(1.06,.92) skewX(5deg);animation-timing-function:cubic-bezier(.45,0,.55,1)}
+  78%{transform:scale(.97,1.05) skewX(-2deg);animation-timing-function:cubic-bezier(.45,0,.55,1)}
+  100%{transform:scale(1,1) skewX(0deg)}
+}
+@keyframes burstLogsSettle{
+  0%{transform:translateY(0)}
+  40%{transform:translateY(.8px)}
+  100%{transform:translateY(0)}
+}
+@keyframes burstFireGlow{
+  0%{opacity:0;transform:scale(.4)}
+  25%{opacity:.12}
+  100%{opacity:0;transform:scale(1.35)}
+}
+/* 昇る途中で横へ少し流れてから戻り、炎の上昇気流に乗ったように見せる */
+@keyframes burstEmberMove{
+  0%{translate:0 0}
+  45%{translate:calc(var(--bx) * .5 + 1.5px) calc(var(--by) * .55)}
+  100%{translate:calc(var(--bx) * 1.1) calc(var(--by) * 1.15)}
 }
 @keyframes burstRing{
   0%{opacity:.8;transform:scale(.28)}
@@ -87,10 +123,10 @@
 
 /* 動きを減らす設定ではアイコンは残し、弾ける動きだけを止める */
 @media (prefers-reduced-motion: reduce){
-  .burst-ic.pop > svg:not(.burst-fx){animation:none}
+  .burst-ic.pop > svg:not(.burst-fx),.burst-ic.pop .fire-icon *{animation:none}
   .burst-fx{display:none}
 }
-:root[data-motion="reduce"] .burst-ic.pop > svg:not(.burst-fx){animation:none}
+:root[data-motion="reduce"] .burst-ic.pop > svg:not(.burst-fx),:root[data-motion="reduce"] .burst-ic.pop .fire-icon *{animation:none}
 :root[data-motion="reduce"] .burst-fx{display:none}
 
 /* 強制カラー（Windows のハイコントラスト。DESIGN.md 原則 3 の例外） */
@@ -98,6 +134,7 @@
   .burst-btn[aria-pressed="true"],.burst-btn[aria-pressed="true"]:hover,.burst-btn[aria-pressed="true"]:active{color:Highlight}
   .burst-btn[aria-pressed="true"] .burst-n{color:Highlight}
   .burst-ring{stroke:Highlight}
-  .burst-glow{fill:Highlight}
+  .burst-glow,.fire-glow{fill:Highlight}
   .burst-p{fill:Highlight}
+  .fire-core{fill:Canvas}
 }

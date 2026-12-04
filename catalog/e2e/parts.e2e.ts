@@ -3083,7 +3083,7 @@ test('StackTimeline: 末尾から開き、空き期間をまとめ、軸を下�
   await expect(body.getByRole('button', { name: /^20\d\d年 / })).toHaveCount(0)
 })
 
-test('HeartButton・StarButton: オンにしたときだけ演出が出て、動きを減らす設定とオフ切替では弾けない', async ({ page }) => {
+test('HeartButton・StarButton・CampfireButton: オンにしたときだけ演出が出て、動きを減らす設定とオフ切替では弾けない', async ({ page }) => {
   await open(page, 'actions')
   const spec = page.locator('[data-spec="reaction"]')
   const heartCase = spec.locator('.cat-case', { hasText: 'ハート' })
@@ -3092,6 +3092,7 @@ test('HeartButton・StarButton: オンにしたときだけ演出が出て、動
   const heartCount = heartCase.getByRole('button', { name: /^いいね 1/ })
   const star = starCase.getByRole('button', { name: 'ブックマーク', exact: true })
   const starLg = starCase.getByRole('button', { name: 'お気に入り', exact: true })
+  const fire = spec.locator('.cat-case', { hasText: '焚き火' }).getByRole('button', { name: '焚き火', exact: true })
 
   // 初期表示ではオンのボタンがあっても弾けていない
   await expect(heart).toHaveAttribute('aria-pressed', 'false')
@@ -3127,6 +3128,21 @@ test('HeartButton・StarButton: オンにしたときだけ演出が出て、動
   await expect(star.locator('.burst-fx .burst-ring')).toHaveCount(1)
   await expect(star.locator('.burst-fx circle.burst-p')).toHaveCount(10)
   await expect(star.locator('.burst-fx')).toHaveCount(0, { timeout: 2000 })
+
+  // 焚き火は火のない薪から、オンにすると炎が燃え上がり、光と火の粉 9 粒が出て片づく。オフに戻すと炎が消える
+  await expect(fire).toHaveAttribute('aria-pressed', 'false')
+  await expect(fire.locator('.fire-flame')).toHaveCount(0)
+  await fire.click()
+  await expect(fire).toHaveAttribute('aria-pressed', 'true')
+  await expect(fire.locator('.fire-flame')).toHaveCount(1)
+  await expect(fire.locator('.burst-fx .fire-glow')).toHaveCount(1)
+  await expect(fire.locator('.burst-fx .burst-p')).toHaveCount(9)
+  expect(await fire.locator('.fire-flame').evaluate((el) => getComputedStyle(el).animationName)).toBe('burstFlameRise')
+  await expect(fire.locator('.burst-fx')).toHaveCount(0, { timeout: 2500 })
+  await fire.click()
+  await expect(fire).toHaveAttribute('aria-pressed', 'false')
+  await expect(fire.locator('.fire-flame')).toHaveCount(0)
+  await expect(fire.locator('.burst-fx')).toHaveCount(0)
 
   // 動きを減らす設定ではオンに切り替わっても弾けない
   await page.emulateMedia({ reducedMotion: 'reduce' })

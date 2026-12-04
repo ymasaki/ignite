@@ -3,7 +3,7 @@ import { act, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { expect, it, vi } from 'vitest';
 import { Checkbox, RadioGroup, Switch, NumberField, Combobox } from '../src/ui/Form';
-import { HeartButton, StarButton } from '../src/ui/BurstButton';
+import { CampfireButton, HeartButton, StarButton } from '../src/ui/BurstButton';
 import { FormField } from '../src/ui/Field';
 import { TextArea, TextField, PasswordField } from '../src/ui/TextArea';
 import { OtpField } from '../src/ui/OtpField';
@@ -540,4 +540,61 @@ it('HeartButtonとStarButtonはオフからオンへの切替時だけ演出を�
     expect(change).not.toHaveBeenCalled();
     click('.burst-star:not(.lg)');
     expect(change).toHaveBeenLastCalledWith('stop', true);
+});
+it('CampfireButtonは火のない薪から、オンへの切替時だけ炎が燃え上がって火の粉が上へ舞い、燃えている薪に変わる', () => {
+    delete document.documentElement.dataset.motion;
+    const change = vi.fn();
+    function Demo({ initial = false }: { initial?: boolean }) {
+        const [lit, setLit] = useState(initial);
+        return <CampfireButton pressed={lit} count={lit ? 6 : 5} onChange={v => { setLit(v); change(v); }} />;
+    }
+    render(<Demo />);
+    const fire = el<HTMLButtonElement>('.burst-campfire');
+    expect(fire.getAttribute('aria-label')).toBe('焚き火 5');
+    expect(fire.getAttribute('aria-pressed')).toBe('false');
+    expect(fire.getAttribute('data-tip')).toBe('焚き火');
+    // オフは薪だけで炎がない
+    expect(fire.querySelector('.fire-icon')).not.toBeNull();
+    expect(fire.querySelector('.fire-flame')).toBeNull();
+
+    click('.burst-campfire');
+    expect(change).toHaveBeenLastCalledWith(true);
+    expect(fire.getAttribute('aria-label')).toBe('焚き火 6');
+    expect(fire.querySelector('.fire-flame')).not.toBeNull();
+    expect(fire.querySelector('.fire-core')).not.toBeNull();
+    expect(fire.querySelector('.burst-ic')?.classList.contains('pop')).toBe(true);
+    // 輪の代わりに光が広がり、火の粉 9 粒は炎の根元から上へ飛ぶ
+    expect(fire.querySelectorAll('.burst-fx .burst-ring')).toHaveLength(0);
+    expect(fire.querySelectorAll('.burst-fx .fire-glow')).toHaveLength(1);
+    const embers = [...fire.querySelectorAll<SVGCircleElement>('.burst-fx .burst-p')];
+    expect(embers).toHaveLength(9);
+    for (const c of embers) {
+        expect(c.getAttribute('cy')).toBe('2');
+        expect(parseFloat(c.style.getPropertyValue('--by'))).toBeLessThan(0);
+        expect(parseFloat(c.style.getPropertyValue('--bd'))).toBeLessThanOrEqual(410);
+    }
+    // 火の粉が昇りきるまで残し、そのあと片づける
+    advance(1350);
+    expect(fire.querySelectorAll('.burst-fx')).toHaveLength(1);
+    advance(70);
+    expect(fire.querySelectorAll('.burst-fx')).toHaveLength(0);
+    expect(fire.querySelector('.fire-flame')).not.toBeNull();
+
+    // オフへ戻すと演出なしで薪に戻る
+    click('.burst-campfire');
+    expect(change).toHaveBeenLastCalledWith(false);
+    expect(fire.querySelector('.fire-flame')).toBeNull();
+    expect(fire.querySelectorAll('.burst-fx')).toHaveLength(0);
+
+    // 動きを減らす設定ではオンにしても燃え上がりの演出を出さず、燃えている薪だけを出す
+    document.documentElement.dataset.motion = 'reduce';
+    click('.burst-campfire');
+    expect(fire.querySelector('.fire-flame')).not.toBeNull();
+    expect(fire.querySelectorAll('.burst-fx')).toHaveLength(0);
+    delete document.documentElement.dataset.motion;
+
+    // 初期描画でオンなら燃えている薪を出し、演出は出さない
+    render(<Demo initial />);
+    expect(el('.burst-campfire').querySelector('.fire-flame')).not.toBeNull();
+    expect(document.querySelectorAll('.burst-fx')).toHaveLength(0);
 });

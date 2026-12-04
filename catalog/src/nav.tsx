@@ -64,7 +64,7 @@ export const PAGES: PageDef[] = [
     { id: 'submit', title: '送信中', parts: ['Button'] },
     { id: 'shortcut', title: 'ショートカット', parts: ['KeyCaps'] },
     { id: 'icon', title: 'アイコンのボタン', parts: ['IconButton'] },
-    { id: 'reaction', title: 'いいねとブックマーク', parts: ['HeartButton', 'StarButton'] },
+    { id: 'reaction', title: 'いいね・ブックマーク・焚き火', parts: ['HeartButton', 'StarButton', 'CampfireButton'] },
     { id: 'tipgroup', title: 'まとまりの吹き出し', parts: ['TipGroup'] },
     { id: 'text', title: '文字のボタン', parts: ['LinkButton', 'ExternalLink', 'CopyText'] },
     { id: 'menu', title: '操作の一覧', parts: ['Menu'] },
