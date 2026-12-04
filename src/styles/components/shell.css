@@ -165,10 +165,11 @@
   .side-min-done .shell-foot{display:none}
   /* 畳んだときの名前の吹き出しは右に出す（base.css の [data-tip] と同じ見た目で、位置だけ変える） */
   .side-min-done .side [data-tip]:hover::after{top:50%;left:calc(100% + 10px);transform:translateY(-50%);animation-name:tipInRight}
-  /* 畳む・広げるのつまみ。左メニューと本体の境目にまたがる丸いボタンで、ロゴの高さに置き、境目と同じ長さ・緩急で動く。
+  /* 畳む・広げるのつまみ。左メニューと本体の境目にまたがる丸いボタンで、境目と同じ長さ・緩急で動く。
+     縦は画面名（.ttl。ヘッダーの上の余白 --shell-head-top のあとの高さ --control-h の行）の中央にそろえる（余白は窓の大きさで変わるので、同じ値から求める）。
      畳むと矢印を半回転する。ホバーで青く */
   .app:where(:has(> .side-handle)){position:relative}
-  .side-handle{position:absolute;top:22px;left:calc(var(--side-full,236px) - 12px);z-index:20;display:grid;place-items:center;width:24px;height:24px;
+  .side-handle{position:absolute;top:calc(var(--shell-head-top) + var(--control-h) / 2 - 12px);left:calc(var(--side-full,236px) - 12px);z-index:20;display:grid;place-items:center;width:24px;height:24px;
     border:1px solid var(--line-2);border-radius:50%;background:var(--panel);box-shadow:var(--shadow-1);color:var(--ink-3);
     transition:left .28s var(--ease-in-out),color .12s,border-color .12s,box-shadow .12s,var(--press-back)}
   .side-handle:hover{border-color:var(--pri);color:var(--pri);box-shadow:0 0 0 3px var(--pri-ring)}

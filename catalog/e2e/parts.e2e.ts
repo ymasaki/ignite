@@ -569,6 +569,16 @@ test('吹き出し: 窓の端ではみ出す分だけ寄せる（左メニュー
   }
 })
 
+test('AppShell: 左メニューを畳むつまみは、窓の大きさによらず画面名と縦の中央がそろう', async ({ page }) => {
+  await open(page, 'overview')
+  const center = (sel: string) => page.locator(sel).evaluate((el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2 })
+  // ヘッダーの上の余白（--shell-head-top）は窓の幅と高さで変わる。広い・狭い・低い窓で確かめる
+  for (const [width, height] of [[1280, 800], [1024, 700], [800, 520]]) {
+    await page.setViewportSize({ width, height })
+    await expect.poll(async () => Math.abs((await center('.side-handle')) - (await center('.ttl h1')))).toBeLessThanOrEqual(0.5)
+  }
+})
+
 test('CopyText: 狭い入れ物でも値とコピーのアイコンが重ならない', async ({ page }) => {
   await open(page, 'actions')
   const ct = page.getByRole('button', { name: 'ignite 名前をコピー' })
