@@ -246,11 +246,12 @@ process.kill = (pid, signal) => {
       await rm(lock, {recursive:true})
     })
     // 所有者を順に入れ替えて、複数の監査が並んだ状態を再現する。
+    // 間隔は保持の上限（試験では3秒）より十分短い1秒にする。2秒だと余裕が1秒しかなく、負荷で書き換えが遅れると上限を超えたと判定されて揺らぐ。
     async function rotateOwners(until) {
       await mkdir(lock)
       for (let i = 0; !until(i); i++) {
         await writeFile(path.join(lock, 'owner.json'), JSON.stringify({pid: process.pid, root: `queued-${i}`}))
-        await delay(2000)
+        await delay(1000)
       }
     }
     await t.test('所有者が入れ替わる間は保持の上限を超えても待ち続ける', async () => {
@@ -258,7 +259,7 @@ process.kill = (pid, signal) => {
       // 待機の検査に短い起動期限が混ざらないことも確認する（旧設定の5秒を超えて通知する）。
       await writeFile(path.join(root, 'scripts/audit-server.mjs'), "setTimeout(()=>process.send({ready:true,port:41234}),6000); setInterval(()=>{},1000)")
       const child = run(root)
-      await rotateOwners(i => i === 3) // 約6秒。保持の上限（試験では3秒）より長い
+      await rotateOwners(i => i === 5) // 約5秒。保持の上限（試験では3秒）より長く、全体の上限（試験では8秒）より短い
       await rm(lock, {recursive:true})
       const result = await finishWithin(child)
       assert.equal(result.code, 0, result.output)
