@@ -47,8 +47,8 @@
 .fire-spark{opacity:0;transform-box:fill-box;transform-origin:50% 50%}
 @media (prefers-reduced-motion: no-preference){
   :root:not([data-motion="reduce"]) .burst-campfire[aria-pressed="true"]:not(:disabled) .burst-ic:not(.pop) .fire-burn{animation:burstFlameIdle 1.9s ease-in-out infinite alternate}
-  :root:not([data-motion="reduce"]) .burst-campfire[aria-pressed="true"]:not(:disabled) .burst-ic:not(.pop) .fire-flame{animation:burstFlameFlicker 1.3s ease-in-out infinite}
-  :root:not([data-motion="reduce"]) .burst-campfire[aria-pressed="true"]:not(:disabled) .burst-ic:not(.pop) .fire-core{animation:burstCoreIdle 1.1s ease-in-out infinite alternate}
+  :root:not([data-motion="reduce"]) .burst-campfire[aria-pressed="true"]:not(:disabled) .burst-ic:not(.pop) .fire-flame{animation:burstFlameFlicker 3.8s ease-in-out infinite alternate}
+  :root:not([data-motion="reduce"]) .burst-campfire[aria-pressed="true"]:not(:disabled) .burst-ic:not(.pop) .fire-core{animation:burstCoreIdle 2.9s ease-in-out infinite alternate}
   :root:not([data-motion="reduce"]) .burst-campfire[aria-pressed="true"]:not(:disabled) .burst-ic:not(.pop) .fire-spark{animation:burstSparkIdle 2.2s ease-out .3s infinite}
   :root:not([data-motion="reduce"]) .burst-campfire[aria-pressed="true"]:not(:disabled) .burst-ic:not(.pop) .fire-spark:nth-of-type(2){animation-duration:2.9s;animation-delay:1.4s}
   :root:not([data-motion="reduce"]) .burst-campfire[aria-pressed="true"]:not(:disabled) .burst-ic:not(.pop) .fire-spark:nth-of-type(3){animation-duration:2.5s;animation-delay:.9s}
@@ -87,18 +87,14 @@
   65%{transform:scale(1.02,.97);rotate:1.5deg}
   100%{transform:scale(.99,1.04);rotate:2.4deg}
 }
-/* 炎全体の明るさを不規則に軽く上下させる */
+/* 炎全体の明るさを、ゆっくりなめらかに少しだけ上下させる（芯とは周期をずらし、重なり方を毎回変える） */
 @keyframes burstFlameFlicker{
-  0%,100%{opacity:1}
-  22%{opacity:.82}
-  38%{opacity:.98}
-  57%{opacity:.86}
-  78%{opacity:1}
-  90%{opacity:.8}
+  0%{opacity:1}
+  100%{opacity:.88}
 }
 @keyframes burstCoreIdle{
   0%{opacity:1}
-  100%{opacity:.45}
+  100%{opacity:.6}
 }
 /* 周期の前半だけ、炎の先から少し揺れながら上がって消える。残りは見えない */
 @keyframes burstSparkIdle{
