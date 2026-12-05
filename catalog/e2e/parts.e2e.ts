@@ -3139,6 +3139,9 @@ test('HeartButton・StarButton・CampfireButton: オンにしたときだけ演�
   await expect(fire.locator('.burst-fx .burst-p')).toHaveCount(9)
   expect(await fire.locator('.fire-burn').evaluate((el) => getComputedStyle(el).animationName)).toBe('burstFlameRise, burstFlameSway')
   await expect(fire.locator('.burst-fx')).toHaveCount(0, { timeout: 2500 })
+  // 燃え上がりが終わったあとは、炎が小さくゆらめき、火の粉がときどき上がる
+  await expect.poll(() => fire.locator('.fire-burn').evaluate((el) => getComputedStyle(el).animationName)).toBe('burstFlameIdle')
+  expect(await fire.locator('.fire-spark').first().evaluate((el) => getComputedStyle(el).animationName)).toBe('burstSparkIdle')
   await fire.click()
   await expect(fire).toHaveAttribute('aria-pressed', 'false')
   await expect(fire.locator('.fire-flame')).toHaveCount(0)
@@ -3149,6 +3152,11 @@ test('HeartButton・StarButton・CampfireButton: オンにしたときだけ演�
   await heart.click()
   await expect(heart).toHaveAttribute('aria-pressed', 'true')
   await expect(heart.locator('.burst-fx')).toHaveCount(0)
+  // 動きを減らす設定では、火が付いた焚き火もゆらめかず、火の粉も上がらない
+  await fire.click()
+  await expect(fire).toHaveAttribute('aria-pressed', 'true')
+  expect(await fire.locator('.fire-burn').evaluate((el) => getComputedStyle(el).animationName)).toBe('none')
+  expect(await fire.locator('.fire-spark').first().evaluate((el) => getComputedStyle(el).animationName)).toBe('none')
 })
 
 test('フローティングラベル: 入力開始と値保持で枠内上段へ移動し、複数行・エラー・補助設定でも重ならない', async ({ page }) => {

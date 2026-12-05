@@ -99,12 +99,12 @@ function CampfireOffIcon({ size }: { size: number }) {
     <svg className="fire-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M3.5 21.6l17 -4" />
       <path d="M20.5 21.6l-17 -4" />
-      <path d="M12 18.8C8.6 18.8 6.5 16.7 6.5 13.9C6.5 11.6 7.6 10.1 8.4 8.6C9.2 9.7 9.7 10.6 9.9 11.5C10.4 8.6 11.3 5.8 12.4 3.2C13.8 5.7 14.4 8.5 14.6 11.3C15 10.3 15.5 9.4 16.2 8.4C17 9.9 17.5 11.8 17.5 13.9C17.5 16.7 15.4 18.8 12 18.8Z" />
+      <path d="M12 18.8C7.92 18.8 5.4 16.59 5.4 13.66C5.4 11.24 6.72 9.66 7.68 8.09C8.64 9.24 9.24 10.19 9.48 11.13C10.08 8.09 11.16 5.15 12.48 2.42C14.16 5.04 14.88 7.98 15.12 10.93C15.6 9.88 16.2 8.93 17.04 7.88C18 9.46 18.6 11.45 18.6 13.66C18.6 16.59 16.08 18.8 12 18.8Z" />
     </svg>
   )
 }
 
-/** 燃えている薪: 交差する薪の上に炎（外炎と明るい芯。燃え上がりは炎と芯をまとめて動かす） */
+/** 燃えている薪: 交差する薪の上に炎（外炎と明るい芯。外炎は塗りに輪郭と同じ太さの線を重ね、オフの輪郭と同じ外形にする。燃え上がりは炎と芯をまとめて動かす。火が付いたあとは小さくゆらめき、ときどき火の粉が上がる） */
 function CampfireOnIcon({ size }: { size: number }) {
   return (
     <svg className="fire-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -113,9 +113,12 @@ function CampfireOnIcon({ size }: { size: number }) {
         <path d="M20.5 21.6l-17 -4" />
       </g>
       <g className="fire-burn">
-        <path className="fire-flame" stroke="none" fill="currentColor" d="M12 18.8C8.6 18.8 6.5 16.7 6.5 13.9C6.5 11.6 7.6 10.1 8.4 8.6C9.2 9.7 9.7 10.6 9.9 11.5C10.4 8.6 11.3 5.8 12.4 3.2C13.8 5.7 14.4 8.5 14.6 11.3C15 10.3 15.5 9.4 16.2 8.4C17 9.9 17.5 11.8 17.5 13.9C17.5 16.7 15.4 18.8 12 18.8Z" />
-        <path className="fire-core" stroke="none" d="M12 18.5C10.5 18.5 9.6 17.5 9.6 16.2C9.6 14.8 10.6 13.8 11.6 12.1C12.4 13.4 14.4 14.4 14.4 16.2C14.4 17.5 13.5 18.5 12 18.5Z" />
+        <path className="fire-flame" fill="currentColor" d="M12 18.8C7.92 18.8 5.4 16.59 5.4 13.66C5.4 11.24 6.72 9.66 7.68 8.09C8.64 9.24 9.24 10.19 9.48 11.13C10.08 8.09 11.16 5.15 12.48 2.42C14.16 5.04 14.88 7.98 15.12 10.93C15.6 9.88 16.2 8.93 17.04 7.88C18 9.46 18.6 11.45 18.6 13.66C18.6 16.59 16.08 18.8 12 18.8Z" />
+        <path className="fire-core" stroke="none" d="M12 18.48C10.2 18.48 9.12 17.43 9.12 16.07C9.12 14.6 10.32 13.55 11.52 11.77C12.48 13.13 14.88 14.18 14.88 16.07C14.88 17.43 13.8 18.48 12 18.48Z" />
       </g>
+      {/* 火が付いたあとにときどき上がる火の粉（ふだんは見えない。動きは burst.css） */}
+      <circle className="fire-spark" cx="10.4" cy="6.4" r="1" fill="currentColor" stroke="none" />
+      <circle className="fire-spark" cx="14.7" cy="7.6" r=".85" fill="currentColor" stroke="none" />
     </svg>
   )
 }

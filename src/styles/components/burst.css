@@ -42,6 +42,15 @@
 .fire-glow{fill:var(--pri);transform-origin:0 1px;animation:burstFireGlow .6s cubic-bezier(.16,1,.3,1) both}
 /* 火の粉は放射状ではなく、少し揺れながら上へ昇って消える */
 .burst-campfire .burst-p{animation:burstEmberMove .95s cubic-bezier(.2,.6,.35,1) var(--bd,0ms) both,burstParticleFade .95s linear var(--bd,0ms) both}
+/* 火が付いたあと（燃え上がりが終わってから）だけ、よく見れば気付く程度に炎がゆらめき、ときどき火の粉が上がる。
+   繰り返す動きの例外（DESIGN の動きの章）。動きを減らす設定と押せない状態では動かさず、火の粉も出さない */
+.fire-spark{opacity:0;transform-box:fill-box;transform-origin:50% 50%}
+@media (prefers-reduced-motion: no-preference){
+  :root:not([data-motion="reduce"]) .burst-campfire[aria-pressed="true"]:not(:disabled) .burst-ic:not(.pop) .fire-burn{animation:burstFlameIdle 2.6s ease-in-out infinite alternate}
+  :root:not([data-motion="reduce"]) .burst-campfire[aria-pressed="true"]:not(:disabled) .burst-ic:not(.pop) .fire-core{animation:burstCoreIdle 1.7s ease-in-out infinite alternate}
+  :root:not([data-motion="reduce"]) .burst-campfire[aria-pressed="true"]:not(:disabled) .burst-ic:not(.pop) .fire-spark{animation:burstSparkIdle 3.6s ease-out .8s infinite}
+  :root:not([data-motion="reduce"]) .burst-campfire[aria-pressed="true"]:not(:disabled) .burst-ic:not(.pop) .fire-spark + .fire-spark{animation-duration:4.7s;animation-delay:2.3s}
+}
 
 /* 弾みは、伸びきる・縮みきる折り返しで速さが 0 になるようにつなぎ、跳ね返りで動きが引っかからないようにする */
 /* ハートはふわっと膨らみ、とくん・とくんと 2 回小さく脈打って落ち着く（弾みを小さくし、時間を長めにとる） */
@@ -68,6 +77,23 @@
   32%{rotate:-4deg;animation-timing-function:cubic-bezier(.45,0,.55,1)}
   64%{rotate:2.5deg;animation-timing-function:cubic-bezier(.45,0,.55,1)}
   100%{rotate:0deg}
+}
+/* 縦に 3% ほど伸び縮みし、根元を軸に 1 度ほど傾く（往復で折り返す） */
+@keyframes burstFlameIdle{
+  0%{transform:scale(1,1);rotate:0deg}
+  50%{transform:scale(.985,1.03);rotate:-1deg}
+  100%{transform:scale(1.01,.985);rotate:.8deg}
+}
+@keyframes burstCoreIdle{
+  0%{opacity:1}
+  100%{opacity:.72}
+}
+/* 周期の最初の 3 割だけ、炎の先から小さく上がって消える。残りは見えない */
+@keyframes burstSparkIdle{
+  0%{opacity:0;translate:0 0}
+  6%{opacity:.9}
+  30%{opacity:0;translate:.8px -5.5px}
+  100%{opacity:0;translate:.8px -5.5px}
 }
 @keyframes burstLogsSettle{
   0%{transform:translateY(0)}
