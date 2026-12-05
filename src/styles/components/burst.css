@@ -42,14 +42,16 @@
 .fire-glow{fill:var(--pri);transform-origin:0 1px;animation:burstFireGlow .6s cubic-bezier(.16,1,.3,1) both}
 /* 火の粉は放射状ではなく、少し揺れながら上へ昇って消える */
 .burst-campfire .burst-p{animation:burstEmberMove .95s cubic-bezier(.2,.6,.35,1) var(--bd,0ms) both,burstParticleFade .95s linear var(--bd,0ms) both}
-/* 火が付いたあと（燃え上がりが終わってから）だけ、よく見れば気付く程度に炎がゆらめき、ときどき火の粉が上がる。
+/* 火が付いたあと（燃え上がりが終わってから）だけ、炎が軽くゆらいで明滅し、火の粉が上がり続ける。
    繰り返す動きの例外（DESIGN の動きの章）。動きを減らす設定と押せない状態では動かさず、火の粉も出さない */
 .fire-spark{opacity:0;transform-box:fill-box;transform-origin:50% 50%}
 @media (prefers-reduced-motion: no-preference){
-  :root:not([data-motion="reduce"]) .burst-campfire[aria-pressed="true"]:not(:disabled) .burst-ic:not(.pop) .fire-burn{animation:burstFlameIdle 2.6s ease-in-out infinite alternate}
-  :root:not([data-motion="reduce"]) .burst-campfire[aria-pressed="true"]:not(:disabled) .burst-ic:not(.pop) .fire-core{animation:burstCoreIdle 1.7s ease-in-out infinite alternate}
-  :root:not([data-motion="reduce"]) .burst-campfire[aria-pressed="true"]:not(:disabled) .burst-ic:not(.pop) .fire-spark{animation:burstSparkIdle 3.6s ease-out .8s infinite}
-  :root:not([data-motion="reduce"]) .burst-campfire[aria-pressed="true"]:not(:disabled) .burst-ic:not(.pop) .fire-spark + .fire-spark{animation-duration:4.7s;animation-delay:2.3s}
+  :root:not([data-motion="reduce"]) .burst-campfire[aria-pressed="true"]:not(:disabled) .burst-ic:not(.pop) .fire-burn{animation:burstFlameIdle 1.9s ease-in-out infinite alternate}
+  :root:not([data-motion="reduce"]) .burst-campfire[aria-pressed="true"]:not(:disabled) .burst-ic:not(.pop) .fire-flame{animation:burstFlameFlicker 1.3s ease-in-out infinite}
+  :root:not([data-motion="reduce"]) .burst-campfire[aria-pressed="true"]:not(:disabled) .burst-ic:not(.pop) .fire-core{animation:burstCoreIdle 1.1s ease-in-out infinite alternate}
+  :root:not([data-motion="reduce"]) .burst-campfire[aria-pressed="true"]:not(:disabled) .burst-ic:not(.pop) .fire-spark{animation:burstSparkIdle 2.2s ease-out .3s infinite}
+  :root:not([data-motion="reduce"]) .burst-campfire[aria-pressed="true"]:not(:disabled) .burst-ic:not(.pop) .fire-spark:nth-of-type(2){animation-duration:2.9s;animation-delay:1.4s}
+  :root:not([data-motion="reduce"]) .burst-campfire[aria-pressed="true"]:not(:disabled) .burst-ic:not(.pop) .fire-spark:nth-of-type(3){animation-duration:2.5s;animation-delay:.9s}
 }
 
 /* 弾みは、伸びきる・縮みきる折り返しで速さが 0 になるようにつなぎ、跳ね返りで動きが引っかからないようにする */
@@ -78,22 +80,33 @@
   64%{rotate:2.5deg;animation-timing-function:cubic-bezier(.45,0,.55,1)}
   100%{rotate:0deg}
 }
-/* 縦に 3% ほど伸び縮みし、根元を軸に 1 度ほど傾く（往復で折り返す） */
+/* 縦に 6% ほど伸び縮みし、根元を軸に左右へ 2.5 度ほど傾く。3 点を巡って往復し、規則的に見えないようにする */
 @keyframes burstFlameIdle{
   0%{transform:scale(1,1);rotate:0deg}
-  50%{transform:scale(.985,1.03);rotate:-1deg}
-  100%{transform:scale(1.01,.985);rotate:.8deg}
+  30%{transform:scale(.97,1.06);rotate:-2.5deg}
+  65%{transform:scale(1.02,.97);rotate:1.5deg}
+  100%{transform:scale(.99,1.04);rotate:2.4deg}
+}
+/* 炎全体の明るさを不規則に軽く上下させる */
+@keyframes burstFlameFlicker{
+  0%,100%{opacity:1}
+  22%{opacity:.82}
+  38%{opacity:.98}
+  57%{opacity:.86}
+  78%{opacity:1}
+  90%{opacity:.8}
 }
 @keyframes burstCoreIdle{
   0%{opacity:1}
-  100%{opacity:.72}
+  100%{opacity:.45}
 }
-/* 周期の最初の 3 割だけ、炎の先から小さく上がって消える。残りは見えない */
+/* 周期の前半だけ、炎の先から少し揺れながら上がって消える。残りは見えない */
 @keyframes burstSparkIdle{
   0%{opacity:0;translate:0 0}
-  6%{opacity:.9}
-  30%{opacity:0;translate:.8px -5.5px}
-  100%{opacity:0;translate:.8px -5.5px}
+  8%{opacity:.95}
+  24%{translate:-.7px -3.6px}
+  45%{opacity:0;translate:.9px -8px}
+  100%{opacity:0;translate:.9px -8px}
 }
 @keyframes burstLogsSettle{
   0%{transform:translateY(0)}

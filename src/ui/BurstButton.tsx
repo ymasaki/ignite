@@ -104,7 +104,7 @@ function CampfireOffIcon({ size }: { size: number }) {
   )
 }
 
-/** 燃えている薪: 交差する薪の上に炎（外炎と明るい芯。外炎は塗りに輪郭と同じ太さの線を重ね、オフの輪郭と同じ外形にする。燃え上がりは炎と芯をまとめて動かす。火が付いたあとは小さくゆらめき、ときどき火の粉が上がる） */
+/** 燃えている薪: 交差する薪の上に炎（外炎と明るい芯。外炎は塗りに輪郭と同じ太さの線を重ね、オフの輪郭と同じ外形にする。燃え上がりは炎と芯をまとめて動かす。火が付いたあとは軽くゆらいで明滅し、火の粉が上がり続ける） */
 function CampfireOnIcon({ size }: { size: number }) {
   return (
     <svg className="fire-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -116,9 +116,10 @@ function CampfireOnIcon({ size }: { size: number }) {
         <path className="fire-flame" fill="currentColor" d="M12 18.8C7.92 18.8 5.4 16.59 5.4 13.66C5.4 11.24 6.72 9.66 7.68 8.09C8.64 9.24 9.24 10.19 9.48 11.13C10.08 8.09 11.16 5.15 12.48 2.42C14.16 5.04 14.88 7.98 15.12 10.93C15.6 9.88 16.2 8.93 17.04 7.88C18 9.46 18.6 11.45 18.6 13.66C18.6 16.59 16.08 18.8 12 18.8Z" />
         <path className="fire-core" stroke="none" d="M12 18.48C10.2 18.48 9.12 17.43 9.12 16.07C9.12 14.6 10.32 13.55 11.52 11.77C12.48 13.13 14.88 14.18 14.88 16.07C14.88 17.43 13.8 18.48 12 18.48Z" />
       </g>
-      {/* 火が付いたあとにときどき上がる火の粉（ふだんは見えない。動きは burst.css） */}
-      <circle className="fire-spark" cx="10.4" cy="6.4" r="1" fill="currentColor" stroke="none" />
-      <circle className="fire-spark" cx="14.7" cy="7.6" r=".85" fill="currentColor" stroke="none" />
+      {/* 火が付いたあとに上がり続ける火の粉（ふだんは見えない。動きは burst.css） */}
+      <circle className="fire-spark" cx="10.3" cy="6.4" r="1.1" fill="currentColor" stroke="none" />
+      <circle className="fire-spark" cx="14.8" cy="7.4" r=".95" fill="currentColor" stroke="none" />
+      <circle className="fire-spark" cx="12.6" cy="3.4" r=".9" fill="currentColor" stroke="none" />
     </svg>
   )
 }
