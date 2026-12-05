@@ -1,5 +1,5 @@
 import { IconArrowRight, IconBell, IconBrandGithub, IconEyeCheck, IconRocket, IconChartBar, IconHome, IconMenu2, IconSettings, IconUsers } from '@tabler/icons-react'
-import { AvatarGroup, BarList, Board, Button, Checkbox, CodeBlock, ColumnChart, currentAssist, DatePicker, Delta, EntityRow, FormField, Gauge, HeartButton, IconBox, LinkButton, NumberField, reducedMotion, RollingNumber, ScrollBar, Segmented, SettingGroup, SettingRow, setAssist, Stat, StarButton, Switch, Tag, ThemeSettings, useScrollFocus, withFade, type Assist, type Theme } from '@ymasaki/ignite'
+import { AvatarGroup, BarList, Board, Button, CampfireButton, Checkbox, CodeBlock, ColumnChart, currentAssist, DatePicker, Delta, EntityRow, FormField, Gauge, HeartButton, IconBox, LinkButton, NumberField, reducedMotion, RollingNumber, ScrollBar, Segmented, SettingGroup, SettingRow, setAssist, Stat, StarButton, Switch, Tag, ThemeSettings, useScrollFocus, withFade, type Assist, type Theme } from '@ymasaki/ignite'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { version } from '../../package.json'
 import { HeroLogo } from './logo'
@@ -128,6 +128,7 @@ function MotionDemo() {
   const [chart, setChart] = useState<ChartKind>('column')
   const [liked, setLiked] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [lit, setLit] = useState(false)
   const total = sum(data.days)
   useTicker(auto, ref, () => setData(({ days }) => {
     // 動きが見てわかるよう大きめに揺らす（1 日あたり ±90 ほど。基準値へ 4 割引き戻すので、張り付かない）
@@ -158,6 +159,7 @@ function MotionDemo() {
         <span className="cat-demo-react">
           <HeartButton pressed={liked} onChange={setLiked} count={24 + (liked ? 1 : 0)} />
           <StarButton pressed={saved} onChange={setSaved} count={8 + (saved ? 1 : 0)} />
+          <CampfireButton pressed={lit} onChange={setLit} count={5 + (lit ? 1 : 0)} />
         </span>
         <FormField label="週の目標"><NumberField value={goal} onChange={setGoal} min={500} max={3000} step={100} unit="件" /></FormField>
       </div>
