@@ -2557,11 +2557,14 @@ test('FileDrop: Enter とラベルのクリックで選ぶ画面を開き、種�
   await expect(zone.locator('.fd-state .fd-t')).toHaveText('送信しました')
   await expect(page.getByText('メモ.txt')).toHaveCount(0)
   await expect(page.getByText('1 件は追加できません（種類か大きさ）')).toBeVisible()
-  const pick = (await zone.locator('.fd-pick').boundingBox())!
-  const [clicked] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page.mouse.click(pick.x + pick.width / 2, pick.y + pick.height / 2),
-  ])
+  // ラベルの中央を枠からの相対位置で押す。生の座標を押すと、負荷で配置の確定が遅れたときに枠の外を押して
+  // 選ぶ画面が開かないので、位置は同じ瞬間に測り、押すのは止まった枠が受けることを確かめる locator に任せる
+  const position = await zone.evaluate((el) => {
+    const z = el.getBoundingClientRect()
+    const p = el.querySelector('.fd-pick')!.getBoundingClientRect()
+    return { x: p.left - z.left + p.width / 2, y: p.top - z.top + p.height / 2 }
+  })
+  const [clicked] = await Promise.all([page.waitForEvent('filechooser'), zone.click({ position })])
   await clicked.setFiles([])
 })
 
