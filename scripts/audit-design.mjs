@@ -118,13 +118,26 @@ try {
     const server = start([fileURLToPath(new URL('./audit-server.mjs', import.meta.url))], true)
     let ready = false
     let port
+    // 待受開始までは60秒で打ち切る。待受後の依存の事前バンドルは、キャッシュのない環境（公開の一時ディレクトリなど）で
+    // 1分を超えるので別の期限で待ち、待つあいだも1分ごとに出力する。
+    let deadline = Date.now() + 60000
+    let preparing = 0
     server.on('message', message => {
+      if (message?.listening && !preparing) {
+        preparing = Date.now()
+        deadline = preparing + 600 * 1000
+        console.log('[audit] 監査サーバーの依存を準備しています（最大10分）')
+      }
       if (message?.ready && Number.isInteger(message.port) && message.port > 0) { port = message.port; ready = true }
     })
-    const deadline = Date.now() + 60000
+    let lastBeat = Date.now()
     while (!ready) {
       if (server.failure || server.result !== undefined) throw new Error('監査サーバーを起動できません（停止・流用はしません）。')
-      if (interrupted || Date.now() >= deadline) throw new Error('監査サーバー起動の中断または60秒の期限超過')
+      if (interrupted || Date.now() >= deadline) throw new Error(preparing ? '監査サーバーの依存の準備の中断または10分の期限超過' : '監査サーバー起動の中断または60秒の期限超過')
+      if (preparing && Date.now() - lastBeat >= 60 * 1000) {
+        lastBeat = Date.now()
+        console.log(`[audit] 依存の準備を待機中: ${Math.round((lastBeat - preparing) / 1000)}秒`)
+      }
       await delay(100)
     }
     const audit = start([fileURLToPath(new URL('../node_modules/@playwright/test/cli.js', import.meta.url)), 'test', '-c', 'catalog/playwright.audit.config.ts', ...process.argv.slice(2)], false, { IGNITE_AUDIT_PORT: String(port) })

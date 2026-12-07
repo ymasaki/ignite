@@ -114,6 +114,16 @@ test('監査の排他と終了処理', async t => {
       await writeFile(path.join(root, 'scripts/audit-server.mjs'), 'setInterval(()=>{},1000)')
       assert.equal((await run(root).done).code, 1); await gone()
     })
+    await t.test('待受を知らせたサーバーは、依存の準備が起動期限を超えても準備完了まで待つ', async () => {
+      // キャッシュのない環境では依存の事前バンドルに1分を超える。起動期限（試験では5秒）を超えて準備完了を知らせる
+      const root = await fixture('preparing', 'console.log("監査を実行")', shortStartupSource)
+      await writeFile(path.join(root, 'scripts/audit-server.mjs'), "process.send({listening:true}); setTimeout(()=>process.send({ready:true,port:41234}),7000); setInterval(()=>{},1000)")
+      const result = await finishWithin(run(root))
+      assert.equal(result.code, 0, result.output)
+      assert.match(result.output, /依存を準備しています/)
+      assert.match(result.output, /監査を実行/)
+      await gone()
+    })
     await t.test('監査中のサーバー終了は監査も失敗・停止する', async () => {
       const marker = path.join(dir, 'server-death.pid')
       const root = await fixture('server-death', `require('fs').writeFileSync(${JSON.stringify(marker)}, String(process.pid));setInterval(()=>{},1000)`)
