@@ -88,6 +88,19 @@
 
 /* カレンダー。Select の min-width:100% を外し、親の欄ではなく日付の表に幅を合わせる */
 .datepicker .popover-body{min-width:0;max-height:none;padding:var(--space-3)}
+/* 日付を確定したとき、アイコンの紙を見出しの線をとじ目に上へめくる（DatePicker の PageFlip。DESIGN.md 6 章）。
+   前半は持ち上がって縮み（加速）、後半は裏返ってとじ目の上へ倒れ（減速）、薄れて消える。
+   素の状態を見えなくしておき、動きを減らす設定で動きが切られても紙が残らないようにする */
+.cal-ico{overflow:visible}
+.cal-sheet{opacity:0;fill:none;transform-box:view-box;transform-origin:12px 11px;animation:calFlip .5s both}
+@keyframes calFlip{
+  0%{opacity:1;transform:scaleY(1);fill:transparent;animation-timing-function:cubic-bezier(.55,0,.9,.55)}
+  50%{opacity:1;transform:scaleY(0);fill:color-mix(in srgb,currentColor 32%,transparent);animation-timing-function:cubic-bezier(.1,.45,.45,1)}
+  82%{opacity:1}
+  100%{opacity:0;transform:scaleY(-1);fill:color-mix(in srgb,currentColor 32%,transparent)}
+}
+:root[data-motion="reduce"] .cal-sheet{display:none}
+@media (prefers-reduced-motion: reduce){.cal-sheet{display:none}}
 .cal{display:grid;gap:var(--space-2)}
 .cal-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
 .cal-head b{font-size:var(--fs-14)}

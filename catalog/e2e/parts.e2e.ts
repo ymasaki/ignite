@@ -177,6 +177,36 @@ test('DatePicker: 矢印と PageDown で動かし、Enter で選んでボタン�
   await expect(btn).toBeFocused()
 })
 
+test('DatePicker: 日付を確定するとアイコンの紙を上へめくり、終わると片づける。選択を外すときと動きを減らす設定では動かさない', async ({ page }) => {
+  await open(page, 'forms')
+  const btn = page.getByRole('button', { name: /^期限/ })
+  const sheet = btn.locator('.cal-sheet')
+  await expect(sheet).toHaveCount(0)
+  await btn.click()
+  await page.getByRole('button', { name: '2026年10月20日 火曜日', exact: true }).click()
+  await expect(btn).toBeFocused()
+  // とじ目（見出しの線）を軸に、下の紙が縮んで裏返り、とじ目の上へ倒れる
+  const frames = await sheet.evaluate((el) => el.getAnimations().map((a) => (a.effect as KeyframeEffect).getKeyframes().map((k) => (k as { transform?: string }).transform)))
+  expect(frames).toEqual([['scaleY(1)', 'scaleY(0)', undefined, 'scaleY(-1)']])
+  expect(await sheet.evaluate((el) => getComputedStyle(el).transformOrigin)).toBe('12px 11px')
+  await expect(sheet).toHaveCount(0)
+  // 同じ日をもう一度確定してもめくる（確定の手応え）
+  await btn.click()
+  await page.getByRole('button', { name: '2026年10月20日 火曜日', exact: true }).click()
+  await expect(sheet).toHaveCount(1)
+  await expect(sheet).toHaveCount(0)
+  await page.evaluate(() => (document.documentElement.dataset.motion = 'reduce'))
+  await btn.click()
+  await page.getByRole('button', { name: '2026年10月21日 水曜日', exact: true }).click()
+  await expect(btn).toHaveAccessibleName(/^期限: (2026\/)?10\/21$/)
+  expect(await sheet.count()).toBe(0)
+  await page.evaluate(() => delete document.documentElement.dataset.motion)
+  await btn.click()
+  await page.getByRole('button', { name: '選択を外す' }).click()
+  await expect(btn).toHaveAccessibleName(/^期限: 日付を選ぶ$/)
+  expect(await sheet.count()).toBe(0)
+})
+
 test('DatePicker: 月を送ると日付を表の幅でスライドさせ、見出しの数字を回し、キーの移動ではフォーカスを保つ', async ({ page }) => {
   await open(page, 'forms')
   await page.getByRole('button', { name: /^期限/ }).click()

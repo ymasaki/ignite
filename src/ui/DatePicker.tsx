@@ -110,17 +110,28 @@ function Calendar({ value, today: fixedToday, min, max, weekStart, onPick, onCle
   )
 }
 
+// 日付を確定したときの、日めくりのような動き（見た目と長さは form.css の .cal-sheet）。
+// IconCalendar の見出しの線（y=11）より下の紙を写して重ね、その線をとじ目に上へめくって裏返し、薄れて消える。
+// 表は塗らず（ボタンの地の色に左右されない）、裏返ったあとだけ薄く塗ってとじ目の上の金具を隠す
+function PageFlip({ onEnd }: { onEnd: () => void }) {
+  return <path className="cal-sheet" d="M4 11h16v8a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z" onAnimationEnd={onEnd} />
+}
+
 /** 1 日を選ぶ。min・max で選べる範囲を絞る。clearable で「選択を外す」を出す。weekStart は週の始まり（既定は日曜） */
 export function DatePicker({ value, onChange, label, min, max, placeholder = '日付を選ぶ', clearable = false, weekStart = 0, today, disabled = false }: { value: string | null; onChange: (v: string | null) => void; label?: string; min?: string; max?: string; placeholder?: string; clearable?: boolean; weekStart?: number; today?: string; disabled?: boolean }) {
   const f = useField(label)
   const btn = useRef<HTMLButtonElement>(null)
+  // 日付を確定するたびに増やし、アイコンの紙を 1 枚めくる（0 はめくっていない）
+  const [flip, setFlip] = useState(0)
   const shown = value ? fmtDate(value) : placeholder
   return (
     <Popover
       className="select datepicker"
       trigger={(open, toggle) => (
         <button ref={btn} id={f.id} type="button" disabled={disabled} className={`btn select-btn ${open ? 'on' : ''}`} aria-invalid={f.invalid || undefined} aria-haspopup="dialog" aria-expanded={open} aria-label={`${f.label ?? ''}: ${shown}`} aria-describedby={f.describedBy} onClick={toggle}>
-          <IconCalendar className="sel-ico" size={15} stroke={1.8} aria-hidden="true" />
+          <IconCalendar className="sel-ico cal-ico" size={15} stroke={1.8} aria-hidden="true">
+            {flip > 0 && <PageFlip key={flip} onEnd={() => setFlip(0)} />}
+          </IconCalendar>
           <span className="sel-label num">{shown}</span>
         </button>
       )}
@@ -129,6 +140,7 @@ export function DatePicker({ value, onChange, label, min, max, placeholder = '�
         const done = (v: string | null) => {
           close()
           btn.current?.focus()
+          if (v !== null && !reducedMotion()) setFlip((n) => n + 1)
           if (v !== value) onChange(v)
         }
         return <Calendar value={value} today={today} min={min} max={max} weekStart={weekStart} onPick={done} onClear={clearable && value ? () => done(null) : undefined} />
