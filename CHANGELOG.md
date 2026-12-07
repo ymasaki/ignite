@@ -4,6 +4,12 @@
 
 採用アプリは `npx ignite upgrade ./vendor/次の版.tgz`（[採用手順](docs/adopting.md#更新を取り込む)）でこの内容を確かめて取り込む。形式は [docs/releasing.md](docs/releasing.md)。
 
+## 1.46.1（2026-12-08）
+
+### 修正
+
+- 無効（`disabled`）にした枠内上段型（`floating`）の `TextField`・`PasswordField`・`TextArea` を押すと、欄の手前にキャレットが置かれていたのを直した。無効の欄は押しても素通りして外側の枠に届くため、枠で選択を止める（`user-select:none`）。無効の `TextArea` の枠は押しても縁の色が変わらず、カーソルも文字入力の形にしない。引数・読み上げ名は変えておらず、採用アプリの対応は要らない。
+
 ## 1.46.0（2026-12-07）
 
 ### 追加

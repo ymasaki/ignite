@@ -2152,6 +2152,22 @@ const setFx = async (page: import('@playwright/test').Page, v: string) => {
   await page.evaluate((x) => window.fx!(x), v)
 }
 
+test('無効の入力欄: 枠内上段型の欄を押しても、フォーカスもキャレットも入らない', async ({ page }) => {
+  await mount(page, 'disabledFloating')
+  for (const name of ['利用 ID', '合言葉', 'メモ']) {
+    const field = page.getByRole('textbox', { name })
+    await expect(field).toBeDisabled()
+    const r = (await field.boundingBox())!
+    // 本文・右寄り・見出しの位置を押す（無効の欄は押しても素通りして外側の枠に届く）
+    for (const [x, y] of [[r.x + 40, r.y + r.height - 12], [r.x + r.width - 60, r.y + r.height - 12], [r.x + 24, r.y + 8]]) {
+      await page.evaluate(() => getSelection()!.removeAllRanges())
+      await page.mouse.click(x, y)
+      await expect(field).not.toBeFocused()
+      expect(await page.evaluate(() => getSelection()!.type), `${name} (${Math.round(x)}, ${Math.round(y)})`).toBe('None')
+    }
+  }
+})
+
 test('Pagination: 件数があとから増えても、今のページの地が出る', async ({ page }) => {
   await mount(page, 'pagination')
   await setFx(page, '20')

@@ -1,6 +1,6 @@
 // 操作テスト専用の見本。カタログの実例では作れない条件（あとから増える件数・フォームの中の欄など）を、
 // 監査サーバー（Vite）が配るこのファイルをテストがページへ読み込んで描く。カタログの画面とビルドには入らない。
-import { Expandable, FormField, NumberField, Pagination, SearchSuggest, Select } from '@ymasaki/ignite'
+import { Expandable, FormField, NumberField, Pagination, PasswordField, SearchSuggest, Select, TextArea, TextField } from '@ymasaki/ignite'
 import { useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -71,7 +71,19 @@ function SuggestFx() {
   )
 }
 
-const FIXTURES: Record<string, () => ReactNode> = { pagination: PaginationFx, number: NumberFx, select: SelectFx, expand: ExpandFx, suggest: SuggestFx }
+/** 無効にした枠内上段型の入力欄 3 種 */
+function DisabledFloatingFx() {
+  const none = () => undefined
+  return (
+    <div style={{ display: 'grid', gap: 16, width: 320 }}>
+      <TextField label="利用 ID" floating value="ign-0121" onChange={none} disabled />
+      <PasswordField label="合言葉" floating value="secret" onChange={none} disabled />
+      <TextArea label="メモ" floating value="無効の本文" onChange={none} disabled />
+    </div>
+  )
+}
+
+const FIXTURES: Record<string, () => ReactNode> = { pagination: PaginationFx, number: NumberFx, select: SelectFx, expand: ExpandFx, suggest: SuggestFx, disabledFloating: DisabledFloatingFx }
 
 /** カタログの画面を隠し、見本だけを描く */
 export function mount(name: string) {

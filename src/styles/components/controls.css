@@ -133,18 +133,20 @@
 .fl-field:has(> .field:focus) > .fl-label{color:var(--pri-ink)}
 .fl-field:has(> .field[aria-invalid="true"]) > .fl-label,.fl-field.invalid > .fl-label{color:var(--danger)}
 .fl-field:not(.fl-area):has(> .field:disabled) > .fl-label{opacity:.45}
+/* 無効の欄は押しても素通りして枠に届くので、枠で選択を止めてキャレットを置かせない */
+.fl-field:has(> .field:disabled),.pw-field:has(> .field:disabled){-webkit-user-select:none;user-select:none;cursor:default}
 @media (pointer:coarse){
   .fl-label{font-size:var(--fs-16)}
   .fl-field:is(.filled,:has(> .field:focus),:has(> .field:autofill),:has(> .field:-webkit-autofill)) > .fl-label{font-size:var(--fs-11)}
 }
 /* 複数行のフローティング欄（TextArea）。枠とフォーカス輪を外枠に持ち、上部のラベル帯と下の textarea を分けてスクロール時の重なりを防ぐ */
 .fl-field.fl-area{padding-top:calc(13px * var(--text-scale) + 10px);border:1px solid var(--line-2);border-radius:10px;background:var(--panel);cursor:text}
-.fl-field.fl-area:hover{border-color:var(--pri)}
+.fl-field.fl-area:not(.off):hover{border-color:var(--pri)}
 .fl-field.fl-area:has(> .field:focus){border-color:var(--focus);box-shadow:0 0 0 3px var(--focus-ring)}
 .fl-field.fl-area.invalid{border-color:var(--danger)}
 .fl-field.fl-area.invalid:hover{box-shadow:0 0 0 1px var(--danger)}
 .fl-field.fl-area.invalid:has(> .field:focus){border-color:var(--danger);box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 22%,transparent)}
-.fl-field.fl-area.off{opacity:.45;pointer-events:none}
+.fl-field.fl-area.off{opacity:.45;cursor:default}
 .fl-field.fl-area > .field.area{min-height:64px;padding:0 var(--field-pr,12px) 8px var(--field-pl,12px);border:0;border-radius:0 0 10px 10px;background:transparent;box-shadow:none}
 .fl-field.fl-area > .field.area:focus{outline:none;box-shadow:none}
 .fl-field.fl-area > .field.area:disabled{opacity:1}
