@@ -2,7 +2,7 @@
 // キーボードは WAI-ARIA の date picker の型: ←→↑↓ で日、Home・End で週の端、PageUp・PageDown で月（Shift で年）、Enter で選ぶ、Esc で閉じる
 
 import { IconCalendar, IconChevronLeft, IconChevronRight } from '@tabler/icons-react'
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { fmtDate, fmtMonth, jstDate } from '../format/date'
 import { IconButton, LinkButton } from './Button'
 import { Popover } from './Controls'
@@ -110,11 +110,51 @@ function Calendar({ value, today: fixedToday, min, max, weekStart, onPick, onCle
   )
 }
 
-// 日付を確定したときの、日めくりのような動き（見た目と長さは form.css の .cal-sheet）。
-// IconCalendar の見出しの線（y=11）より下の紙を写して重ね、その線をとじ目に上へめくって裏返し、薄れて消える。
-// 表は塗らず（ボタンの地の色に左右されない）、裏返ったあとだけ薄く塗ってとじ目の上の金具を隠す
+// 日付を確定したときの、日めくりのような動き（DESIGN.md 6 章）。IconCalendar の見出しの線（y=11）をとじ目にして、下の紙を 1 枚めくる。
+// 右下の角から反り上がり（ペラリ）、手前に起き上がって幅が広がり、とじ具を越えると奥へ倒れて狭く低くなりながら薄れて消える。
+// 遠近と反りは紙の形そのものを変えないと出ないので、SVG の <animate> で形（d）を移す（CSS の d の動きは Safari が動かさない）。
+// 紙は上が薄く下が濃い塗りで、反った下端に陰を付ける（色は文字色。ボタンの地の色に左右されない）
+const FLIP_S = 0.6
+const FLIP_TIMES = '0;.24;.46;.6;.78;1'
+const FLIP_SHAPES = [
+  'M4 11L20 11L20 21C15 21 9 21 4 21Z', // 置いたまま
+  'M4 11L20 11L18.6 17.2C15 19.6 9.5 21 4 21Z', // 右下の角が反り上がる
+  'M4 11L20 11L20.6 14.2C15.5 14.8 9 16.6 3.6 17.2Z', // 手前へ起き上がり、近づいた下端が広がる
+  'M4 11L20 11L21.6 11.6C16 11 8 11.9 2.4 12.3Z', // 真横から見る（いちばん手前）
+  'M4 11L20 11L20.2 7C15 6.5 9 7.2 3.9 7.5Z', // とじ具を越えて奥へ倒れる
+  'M4 11L20 11L18.8 4.6C14.5 4.3 9.5 4.4 5.2 4.6Z', // 奥で狭く低くなる
+].join(';')
 function PageFlip({ onEnd }: { onEnd: () => void }) {
-  return <path className="cal-sheet" d="M4 11h16v8a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z" onAnimationEnd={onEnd} />
+  const ref = useRef<SVGPathElement>(null)
+  const shade = `cal-shade-${useId().replace(/[^\w-]/g, '')}`
+  useEffect(() => {
+    const path = ref.current
+    if (!path) return
+    const anims = [...path.querySelectorAll('animate')]
+    // <animate> がない環境（テストの DOM など）では、紙を残さずすぐ片づける
+    if (anims.some((a) => typeof a.beginElement !== 'function')) return onEnd()
+    // 動き終えたら片づける（React は SVG の endEvent を受けないので直接聞く。届かなくても最後は透明で止まり、次にめくるときに入れ替わる）
+    const last = anims[anims.length - 1]
+    last.addEventListener('endEvent', onEnd)
+    anims.forEach((a) => a.beginElement())
+    return () => last.removeEventListener('endEvent', onEnd)
+  }, [onEnd])
+  const anim = { dur: `${FLIP_S}s`, begin: 'indefinite', fill: 'freeze' as const, keyTimes: FLIP_TIMES }
+  return (
+    <>
+      <defs>
+        <linearGradient id={shade} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="currentColor" stopOpacity=".2" />
+          <stop offset="1" stopColor="currentColor" />
+        </linearGradient>
+      </defs>
+      <path ref={ref} className="cal-sheet" fill={`url(#${shade})`} fillOpacity="0" d="M4 11L20 11L20 21C15 21 9 21 4 21Z">
+        <animate attributeName="d" {...anim} calcMode="spline" keySplines=".45 0 .55 1;.5 0 .9 .6;.2 0 .8 1;.1 .5 .5 1;.2 0 .4 1" values={FLIP_SHAPES} />
+        <animate attributeName="fill-opacity" {...anim} values="0;.22;.3;.45;.5;.5" />
+        <animate attributeName="opacity" {...anim} keyTimes="0;.74;1" values="1;1;0" />
+      </path>
+    </>
+  )
 }
 
 /** 1 日を選ぶ。min・max で選べる範囲を絞る。clearable で「選択を外す」を出す。weekStart は週の始まり（既定は日曜） */
@@ -123,6 +163,7 @@ export function DatePicker({ value, onChange, label, min, max, placeholder = '�
   const btn = useRef<HTMLButtonElement>(null)
   // 日付を確定するたびに増やし、アイコンの紙を 1 枚めくる（0 はめくっていない）
   const [flip, setFlip] = useState(0)
+  const flipped = useCallback(() => setFlip(0), [])
   const shown = value ? fmtDate(value) : placeholder
   return (
     <Popover
@@ -130,7 +171,7 @@ export function DatePicker({ value, onChange, label, min, max, placeholder = '�
       trigger={(open, toggle) => (
         <button ref={btn} id={f.id} type="button" disabled={disabled} className={`btn select-btn ${open ? 'on' : ''}`} aria-invalid={f.invalid || undefined} aria-haspopup="dialog" aria-expanded={open} aria-label={`${f.label ?? ''}: ${shown}`} aria-describedby={f.describedBy} onClick={toggle}>
           <IconCalendar className="sel-ico cal-ico" size={15} stroke={1.8} aria-hidden="true">
-            {flip > 0 && <PageFlip key={flip} onEnd={() => setFlip(0)} />}
+            {flip > 0 && <PageFlip key={flip} onEnd={flipped} />}
           </IconCalendar>
           <span className="sel-label num">{shown}</span>
         </button>

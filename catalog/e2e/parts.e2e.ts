@@ -177,7 +177,7 @@ test('DatePicker: 矢印と PageDown で動かし、Enter で選んでボタン�
   await expect(btn).toBeFocused()
 })
 
-test('DatePicker: 日付を確定するとアイコンの紙を上へめくり、終わると片づける。選択を外すときと動きを減らす設定では動かさない', async ({ page }) => {
+test('DatePicker: 日付を確定するとアイコンの紙を角から反らせて上へめくり、終わると片づける。選択を外すときと動きを減らす設定では動かさない', async ({ page }) => {
   await open(page, 'forms')
   const btn = page.getByRole('button', { name: /^期限/ })
   const sheet = btn.locator('.cal-sheet')
@@ -185,10 +185,23 @@ test('DatePicker: 日付を確定するとアイコンの紙を上へめくり�
   await btn.click()
   await page.getByRole('button', { name: '2026年10月20日 火曜日', exact: true }).click()
   await expect(btn).toBeFocused()
-  // とじ目（見出しの線）を軸に、下の紙が縮んで裏返り、とじ目の上へ倒れる
-  const frames = await sheet.evaluate((el) => el.getAnimations().map((a) => (a.effect as KeyframeEffect).getKeyframes().map((k) => (k as { transform?: string }).transform)))
-  expect(frames).toEqual([['scaleY(1)', 'scaleY(0)', undefined, 'scaleY(-1)']])
-  expect(await sheet.evaluate((el) => getComputedStyle(el).transformOrigin)).toBe('12px 11px')
+  // 時計を止めて、動きの途中の紙の形を測る（アイコンの座標。とじ目は y=11、紙は x 4〜20・y 11〜21）
+  const at = (s: number) => sheet.evaluate((el: SVGPathElement, s) => {
+    const svg = el.ownerSVGElement!
+    svg.pauseAnimations()
+    svg.setCurrentTime(el.querySelector('animate')!.getStartTime() + s)
+    const b = el.getBBox()
+    return { top: +b.y.toFixed(1), bottom: +(b.y + b.height).toFixed(1), left: +b.x.toFixed(1), right: +(b.x + b.width).toFixed(1), opacity: +getComputedStyle(el).opacity }
+  }, s)
+  // 角が反り上がる: 右下の角だけが持ち上がり、左下はまだ下端にある
+  const peel = await at(0.144)
+  expect(peel).toMatchObject({ top: 11, bottom: 21, right: 20 })
+  // とじ具を越えると、紙はとじ目より上へ倒れて消えていく
+  const over = await at(0.58)
+  expect(over.bottom).toBe(11)
+  expect(over.top).toBeLessThan(6)
+  expect(over.opacity).toBeLessThan(0.2)
+  await sheet.evaluate((el: SVGPathElement) => el.ownerSVGElement!.unpauseAnimations())
   await expect(sheet).toHaveCount(0)
   // 同じ日をもう一度確定してもめくる（確定の手応え）
   await btn.click()
