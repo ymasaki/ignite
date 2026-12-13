@@ -1,6 +1,6 @@
 // 操作テスト専用の見本。カタログの実例では作れない条件（あとから増える件数・フォームの中の欄など）を、
 // 監査サーバー（Vite）が配るこのファイルをテストがページへ読み込んで描く。カタログの画面とビルドには入らない。
-import { Expandable, FormField, NumberField, Pagination, PasswordField, SearchSuggest, Select, TextArea, TextField } from '@ymasaki/ignite'
+import { Avatar, AvatarStack, EntityRow, Expandable, FormField, NumberField, Pagination, PasswordField, SearchSuggest, Select, TextArea, TextField } from '@ymasaki/ignite'
 import { useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -83,7 +83,15 @@ function DisabledFloatingFx() {
   )
 }
 
-const FIXTURES: Record<string, () => ReactNode> = { pagination: PaginationFx, number: NumberFx, select: SelectFx, expand: ExpandFx, suggest: SuggestFx, disabledFloating: DisabledFloatingFx }
+function AvatarRowFx() {
+  const [active, setActive] = useState('山')
+  return <EntityRow lead={null} title="担当者" trailing={
+    <AvatarStack fit items={['山', '川', '森', '海'].map(id => ({ id }))} activeId={active} onPick={p => setActive(p.id)}
+      tip={p => p.id} render={(p, size) => <Avatar initial={p.id} size={size} />} />
+  } />
+}
+
+const FIXTURES: Record<string, () => ReactNode> = { pagination: PaginationFx, number: NumberFx, select: SelectFx, expand: ExpandFx, suggest: SuggestFx, disabledFloating: DisabledFloatingFx, avatarRow: AvatarRowFx }
 
 /** カタログの画面を隠し、見本だけを描く */
 export function mount(name: string) {

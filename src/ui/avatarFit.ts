@@ -4,6 +4,9 @@
 export const AVATAR_GAP = 4
 export const AVATAR_OVERLAP = 6
 
+/** 測定前と表示数の計算で共通に使う、重ねた顔の自然幅（1人以上）。 */
+export const stackedWidth = (n: number, size: number, overlap = AVATAR_OVERLAP) => n * size - (n - 1) * overlap
+
 /**
  * n 個の顔（1 つ size px）を幅 width の 1 行に収める並べ方。gap は顔の間（負の値は重なり）。
  * 間を空けて並べて収まればそのまま、収まらなければ収まる分だけ間を詰めて（必要なら少しずつ重ねて）全部を出し、
@@ -14,12 +17,11 @@ export function fitAvatars(n: number, width: number, size: number, moreWidth: (r
   if (n <= 1) return { shown: n, gap: AVATAR_GAP }
   const gap = Math.min(AVATAR_GAP, Math.floor((width - n * size) / (n - 1)))
   if (gap >= -overlap) return { shown: n, gap }
-  const stacked = (k: number) => k * size - (k - 1) * overlap
   // 「+N」の幅は非負。顔だけでも入らない個数を先に除く。
   // 桁数などで「+N」の幅が変わるので、残りは大きい方から実際に確かめる。
   const step = size - overlap
   let k = step > 0 ? Math.min(n - 1, Math.ceil((width - overlap) / step)) : n - 1
-  while (k > 1 && stacked(k) + moreWidth(n - k) > width) k--
+  while (k > 1 && stackedWidth(k, size, overlap) + moreWidth(n - k) > width) k--
   return { shown: Math.max(1, k), gap: -overlap }
 }
 

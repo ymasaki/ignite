@@ -3,7 +3,7 @@
 
 import { Fragment, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 
-import { fitAvatars, pressOverlap, visibleAvatars } from './avatarFit'
+import { fitAvatars, pressOverlap, stackedWidth, visibleAvatars } from './avatarFit'
 
 /** 顔アイコンの大きさ: xs 20 / sm 26 / md 32 / lg 44 / xl 72px */
 export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl'
@@ -92,17 +92,18 @@ export function AvatarStack<T extends { id: string }>({ items, render, tip, labe
   }, [fit])
   const overlap = onPick ? pressOverlap(AVATAR_PX[size]) : undefined
   const layout = fit && width != null ? fitAvatars(items.length, width, AVATAR_PX[size], moreWidth, overlap) : null
-  // fit は幅いっぱいの箱。クライアント単独なら、測れるまでは1個で高さだけを確保する。
-  // サーバーとその HTML を引き継ぐ初回は、従来どおり max に従って一致させる。
+  const limit = Math.min(layout?.shown ?? items.length, max ?? Infinity)
+  // 内容で幅が決まる親でも最初の測定で列が縮まないよう、1人と「+N」は実物、それ以外は幅だけを置く。
+  // サーバーとその HTML を引き継ぐ初回は従来どおり全員（max まで）を描く。
   const client = useSyncExternalStore(subscribe, () => true, () => false)
-  const capacity = layout?.shown ?? (fit && client ? 1 : Infinity)
-  const limit = Math.min(capacity, max ?? Infinity)
+  const reserve = fit && client && !layout ? Math.max(0, Math.floor(limit) - 1) : 0
   // max があるときは、幅に合わせて間を変えず、いつもの重なりで並べる（間の変数を渡さない）
   const gap = layout && max == null ? layout.gap : overlap != null ? -overlap : null
-  const shown = visibleAvatars(items, limit, activeId)
-  const rest = items.length - shown.length
+  const shown = visibleAvatars(items, reserve ? 1 : limit, activeId)
+  const rest = items.length - shown.length - reserve
   return (
     <span className={`avstack ${size}${fit ? ' fit' : ''}`} ref={ref} style={gap != null ? ({ '--av-gap': `${gap}px` } as CSSProperties) : undefined}>
+      {reserve > 0 && <span aria-hidden="true" style={{ width: stackedWidth(reserve, AVATAR_PX[size], overlap) }} />}
       {shown.map((it) =>
         onPick ? (
           <button key={it.id} type="button" aria-label={label?.(it) ?? tip(it)} aria-current={it.id === activeId || undefined} data-tip={tip(it)} onClick={() => onPick(it)}>

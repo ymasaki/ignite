@@ -2215,6 +2215,16 @@ const setFx = async (page: import('@playwright/test').Page, v: string) => {
   await page.evaluate((x) => window.fx!(x), v)
 }
 
+test('AvatarStack: 内容で幅が決まる一覧の末尾でも全員を表示して選べる', async ({ page }) => {
+  await mount(page, 'avatarRow')
+  const row = page.locator('#fx .er-trail')
+  await expect(row.getByRole('button')).toHaveCount(4)
+  const last = row.getByRole('button', { name: '海' })
+  await last.click()
+  await expect(last).toHaveAttribute('aria-current', 'true')
+  await expect(row.getByRole('button')).toHaveCount(4)
+})
+
 test('無効の入力欄: 枠内上段型の欄を押しても、フォーカスもキャレットも入らない', async ({ page }) => {
   await mount(page, 'disabledFloating')
   for (const name of ['利用 ID', '合言葉', 'メモ']) {

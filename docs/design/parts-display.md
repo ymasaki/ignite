@@ -21,7 +21,7 @@
 | `Popover` / `Drawer` | `Controls.tsx` / `controls.css` | 小さなパネル（外側のクリック・Esc で閉じる。開いている間は呼び出し口の吹き出しを出さない。下・右で切れるなら反対側へ開き、上下どちらにも入らなければ窓の中央に重ねて中でスクロールする）/ 狭い画面のパネル（右から、スマホ幅は下から）。`peek` と `minimized` で下の 1 行に畳む（5 章「操作の結果を見える場所に出す」。ふつうは `AppShell` の `useShell().revealMain()` が畳む） |
 | `Tag` / `Chip` / `Badge` | `Chip.tsx` / `chip.css` | 状態の印（`variant`: `accent` / `dashed` / `ok` / `warn` / `danger`。良し悪しのある状態だけ意味の色）/ × で取り消せるタグ（絞り込みの差分）/ ボタンの中の数字（通知・未処理にだけ使う。消えない数に付けない）。`count` を渡し、0 なら幅を畳んで隠す（出し入れ・数の変化でボタンの幅がなめらかに動く） |
 | `Avatar` | `Avatar.tsx` / `avatar.css` | 顔アイコン（`xs` 20 / `sm` 26 / `md` 32 / `lg` 44 / `xl` 72px）。頭文字・画像・色の番号を受け取る。写真を読み込むあいだは淡い丸、読めたら 0.35s でフェードイン。重ねて並べるときは `.avstack`（縁・薄さは置き場所で `--av-ring` / `--av-opacity`、最後の 1 つは `-last`）。選んでいる・ホバーした顔の輪は、どこでも `--av-ring-on`（地の色のすき間 1px ＋ 主要色 1px） |
-| `AvatarStack` / `fitAvatars` / `keepVisible` | 同上（決め方は `avatarFit.ts`） | 重ねた顔の列。顔は `render` で描き、`onPick` で押せる、`activeId` の顔は印を付けて「+N」に隠さない。`fit` は置き場所の幅に合わせ、間を空ける → 重ねる → 「+N」の順に詰める。押せる顔は押せる範囲 24px を残す分だけ重ねる（`pressOverlap`）。幅を測れる列では、表示分と選択中の顔だけを描く |
+| `AvatarStack` / `fitAvatars` / `keepVisible` | 同上（決め方は `avatarFit.ts`） | 重ねた顔の列。顔は `render` で描き、`onPick` で押せる、`activeId` の顔は印を付けて「+N」に隠さない。`fit` は置き場所の幅に合わせ、間を空ける → 重ねる → 「+N」の順に詰める。押せる顔は押せる範囲 24px を残す分だけ重ねる（`pressOverlap`）。ブラウザーでの初回測定は省いた顔の幅も確保し、測定後は選択中の顔を含む表示分だけを描く |
 | `AvatarGroup` | 同上 | 顔アイコンの並び（折り返して並べる。`stack` は少し重ねて 1 行）。ホバーで `tip`、`max` を超えた分は「+N」、`muted` は薄く出す |
 | `IconBox` | 同上 | 人以外のアイコンの箱（`md` 28 / `lg` 40 / `xl` 72px） |
 | `EntityRow` / `Highlight` | `List.tsx` / `list.css` | 一覧の 1 行（`lead`・`title`・`sub`・`trailing`。`size="lg"` は格子に並べる大きい行）/ 検索語の強調。上下のつながり（レポートライン）は `.chain`、枝分かれの行は `branch` |
