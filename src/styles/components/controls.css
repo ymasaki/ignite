@@ -93,6 +93,7 @@
 .select-opt .sel-label{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .select-opt .sel-lead{display:flex;align-items:center;flex:none;color:var(--ink-3)}
 .select-opt .sel-meta{margin-left:auto;padding-left:12px;font-size:var(--fs-12);font-weight:600;color:var(--ink-3)}
+.select-opt span.sel-check{width:15px;height:15px}
 .select-opt .sel-check{flex:none;margin-left:-2px;color:var(--pri);visibility:hidden}
 .select-opt[aria-selected="true"] .sel-check{visibility:visible}
 

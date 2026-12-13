@@ -1,6 +1,7 @@
 // 入力欄。複数行（感想・メモなど）は .field.area、1 行（名前・区切った語の並びなど）は .field.wide。見た目は styles/components/controls.css。
 // 残りの字数は出さず、上限（maxLength）で止める。FormField の中では label を省ける
-import { IconEye, IconEyeOff } from '@tabler/icons-react'
+import IconEye from '@tabler/icons-react/dist/esm/icons/IconEye.mjs'
+import IconEyeOff from '@tabler/icons-react/dist/esm/icons/IconEyeOff.mjs'
 import { useEffect, useId, useRef, useState, type InputHTMLAttributes } from 'react'
 import { IconButton } from './Button'
 import { fieldProps, useField } from './Field'

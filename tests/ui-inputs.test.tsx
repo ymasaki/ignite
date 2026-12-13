@@ -300,11 +300,13 @@ it('階層の表はスクロール直後に固定クラスを同期反映し、�
     const depths = [0, 1, 2, 2, 1];
     const rows = depths.map((_, i) => [{ content: `行${i}` }, { content: i }]);
     const keys = ['a', 'b', 'c', 'd', 'e'];
+    let firstHeight = 30;
     const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
         const tag = this.tagName;
-        const st = tag === 'TBODY' ? (this.closest('.data-table-scroll')?.scrollTop ?? 0) : 0;
-        const top = tag === 'TBODY' ? 30 - st : 0;
-        const height = tag === 'THEAD' || tag === 'TR' ? 30 : tag === 'TBODY' ? 150 : 120;
+        const st = this.closest('.data-table-scroll')?.scrollTop ?? 0;
+        const i = this instanceof HTMLTableRowElement ? this.sectionRowIndex : -1;
+        const top = i >= 0 ? 30 - st + i * 30 + (i === 1 ? firstHeight - 30 : 0) : tag === 'TBODY' ? 30 - st : 0;
+        const height = i === 0 ? firstHeight : i === 1 ? 60 - firstHeight : tag === 'THEAD' || tag === 'TR' ? 30 : tag === 'TBODY' ? 150 : 120;
         return { top, left: 0, right: 200, bottom: top + height, width: 200, height, x: 0, y: top, toJSON: () => ({}) };
     });
     try {
@@ -323,12 +325,23 @@ it('階層の表はスクロール直後に固定クラスを同期反映し、�
         expect(trs()[1].classList.contains('stuck-last')).toBe(true);
         expect(trs()[1].style.getPropertyValue('--stuck-top')).toBe('60px');
         expect(trs()[1].style.getPropertyValue('--stuck-z')).toBe('9');
-        // 選択変更で React が className を描き直しても固定クラスが維持される
+        // 表全体の高さが同じまま行の高さが変わり、React が className を描き直しても固定位置を更新する
+        firstHeight = 40;
         render(<DataTable label="階層" stickyHead depths={depths} columns={['名前', '値']} rows={rows} rowKeys={keys} selected={['b']} onSelect={() => undefined}/>);
         expect(trs()[0].classList.contains('stuck')).toBe(true);
         expect(trs()[1].classList.contains('stuck')).toBe(true);
         expect(trs()[1].classList.contains('stuck-last')).toBe(true);
         expect(trs()[1].classList.contains('sel')).toBe(true);
+        expect(trs()[1].style.getPropertyValue('--stuck-top')).toBe('70px');
+        // 行を並べ替えた後も、同じ階層・同じ表の高さのまま新しい行高を使う。
+        const order = [1, 0, 2, 3, 4];
+        firstHeight = 20;
+        render(<DataTable label="階層" stickyHead depths={depths} columns={['名前', '値']} rows={order.map(i => rows[i])} rowKeys={order.map(i => keys[i])} selected={['b']} onSelect={() => undefined}/>);
+        expect(trs()[0].classList.contains('sel')).toBe(true);
+        expect(trs()[0].classList.contains('stuck-last')).toBe(false);
+        expect(trs()[0].style.getPropertyValue('--stuck-top')).toBe('30px');
+        expect(trs()[1].classList.contains('stuck-last')).toBe(true);
+        expect(trs()[1].style.getPropertyValue('--stuck-top')).toBe('50px');
         // 先頭へ戻すと固定クラスと CSS 変数が外れる
         sc.scrollTop = 0;
         sc.dispatchEvent(new Event('scroll'));

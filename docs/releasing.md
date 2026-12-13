@@ -1,7 +1,7 @@
 # Ignite の版と公開
 
 <!-- 読むとき: 版を決める・変更履歴を書く・ステージングやプロダクションへ出すとき -->
-<!-- 見直した日: 2026-11-23 -->
+<!-- 見直した日: 2026-12-14 -->
 
 ## 版の付け方
 
@@ -63,7 +63,7 @@ GitHubでは `v<版>` のdraftを作り、不足する3添付（tgz・`SHA256SUM
 
 | 配布物 | 同梱する外部コード | 表記 |
 |---|---|---|
-| パッケージ（tgz） | なし。React・アイコン・Playwright・axe は外部依存として残し、利用者が自分で入れる | 同梱が起きたときだけ `scripts/build.mjs` が `dist/THIRD_PARTY_LICENSES.txt` を作る |
+| パッケージ（tgz） | `@tabler/icons-react` の使用するアイコン。React・Playwright・axe は外部依存。アイコンは型とアプリでの利用のため、従来通り利用者側にも入れる | `scripts/build.mjs` が `dist/THIRD_PARTY_LICENSES.txt` を作る |
 | カタログ（ステージング・GitHub Pages） | `react`・`react-dom`・`scheduler`・`@tabler/icons-react` と、Vite・Rolldown が差し込む補助コード | `catalog/vite.config.ts` が毎回 `THIRD_PARTY_LICENSES.txt` を出し、`index.html` の `<link rel="license">` から指す |
 
 開発依存（ビルド・型・テスト・解析の道具）は配布物に入らないので表記の対象外です。台帳で Apache-2.0・LGPL・MPL に分類される TypeScript・Playwright・ESLint 系・`eslint-plugin-sonarjs`・`axe-core`・`lightningcss` などもこれに当たります。`@axe-core/playwright`（MPL-2.0）は任意の peer で、利用者が入れたものを使い、配布物には含めません。

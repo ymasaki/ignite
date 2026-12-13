@@ -1,7 +1,10 @@
 // 操作の結果の短い知らせ。見た目は styles/components/overlay.css。
 // どこからでも toast() で出せる（AppShell が Toaster を置く）。結果が画面で見えるときは出さない（8 章）。
 
-import { IconAlertCircle, IconCircleCheck, IconInfoCircle, IconX } from '@tabler/icons-react'
+import IconAlertCircle from '@tabler/icons-react/dist/esm/icons/IconAlertCircle.mjs'
+import IconCircleCheck from '@tabler/icons-react/dist/esm/icons/IconCircleCheck.mjs'
+import IconInfoCircle from '@tabler/icons-react/dist/esm/icons/IconInfoCircle.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { announce } from './A11y'
 import { IconButton, LinkButton } from './Button'
@@ -43,7 +46,8 @@ const ICONS = { info: IconInfoCircle, ok: IconCircleCheck, danger: IconAlertCirc
 export const toastDuration = (o: ToastOptions) => (o.duration !== undefined ? o.duration : o.tone === 'danger' ? null : o.action ? 8000 : 5000)
 
 // 知らせの外から中へフォーカスが入ったときの元の場所（最後の知らせを × で閉じたら、ここへ戻す）
-let cameFrom: HTMLElement | null = null
+// 元の画面が取り外されたら、戻り先からその画面を保持しない。
+let cameFrom: WeakRef<HTMLElement> | undefined
 
 function ToastCard({ item }: { item: Item }) {
   const { id, text, tone = 'info', action, closing } = item
@@ -58,7 +62,8 @@ function ToastCard({ item }: { item: Item }) {
       const shown = [...(el.parentElement?.children ?? [])].filter((t) => !t.classList.contains('closing'))
       const i = shown.indexOf(el)
       const near = (shown[i + 1] ?? shown[i - 1])?.querySelector<HTMLElement>('[data-toast-close]')
-      const back = near ?? (cameFrom?.isConnected ? cameFrom : null)
+      const source = cameFrom?.deref()
+      const back = near ?? (source?.isConnected ? source : null)
       back?.focus({ preventScroll: true })
     }
     dismissToast(id)
@@ -97,7 +102,7 @@ export function Toaster({ inert }: { inert?: boolean }) {
   const shown = useSyncExternalStore((l) => (listeners.add(l), () => void listeners.delete(l)), () => items, () => items)
   return (
     <section className="toasts" aria-label="知らせ" hidden={!shown.length} inert={inert}
-      onFocus={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) cameFrom = e.relatedTarget as HTMLElement | null }}>
+      onFocus={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) cameFrom = e.relatedTarget ? new WeakRef(e.relatedTarget as HTMLElement) : undefined }}>
       {shown.map((t) => <ToastCard key={t.id} item={t} />)}
     </section>
   )

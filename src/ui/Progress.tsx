@@ -1,6 +1,6 @@
 // 進み具合の部品（回転・進み具合の棒・段階）。見た目は styles/components/progress.css。
 
-import { IconCheck } from '@tabler/icons-react'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
 
 import { RollingNumber } from './Motion'
 

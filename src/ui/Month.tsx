@@ -1,6 +1,7 @@
 // 前後の送り（対象の月・週）。見た目は styles/components/month.css。
 
-import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react'
+import IconChevronLeft from '@tabler/icons-react/dist/esm/icons/IconChevronLeft.mjs'
+import IconChevronRight from '@tabler/icons-react/dist/esm/icons/IconChevronRight.mjs'
 import type { ReactNode } from 'react'
 import { fmtMonth } from '../format/date'
 import { IconButton } from './Button'

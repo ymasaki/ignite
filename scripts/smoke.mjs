@@ -2,6 +2,7 @@
 // npm pack した今の版を新しいアプリに入れ → 検査と監査を通し → わざと違反を入れて止まることを確かめ → 次の版へ ignite upgrade して部品と決まりが届くことを確かめる。
 // 引数 --skip-audit で、ブラウザを使う監査を省く。
 import { spawnSync } from 'node:child_process'
+import { buildSync } from 'esbuild'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -90,6 +91,37 @@ try {
   fs.writeFileSync(path.join(app, 'package.json'), JSON.stringify({ name: 'smoke-app', private: true, type: 'module' }))
   fs.writeFileSync(path.join(app, 'AGENTS.md'), '# アプリの決まり\n\nアプリ固有の決まり\n')
   run('npm', ['install', '--no-audit', '--no-fund', `./vendor/${pack.filename}`, 'react', 'react-dom', '@tabler/icons-react', 'vite', '@vitejs/plugin-react', 'typescript', '@types/react', '@types/react-dom', '@playwright/test', '@axe-core/playwright'])
+  // 個別の型を持たない旧バージョンの Tabler でも、利用側の型検査は公開型だけで済むこと。
+  const installed = file => read(`node_modules/${name}/${file}`)
+  assert(!/from ['"]@tabler\/icons-react/.test(installed('dist/index.js')), '部品の起動時に外部のアイコンを読み込まない')
+  assert(installed('dist/THIRD_PARTY_LICENSES.txt').includes('@tabler/icons-react@'), '同梱したアイコンの権利表記を配布する')
+  assert(!files.some(f => f.endsWith('.d.ts') && installed(f).includes('@tabler/icons-react/')), '個別アイコンのパスを配布する型に含めない')
+  // 日付の書式だけを使うアプリに、アイコンや無関係な部品の初期化が残らないこと。
+  // 権利表記にも createReactComponent.mjs の名前がある。配布物の表記は上で検査し、ここではメモリ上の実行コードだけを調べる。
+  const [dates] = buildSync({
+    stdin: { contents: "export { fmtDate } from '@ymasaki/ignite'", resolveDir: app },
+    bundle: true, format: 'esm', target: 'es2022', external: ['react', 'react-dom'], write: false, legalComments: 'none',
+  }).outputFiles
+  assert(dates.text.includes('fmtDate') && !/tabler-icon|createReactComponent|CodeBody|CONTRAST_RULES|<svg|["']svg["']/.test(dates.text), '使わない部品を取り除ける')
+  // サーバーで CommonJS に変換してもアイコンの既定エクスポートが二重に包まれないこと。
+  const server = path.join(app, 'smoke.cjs')
+  buildSync({
+    absWorkingDir: app, entryPoints: [`node_modules/${name}/dist/index.js`], outfile: server,
+    platform: 'node', target: 'node24', format: 'cjs', bundle: true, external: ['react', 'react-dom', '@tabler/icons-react'],
+  })
+  run(process.execPath, ['--input-type=module', '-e', `
+    import assert from 'node:assert/strict'
+    import { createElement } from 'react'
+    import { renderToStaticMarkup } from 'react-dom/server'
+    import { Accordion } from '@ymasaki/ignite'
+    import cjs from './smoke.cjs'
+    const render = type => renderToStaticMarkup(createElement(type, {items: [{ key: 'a', title: '確認', children: '回答' }]}))
+    const html = render(Accordion)
+    assert.ok(html.includes('<svg'))
+    assert.equal(render(cjs.Accordion), html)
+  `])
+  fs.unlinkSync(server)
+  ok('ESM と CommonJS 変換後のサーバー描画が一致する')
   // 採用の手順（docs/adopting.md）どおり、入れた Playwright の版に合うブラウザを入れる。新しい版が出ても端末のブラウザとずれない
   if (!skipAudit) run('npx', ['playwright', 'install', 'chromium'])
   const init = ignite('init', '--app')

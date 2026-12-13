@@ -117,8 +117,7 @@ describe('ScrollBar', () => {
 
         expect(area.hasAttribute('data-scroll-rail')).toBe(true);
         expect(rail.hasAttribute('data-visible')).toBe(true);
-        expect(rail.style.top).toBe('30px');
-        expect(rail.style.left).toBe('360px');
+        expect(rail.style.transform).toBe('translate(360px, 30px)');
         expect(rail.style.height).toBe('480px');
         expect(thumb.style.height).toBe('120px');
         expect(thumb.style.transform).toBe('translate3d(0px, 0px, 0px)');
@@ -142,9 +141,13 @@ describe('ScrollBar', () => {
         advance(700);
         expect(rail.hasAttribute('data-scrolling')).toBe(false);
 
-        // はみ出しがなくなると非表示になる
-        Object.defineProperty(area, 'scrollHeight', { configurable: true, get: () => 500 });
+        // 枠の幅が変わったときは、レールの位置を書く前に高さも読み切る。はみ出しがなければ隠す。
+        const positions: string[] = [];
+        Object.defineProperty(area, 'clientWidth', { configurable: true, get: () => 400 });
+        Object.defineProperty(area, 'scrollHeight', { configurable: true, get: () => { positions.push(rail.style.transform); return 500; } });
         resize();
+        expect(positions).toEqual(['translate(360px, 30px)']);
+        expect(rail.style.transform).toBe('translate(390px, 30px)');
         expect(rail.hasAttribute('data-visible')).toBe(false);
 
         // アンマウントで属性が外れる

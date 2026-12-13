@@ -1,14 +1,14 @@
 // 部品を数百個並べた負荷の見本。scripts/perf/parts.mjs が ?case= で 1 つずつ開いて測る。カタログと配布物には入らない。
 import '@ymasaki/ignite/styles.css'
-import { AppShell, Canvas, Collapse, ColumnChart, DataTable, Kpi, KpiBand, LineChart, RollingNumber, SideNav, Skeleton, TreeCard, TreeChart, WaveText, type TreeItem } from '@ymasaki/ignite'
-import { useState, type ReactNode } from 'react'
+import { Combobox, DatePicker, useReturnFocus, Menu, Select, announce, toast, Toaster, AppShell, AvatarStack, CodeBlock, ScrollMap, StackTimeline, Canvas, Collapse, ColumnChart, DataTable, Kpi, KpiBand, LineChart, RollingNumber, SideNav, Skeleton, ScatterChart, TreeCard, TreeChart, WaveText, type TreeItem } from '@ymasaki/ignite'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 declare global {
   interface Window {
     /** 測定の側から見本の値を進める */
     perfStep?: () => void
-    /** 見本の中の部品が描かれた回数 */
+    /** 描き直しや名前の読み出しを数える */
     perfRenders: number
   }
 }
@@ -30,9 +30,29 @@ function Rolling() {
 }
 
 interface Node extends TreeItem { name: string; children?: Node[] }
-/** 6 列 × 5 組 × 9 件（326 節）のツリー。積んだ子はすべて開く */
+/** 6 列 × 5 組 × 9 件（307 節）のツリー。積んだ子はすべて開く */
 const TREE: Node = { id: 'root', name: '全体', children: range(6).map((c) => ({ id: `c${c}`, name: `列 ${c + 1}`, children: range(5).map((g) => ({ id: `c${c}g${g}`, name: `組 ${g + 1}`, children: range(9).map((k) => ({ id: `c${c}g${g}k${k}`, name: `項目 ${k + 1}` })) })) })) }
 const TREE_OPEN = TREE.children!.flatMap((c) => [c.id, ...c.children!.map((g) => g.id)])
+
+/** 最長の列を開閉すると、動きの途中も図全体の高さが変わる。見本を選んだときだけ872節を作る。 */
+function Branch() {
+  const [root] = useState<Node>(() => ({
+    id: 'root', name: '全体', children: range(4).map(c => ({
+      id: 'c' + c, name: '列' + c, children: range(c ? 12 : 15).map(g => ({
+        id: `c${c}g${g}`, name: '組' + g,
+        children: range(16).map(i => ({ id: `c${c}g${g}i${i}`, name: '項目' + i })),
+      })),
+    })),
+  }))
+  const open = root.children!.flatMap(c => [c.id, ...c.children!.map(g => g.id)])
+  return (
+    <div style={{ height: 700 }}>
+      <Canvas label="長い列のツリー">
+        <TreeChart<Node> root={root} defaultOpen={open} render={(n, state) => <TreeCard title={n.name} name={n.name} sub="担当なし" meta={n.children?.length} state={state} />} />
+      </Canvas>
+    </div>
+  )
+}
 
 function Tree() {
   const step = useStep()
@@ -114,6 +134,131 @@ function Band({ count }: { count: number }) {
   return <KpiBand groups={groups} />
 }
 
-const CASES: Record<string, () => ReactNode> = { kpi: () => <Band count={2} />, kpi8: () => <Band count={8} />, rolling: Rolling, tree: Tree, collapse: Collapses, table: Table, mutating: Mutating, charts: Charts, skeleton: Skeletons, wave: Waves, shell: Shell }
+// 幅が決まる前後の描画回数。幅に収まらない顔が何個描かれるかも測る。
+function Faces() {
+  const people = range(2000).map(i => ({ id: String(i) }))
+  return <div style={{ width: 240 }}><AvatarStack items={people} activeId="1999" fit tip={p => p.id}
+    render={p => { window.perfRenders++; return <span>{p.id}</span> }} /></div>
+}
+
+function Marks() {
+  const ref = useRef<HTMLDivElement>(null)
+  const marks = range(2000).map(i => ({ at: i * 10, label: String(i), value: i % 7 + 1 }))
+  return <>
+    <div ref={ref} style={{ overflow: 'auto' }}><div style={{ width: 20000, height: 100 }} /></div>
+    <ScrollMap label="目盛り" target={ref} marks={marks} />
+  </>
+}
+
+function CodeSample() {
+  const [source] = useState(() => range(300).map(i => `const 名前${i} = format("表示 ${i}", ${i}); // 色分け`).join('\n'))
+  const step = useStep()
+  return <CodeBlock code={source} title={String(step)} language="ts" maxLines={20} />
+}
+
+function Columns() {
+  const labels = range(100).map(String)
+  const step = useStep()
+  return <ColumnChart labels={labels} series={[{ label: '件数', values: labels.map((_, i) => (i * 7 + step * 23) % 100) }]} />
+}
+
+function Scatter() {
+  const points = range(2000).map(i => ({ label: `点${i}`, x: (i * 41 + 27) % 181, y: (i * 83 + 33) % 197, size: (i * 71) % 110 }))
+  return <div style={{ margin: '39.5px 0 10px 42.3px', maxWidth: 1180 }}>
+    <ScatterChart points={points} xLabel="横" yLabel="縦" height={650} />
+  </div>
+}
+
+function Timeline() {
+  const periods = range(20).map(i => ({ key: String(i), label: String(i), items: range(20).map(j => String(i * 20 + j)) }))
+  return <div style={{ height: 400 }}><StackTimeline periods={periods} label="年表" itemKey={String} itemLabel={String}
+    renderItem={id => { window.perfRenders++; return id }} /></div>
+}
+
+// 表示幅が変わっても、系列名を点数分読み直さないかを数える。
+function Series() {
+  const labels = range(720).map(String)
+  const series = [3, 7].map(k => ({
+    get label() { window.perfRenders++; return '系列' + k },
+    values: labels.map((_, i) => i * k % 101),
+  }))
+  return <>
+    <LineChart xLabels={labels} series={series} area />
+    <ColumnChart labels={labels} series={series} />
+  </>
+}
+
+// フォームを残したまま一覧だけ閉じる。親の描き直しを挟んでも移動中の項目にフォーカスが残るかも確かめる。
+function Choices({ menu = false }: { menu?: boolean }) {
+  const label = '一覧' + useStep()
+  return menu
+    ? <Menu label={label} items={range(100).map(i => ({ key: String(i), label: '項目' + i, onSelect: () => {} }))} />
+    : <Select label={label} value="0" options={range(1000).map(i => ({ value: String(i), label: '項目' + i }))} onChange={() => {}} />
+}
+
+function Focus() {
+  const active = useStep() === 1
+  const opened = useRef<HTMLButtonElement>(null)
+  useReturnFocus(active)
+  // 戻り先を記憶してから内側へ移す。計測側は移動したのを確かめて閉じる。
+  useEffect(() => { if (active) opened.current?.focus() }, [active])
+  return active ? <button ref={opened} data-active="">閉じる</button> : null
+}
+
+function Release() {
+  window.perfStep = () => {
+    if (document.querySelector('dialog[open]')) announce('保存しました')
+    else toast('変更あり', { duration: null })
+  }
+  return <Toaster />
+}
+
+// 同じ並びのまま強調だけを動かす。縮図の有無で座標の計測回数を比べる。
+function Scene({ map }: { map: boolean }) {
+  const step = useStep()
+  return <div style={{ height: 700 }}><Canvas label="図" minimap={map}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(25, 80px)', gap: 4 }}>
+      {range(2000).map(i => <div key={i} data-node={'n' + i} data-on={i === step ? '' : undefined}
+        data-parent={i > 0 ? 'n' + (i - 1) : undefined} style={{ height: 28 }}>{i}</div>)}
+    </div>
+  </Canvas></div>
+}
+
+function Grid() {
+  const step = useStep()
+  const depths = range(2000).map(i => i % 60 === 0 ? 0 : i % 10 === 0 ? 1 : 2)
+  return <div style={{ height: 600 }}>
+    <DataTable label="大きい表" stickyHead depths={depths} columns={['名前', '値']}
+      rows={depths.map((d, i) => [{ content: '深さ ' + d + ' / ' + i }, { content: i === step ? '選択' : i }])} />
+  </div>
+}
+
+function Combo({ count }: { count: number }) {
+  const [value, setValue] = useState<string | null>('0')
+  const [options] = useState(() => range(count).map(i => ({
+    value: String(i),
+    get label() { window.perfRenders++; return 'プロジェクト' + i },
+    meta: String(i % 9),
+  })))
+  return <div style={{ width: 320 }}><Combobox label="候補" value={value} onChange={setValue} options={options} /></div>
+}
+
+function Day() {
+  const [value, setValue] = useState<string | null>('2026-01-04')
+  return <DatePicker label="日付" value={value} today="2026-01-04" onChange={setValue} />
+}
+
+
+const CASES: Record<string, () => ReactNode> = {
+  day: Day, small: () => <Combo count={40} />, combo: () => <Combo count={1000} />,
+  select: () => <Choices />, menu: () => <Choices menu />, focus: Focus,
+  scene: () => <Scene map />, plain: () => <Scene map={false} />, grid: Grid,
+  branch: Branch, narrow: Branch,
+  live: Release, toast: Release, series: Series, faces: Faces, marks: Marks,
+  code: CodeSample, columns: Columns, scatter: Scatter, timeline: Timeline,
+  kpi: () => <Band count={2} />, kpi8: () => <Band count={8} />,
+  rolling: Rolling, tree: Tree, collapse: Collapses, table: Table, mutating: Mutating,
+  charts: Charts, skeleton: Skeletons, wave: Waves, shell: Shell,
+}
 const Case = CASES[new URLSearchParams(location.search).get('case') ?? '']
 createRoot(document.getElementById('root')!).render(Case ? <Case /> : <p>?case= に {Object.keys(CASES).join(' / ')} を指定します</p>)

@@ -1,6 +1,8 @@
-import { IconBuilding, IconFilter, IconPalette } from '@tabler/icons-react'
+import IconBuilding from '@tabler/icons-react/dist/esm/icons/IconBuilding.mjs'
+import IconFilter from '@tabler/icons-react/dist/esm/icons/IconFilter.mjs'
+import IconPalette from '@tabler/icons-react/dist/esm/icons/IconPalette.mjs'
 import { AppShell, Brand, currentTheme, IconBox, IconButton, Popover, SearchSuggest, Segmented, Select, setTheme, SettingsButton, SideNav, toast, useShell, withFade, type Mode, type Skin, type ShellPanel, type SuggestGroup, type Theme } from '@ymasaki/ignite'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChartsPage } from './Charts'
 import { CodePage } from './Code'
 import { ActionsPage, NavigatePage } from './Controls'
@@ -67,10 +69,29 @@ function ThemePicker({ theme, onChange }: { theme: Theme; onChange: (t: Theme) =
   )
 }
 
+// 入力のたびに背後の標本を描き直さない。検索欄のない画面を経由しても下書きは引き継ぐ。
+function PartSearch({ draft, go }: { draft: { current: string }; go: ReturnType<typeof useRoute>['go'] }) {
+  const [value, setValue] = useState(() => draft.current)
+  const change = (next: string) => {
+    draft.current = next
+    setValue(next)
+  }
+  return (
+    <div className="cat-search">
+      <SearchSuggest label="部品を探す" placeholder="部品を探す" shortcut priority={1} value={value} onChange={change} groups={FIND}
+        onSelect={(it) => {
+          const [nav, spec] = it.key.split('/')
+          change('')
+          go({ nav, spec })
+        }} />
+    </div>
+  )
+}
+
 export function App() {
   const { nav, open, spec, go } = useRoute()
   const [collapsed, setCollapsed] = useState(false)
-  const [find, setFind] = useState('')
+  const draft = useRef('')
   const [company, setCompany] = useState('all')
   // 詳細パネルの幅（境目をドラッグして変える。詳細・コンテンツの最低幅を指定）。設定・バージョン履歴のパネルは窓に合わせた幅のまま
   // 「一覧と詳細」は幅をアプリで持つ制御モード、「常に出す詳細」は幅を枠に任せる非制御モードの例
@@ -102,7 +123,7 @@ export function App() {
       collapse={{ collapsed, onChange: setCollapsed }}
       title={headerTools ? 'メンバー検索' : nav === 'settings' ? '設定' : pageOf(nav)?.label}
       titleAfter={headerTools ? <Select label="対象" size="lg" fit value={company} onChange={setCompany} options={[{ value: 'all', label: '対象', lead: <IconBuilding size={16} stroke={1.8} />, meta: '285名' }, { value: 'long', label: '長い名前の対象', meta: '123名' }]} /> : undefined}
-      search={headerTools ? undefined : <div className="cat-search"><SearchSuggest label="部品を探す" placeholder="部品を探す" shortcut priority={1} value={find} onChange={setFind} groups={FIND} onSelect={(it) => { const [n, s] = it.key.split('/'); setFind(''); go({ nav: n, spec: s }) }} /></div>}
+      search={headerTools ? undefined : <PartSearch draft={draft} go={go} />}
       tools={headerTools ? <IconButton label="絞り込み" size="lg" onClick={() => toast('絞り込みを開きました')}><IconFilter size={18} stroke={1.8} /></IconButton> : undefined}
       actions={headerTools ? undefined : <ThemePicker theme={theme} onChange={setThemeState} />}
       aux={nav === 'dashboard' ? <DashboardPage.Band /> : undefined}

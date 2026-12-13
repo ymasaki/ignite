@@ -1,4 +1,13 @@
-import { IconArrowRight, IconBell, IconBrandGithub, IconEyeCheck, IconRocket, IconChartBar, IconHome, IconMenu2, IconSettings, IconUsers } from '@tabler/icons-react'
+import IconArrowRight from '@tabler/icons-react/dist/esm/icons/IconArrowRight.mjs'
+import IconBell from '@tabler/icons-react/dist/esm/icons/IconBell.mjs'
+import IconBrandGithub from '@tabler/icons-react/dist/esm/icons/IconBrandGithub.mjs'
+import IconEyeCheck from '@tabler/icons-react/dist/esm/icons/IconEyeCheck.mjs'
+import IconRocket from '@tabler/icons-react/dist/esm/icons/IconRocket.mjs'
+import IconChartBar from '@tabler/icons-react/dist/esm/icons/IconChartBar.mjs'
+import IconHome from '@tabler/icons-react/dist/esm/icons/IconHome.mjs'
+import IconMenu2 from '@tabler/icons-react/dist/esm/icons/IconMenu2.mjs'
+import IconSettings from '@tabler/icons-react/dist/esm/icons/IconSettings.mjs'
+import IconUsers from '@tabler/icons-react/dist/esm/icons/IconUsers.mjs'
 import { AvatarGroup, BarList, Board, Button, CampfireButton, Checkbox, CodeBlock, ColumnChart, currentAssist, DatePicker, Delta, EntityRow, FormField, Gauge, HeartButton, IconBox, LinkButton, NumberField, reducedMotion, RollingNumber, ScrollBar, Segmented, SettingGroup, SettingRow, setAssist, Stat, StarButton, Switch, Tag, ThemeSettings, useScrollFocus, withFade, type Assist, type Theme } from '@ymasaki/ignite'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { version } from '../../package.json'
@@ -216,6 +225,16 @@ function AssistDemo() {
 export function OverviewPage({ theme, onTheme, onOpen }: { theme: Theme; onTheme: (t: Theme) => void; onOpen: (key: string) => void }) {
   const ref = useRef<HTMLDivElement>(null)
   useScrollFocus(ref, '概要')
+  const hero = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const el = hero.current
+    if (!el || typeof IntersectionObserver !== 'function') return
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) el.toggleAttribute('data-offscreen', !entry.isIntersecting)
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
   const features: Feature[] = [
     { title: 'シンプルでモダン', text: ['クセがなく、ひと目で使い方がわかる。', '操作は主要色ひとつ、状態や人は色で見分ける。'], go: 'actions', more: '部品を見る', demo: <SimpleDemo /> },
     { title: 'テーマで色を着せ替え', text: ['テーマカラーを選ぶだけで、全体の色がそろって変わる。', 'ライトとダークにも標準で対応。'], go: 'color', more: '色を見る', demo: <ThemeDemo theme={theme} onTheme={onTheme} /> },
@@ -228,7 +247,7 @@ export function OverviewPage({ theme, onTheme, onOpen }: { theme: Theme; onTheme
       <div className="cat-wrap">
         <div className="cat" ref={ref}>
           <div className="cat-main cat-lp">
-            <section className="cat-hero">
+            <section className="cat-hero" ref={hero}>
               <div className="cat-fx" aria-hidden="true"><span /><span /><span /><span /></div>
               <div className="cat-hero-b">
                 <HeroLogo>

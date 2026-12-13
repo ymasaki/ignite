@@ -14,7 +14,7 @@ export const LOGO = (
  * 概要の先頭に置く、動くロゴ（#64 の D「熱の流れ」）。
  * 止まった形は LOGO と同じ。その上に、炎の形で切り抜いた熱の面（根元は主要色・先端は黄）・火の粉・文字の光を重ね、
  * 動いてよいときだけ出す（catalog.css の .cat-logo）。文字の光は飾りの写しに付け、本物の文字の色は変えない。
- * children は名前の後ろに並べる（概要では版の札）
+ * children は名前の後ろに並べる（概要ではバージョンのタグ）
  */
 export function HeroLogo({ children }: { children?: ReactNode }) {
   const id = useId()
@@ -22,26 +22,33 @@ export function HeroLogo({ children }: { children?: ReactNode }) {
   const heat = `${id}-heat`
   return (
     <div className="cat-hero-brand cat-logo">
-      <svg className="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
-        <defs>
-          <clipPath id={clip}><path d={FLAME} /></clipPath>
-          <linearGradient id={heat} x1="0" y1="64" x2="0" y2="0" gradientUnits="userSpaceOnUse" spreadMethod="reflect">
-            <stop className="cat-logo-s0" offset="0" />
-            <stop className="cat-logo-s0" offset=".45" />
-            <stop className="cat-logo-s1" offset=".75" />
-            <stop className="cat-logo-s2" offset="1" />
-          </linearGradient>
-        </defs>
-        <path fill="currentColor" d={FLAME} />
-        <g className="cat-logo-fx" clipPath={`url(#${clip})`}>
-          <rect className="cat-logo-heat" x="0" y="-40" width="64" height="120" fill={`url(#${heat})`} />
-        </g>
-        <g className="cat-logo-fx">
-          <circle className="cat-logo-ember" cx="40" cy="12" r="1.8" />
-          <circle className="cat-logo-ember" cx="31" cy="8" r="1.5" />
-          <circle className="cat-logo-ember" cx="46" cy="22" r="1.3" />
-        </g>
-      </svg>
+      <span className="cat-logo-frame" aria-hidden="true">
+        <svg className="brand-mark" viewBox="0 0 64 64">
+          <defs>
+            <clipPath id={clip}><path d={FLAME} /></clipPath>
+            <linearGradient id={heat} x1="0" y1="64" x2="0" y2="0" gradientUnits="userSpaceOnUse" spreadMethod="reflect">
+              <stop className="cat-logo-s0" offset="0" />
+              <stop className="cat-logo-s0" offset=".45" />
+              <stop className="cat-logo-s1" offset=".75" />
+              <stop className="cat-logo-s2" offset="1" />
+            </linearGradient>
+          </defs>
+          <path fill="currentColor" d={FLAME} />
+        </svg>
+        {/* 動かすのは独立した SVG 全体。炎の中の図形の位置を毎フレーム計算し直さない。 */}
+        <span className="cat-logo-fx" style={{ clipPath: `url(#${clip})` }} /* design-ok: 切り抜く炎の ID はロゴごとに異なる。カタログ専用の装飾なので共通部品にはしない */>
+          <svg className="cat-logo-heat" viewBox="0 0 64 64">
+            <rect x="0" y="-40" width="64" height="120" fill={`url(#${heat})`} />
+          </svg>
+        </span>
+        <span className="cat-logo-fx">
+          {[1.8, 1.5, 1.3].map(r => (
+            <svg key={r} className="cat-logo-ember" width="4" height="4" viewBox="-2 -2 4 4">
+              <circle r={r} />
+            </svg>
+          ))}
+        </span>
+      </span>
       <span className="cat-hero-name" data-text="Ignite">Ignite</span>
       {children}
     </div>

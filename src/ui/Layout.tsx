@@ -1,6 +1,8 @@
 // 区切り・見出し・項目の一覧・空の状態・パンくず。見た目は styles/components/layout.css。
 
-import { IconAlertCircle, IconCircleCheck, IconInfoCircle } from '@tabler/icons-react'
+import IconAlertCircle from '@tabler/icons-react/dist/esm/icons/IconAlertCircle.mjs'
+import IconCircleCheck from '@tabler/icons-react/dist/esm/icons/IconCircleCheck.mjs'
+import IconInfoCircle from '@tabler/icons-react/dist/esm/icons/IconInfoCircle.mjs'
 import { Fragment, useEffect, useRef, type ReactNode } from 'react'
 
 import { RollingText } from './Motion'

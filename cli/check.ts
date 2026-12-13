@@ -74,7 +74,8 @@ const DS_PARTS = /\.(seg|tabs|stepper|select-btn|sel-[\w-]+|btn|icon-btn|chip|ta
 const NEW_PARTS = /\.(side-status(?:-[\w]+)?|side-account(?:-[\w]+)?|side-ic|collapse-x|check-[\w]+|switch|sw-[\w]+|numfield|nf-[\w]+|form-field|ff-[\w]+|fl-field|fl-[\w-]+|cal|cal-[\w]+|dialog|dlg-[\w]+|toast|toasts|pagination|pg-[\w]+|accordion|ac-[\w]+|steps|st-[\w]+|spinner|progress|cb|cb-[\w]+|code-inline|danger-zone|danger-stripe|danger-head|danger-t|danger-body|danger-row(?:-[\w]+)?|burst-btn|burst-[\w-]+|bell-btn|bell-icon|bell-count|bell-dot)(?![\w-])/
 const LOOK_PROPS = /(?<![\w-])(padding(?:-\w+)?|font-size|font-weight|color|background(?:-color)?|border(?:-(?:top|right|bottom|left|color|width))?|width|height|border-radius|box-shadow|opacity)\s*:/g
 // AppShell が持つ枠の部品。アプリの CSS はこれらを対象（セレクタの最後の要素）にしない（中身の状態に合わせた規則はよい）
-const SHELL_PARTS = /\.(app|mainwrap|side|side-handle|side-scrim|pslot|panel)(?![\w-])[^\s>+~]*$/
+const SHELL_CLASS = /\.(app|mainwrap|side|side-handle|side-scrim|pslot|panel)(?![\w-])/
+const SHELL_PARTS = new RegExp(SHELL_CLASS.source + /[^\s>+~]*$/.source)
 const SIZE_MEDIA_JS = /matchMedia\(\s*['"`][^'"`]*(?:width|height)/
 const DATE_FMT = /\bIntl\.DateTimeFormat\b|\.toLocale(?:Date|Time)?String\(/
 const OK = /design-ok:\s*[^\s*]/
@@ -84,7 +85,7 @@ const SPACING = /(?<![\w-])(padding(?:-\w+)?|margin(?:-\w+)?|gap|row-gap|column-
 const NARROW_MEDIA = /@media[^{]*\(max-(?:width|height)\s*:[^{]*\{/g
 
 /** コメントを同じ数の改行に置き換える（行番号を保つ） */
-const stripCssComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, (m) => '\n'.repeat(m.split('\n').length - 1))
+const stripBlockComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, (m) => '\n'.repeat(m.split('\n').length - 1))
 // 入れ子の @media では規則の位置が後戻りする。先頭から数え直さず、必要になったときだけ改行位置を記録する。
 function lineNumbers(body: string) {
   let breaks: number[] | undefined
@@ -104,21 +105,48 @@ function lineNumbers(body: string) {
 }
 const okAt = (raw: string[], line: number) => OK.test(raw[line - 1] ?? '')
 
-export function checkCss(file: string, text: string): Problem[] {
+// 1 ファイルを検査している間だけ前処理の結果を共有する。design-ok は原文で、
+// CSS の位置はコメントを除いた本文で調べる。単独の検査には従来どおり文字列を渡せる。
+class Source {
+  readonly raw: string[]
+  readonly body: string
+  readonly lines: string[]
+  readonly lineAt: (offset: number) => number
+  private codeLines?: string[]
+
+  constructor(text: string) {
+    this.raw = text.split('\n')
+    this.body = stripBlockComments(text)
+    this.lines = this.body === text ? this.raw : this.body.split('\n')
+    this.lineAt = lineNumbers(this.body)
+  }
+
+  get code() {
+    return this.codeLines ??= this.body.includes('//') ? this.lines.map(line => line.replace(/(^|\s)\/\/.*$/, '')) : this.lines
+  }
+}
+
+const source = (input: string | Source) => typeof input === 'string' ? new Source(input) : input
+
+export function checkCss(file: string, text: string | Source): Problem[] {
   const out: Problem[] = []
-  const raw = text.split('\n')
-  stripCssComments(text).split('\n').forEach((line, idx) => {
+  const { raw, lines } = source(text)
+  lines.forEach((line, idx) => {
     const i = idx + 1
     if (okAt(raw, i)) return
     // アバター色（.c1〜.c6）だけは色を直接書いてよい（DESIGN.md 2 章）
     if (COLOR.test(line) && !/\.c[1-6]\b/.test(line)) out.push({ path: file, line: i, message: '色を直接書かない。tokens.css（アプリ固有はアプリのテーマ）の変数を使う' })
-    for (const m of line.matchAll(/font-size:\s*([0-9.]+)px/g)) out.push({ path: file, line: i, message: `文字の大きさは px で書かず、目盛りのトークン var(--fs-${m[1]}) で書く（目盛り ${FONT_SIZES.join('/')}）` })
-    for (const m of line.matchAll(/font-size:\s*var\(--fs-(\d+)\)/g)) {
-      if (!FONT_SIZES.includes(Number(m[1]))) out.push({ path: file, line: i, message: `文字の大きさ --fs-${m[1]} は目盛り ${FONT_SIZES.join('/')} にない` })
+    // 宣言がない行に繰り返し用の正規表現や列挙子を作らない。
+    if (line.includes('font-')) {
+      for (const m of line.matchAll(/font-size:\s*([0-9.]+)px/g)) out.push({ path: file, line: i, message: `文字の大きさは px で書かず、目盛りのトークン var(--fs-${m[1]}) で書く（目盛り ${FONT_SIZES.join('/')}）` })
+      for (const m of line.matchAll(/font-size:\s*var\(--fs-(\d+)\)/g)) {
+        if (!FONT_SIZES.includes(Number(m[1]))) out.push({ path: file, line: i, message: `文字の大きさ --fs-${m[1]} は目盛り ${FONT_SIZES.join('/')} にない` })
+      }
+      for (const m of line.matchAll(/font-weight:\s*([^;}\s]+)/g)) {
+        if (!FONT_WEIGHTS.has(m[1])) out.push({ path: file, line: i, message: `文字の太さ ${m[1]} は 400 / 600 / 700 だけ` })
+      }
     }
-    for (const m of line.matchAll(/font-weight:\s*([^;}\s]+)/g)) {
-      if (!FONT_WEIGHTS.has(m[1])) out.push({ path: file, line: i, message: `文字の太さ ${m[1]} は 400 / 600 / 700 だけ` })
-    }
+    if (!line.includes('border-radius:')) return
     for (const m of line.matchAll(/border-radius:\s*([^;}]+)/g)) {
       const bad = m[1].trim().split(/\s+/).filter((v) => !RADII.has(v) && !v.startsWith('var('))
       if (bad.length) out.push({ path: file, line: i, message: `角丸 ${bad.join(' ')} は目盛り（0 / 3 / 6 / 8 / 10 / 12 / 14 / 99px / 50%）にない` })
@@ -128,10 +156,10 @@ export function checkCss(file: string, text: string): Problem[] {
 }
 
 /** 書体はトークンで選ぶ（DESIGN.md 3 章）。既存の書き方を止めないよう注意にとどめる */
-export function checkFontFamily(file: string, text: string): Problem[] {
+export function checkFontFamily(file: string, text: string | Source): Problem[] {
   const out: Problem[] = []
-  const raw = text.split('\n')
-  stripCssComments(text).split('\n').forEach((line, idx) => {
+  const { raw, lines } = source(text)
+  lines.forEach((line, idx) => {
     if (okAt(raw, idx + 1)) return
     for (const m of line.matchAll(/(?<![\w-])font-family:\s*([^;}]+)/g)) {
       if (!/^(?:var\(--font(?:-num|-code)?\)|inherit)\s*(?:!important)?\s*$/.test(m[1].trim())) out.push({ path: file, line: idx + 1, message: '書体を直接書かない。var(--font)・var(--font-num)・var(--font-code) を使う' })
@@ -146,11 +174,11 @@ export function checkFontLink(file: string, text: string): Problem[] {
 }
 
 /** @media・matchMedia・useMedia の幅と高さは、区切りの表の値だけ */
-export function checkMedia(file: string, text: string): Problem[] {
+export function checkMedia(file: string, text: string | Source): Problem[] {
   const out: Problem[] = []
-  const raw = text.split('\n')
-  const body = file.endsWith('.css') ? stripCssComments(text) : text
-  body.split('\n').forEach((line, idx) => {
+  const { raw, lines } = source(text)
+  const media = file.endsWith('.css') ? lines : raw
+  media.forEach((line, idx) => {
     if (!/@media|matchMedia|useMedia/.test(line) || okAt(raw, idx + 1)) return
     for (const [, kind, axis, v] of line.replaceAll(': ', ':').matchAll(MEDIA_SIZE)) {
       const allowed = axis === 'width' ? BREAK_WIDTHS : BREAK_HEIGHTS
@@ -162,11 +190,9 @@ export function checkMedia(file: string, text: string): Problem[] {
 }
 
 /** 窓の区切りで余白の値を段で変えていないか（DESIGN.md 5 章「外側の余白」）。区切りで変えてよいのは組み方だけ */
-export function checkMediaSpacing(file: string, text: string): Problem[] {
+export function checkMediaSpacing(file: string, text: string | Source): Problem[] {
   const out: Problem[] = []
-  const body = stripCssComments(text)
-  const lineAt = lineNumbers(body)
-  const raw = text.split('\n')
+  const { raw, body, lineAt } = source(text)
   for (const m of body.matchAll(NARROW_MEDIA)) {
     const open = m.index + m[0].length
     let depth = 1
@@ -177,7 +203,7 @@ export function checkMediaSpacing(file: string, text: string): Problem[] {
       end++
     }
     const inner = body.slice(open, end - 1)
-    for (const r of inner.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    for (const r of inner.matchAll(/(?<![^{}])([^{}]+)\{([^{}]*)\}/g)) {
       const bad = [...r[2].matchAll(SPACING)].filter(([, , v]) => /(?<![\w.-])(?!0px)[0-9.]+px/.test(v) && !v.includes('clamp(')).map(([, p]) => p)
       if (!bad.length) continue
       const start = open + r.index + (r[1].length - r[1].trimStart().length)
@@ -189,13 +215,16 @@ export function checkMediaSpacing(file: string, text: string): Problem[] {
   return out
 }
 
+// 入れ子の外側は単純な規則として一致しない。長いセレクタの途中から一致を試し直さず、区切りの直後か先頭だけから読む。
+const CSS_BLOCK = /(?<![^{}@;])([^{}@;]+)\{([^{}]*)\}/g
+
 /** アプリの CSS が Ignite の部品の見た目（余白・文字・色・枠）を上書きしていないか。幅・位置（配置）はよい */
-export function checkOverride(file: string, text: string, parts: RegExp = DS_PARTS): Problem[] {
+export function checkOverride(file: string, text: string | Source, parts: RegExp = DS_PARTS): Problem[] {
   const out: Problem[] = []
-  const body = stripCssComments(text)
-  const lineAt = lineNumbers(body)
-  const raw = text.split('\n')
-  for (const m of body.matchAll(/([^{}@;]+)\{([^{}]*)\}/g)) {
+  const { raw, body, lineAt } = source(text)
+  // 組み込みのクラス名は前後の文脈に依存しない。呼び出し元が渡した任意の正規表現はセレクタごとに判定する。
+  if ((parts === DS_PARTS || parts === NEW_PARTS) && !parts.test(body)) return out
+  for (const m of body.matchAll(CSS_BLOCK)) {
     const [, sel, decl] = m
     const part = sel.match(parts)
     if (!part) continue
@@ -209,12 +238,12 @@ export function checkOverride(file: string, text: string, parts: RegExp = DS_PAR
 }
 
 /** アプリの CSS が枠の部品そのものの見た目・大きさを書いていないか */
-export function checkShellCss(file: string, text: string): Problem[] {
+export function checkShellCss(file: string, text: string | Source): Problem[] {
   const out: Problem[] = []
-  const body = stripCssComments(text)
-  const lineAt = lineNumbers(body)
-  const raw = text.split('\n')
-  for (const m of body.matchAll(/([^{}@;]+)\{[^{}]*\}/g)) {
+  const { raw, body, lineAt } = source(text)
+  if (!SHELL_CLASS.test(body)) return out
+  for (const m of body.matchAll(CSS_BLOCK)) {
+    if (!SHELL_CLASS.test(m[1])) continue
     const sel = m[1].split(',').map((s) => s.trim()).find((s) => SHELL_PARTS.test(s))
     if (!sel) continue
     const line = lineAt(m.index + m[1].length - m[1].trimStart().length)
@@ -223,20 +252,14 @@ export function checkShellCss(file: string, text: string): Problem[] {
   return out
 }
 
-/** コメントを空にした行（行番号は保つ） */
-function codeLines(text: string): string[] {
-  const noBlock = text.replace(/\/\*[\s\S]*?\*\//g, (m) => '\n'.repeat(m.split('\n').length - 1))
-  return noBlock.split('\n').map((ln) => ln.replace(/(^|\s)\/\/.*$/, ''))
+export function checkShellJs(file: string, text: string | Source): Problem[] {
+  return source(text).raw.flatMap((line, i) => (SIZE_MEDIA_JS.test(line) && !OK.test(line) ? [{ path: file, line: i + 1, message: '窓の幅・高さを matchMedia で見ない。枠は AppShell、部品の中はコンテナクエリか useFitStep で決める' }] : []))
 }
 
-export function checkShellJs(file: string, text: string): Problem[] {
-  return text.split('\n').flatMap((line, i) => (SIZE_MEDIA_JS.test(line) && !OK.test(line) ? [{ path: file, line: i + 1, message: '窓の幅・高さを matchMedia で見ない。枠は AppShell、部品の中はコンテナクエリか useFitStep で決める' }] : []))
-}
-
-export function checkScreen(file: string, text: string): Problem[] {
+export function checkScreen(file: string, text: string | Source): Problem[] {
   const out: Problem[] = []
-  const raw = text.split('\n')
-  codeLines(text).forEach((line, idx) => {
+  const { raw, code } = source(text)
+  code.forEach((line, idx) => {
     const i = idx + 1
     if (okAt(raw, i)) return
     for (const m of line.matchAll(/<([a-z][a-z0-9]*)[\s>/]/g)) {
@@ -249,17 +272,21 @@ export function checkScreen(file: string, text: string): Problem[] {
 
 /** 行の中の文言（文字列リテラルと JSX のテキスト） */
 function texts(line: string): string[] {
-  const found = [...line.matchAll(/'([^'\\]*(?:\\.[^'\\]*)*)'|"([^"\\]*(?:\\.[^"\\]*)*)"|`([^`]*)`/g)].map((m) => m[1] || m[2] || m[3]).filter(Boolean)
-  found.push(...[...line.matchAll(/>([^<>{}]+)</g)].map((m) => m[1]))
+  const found: string[] = []
+  for (const m of line.matchAll(/'([^'\\]*(?:\\.[^'\\]*)*)'|"([^"\\]*(?:\\.[^"\\]*)*)"|`([^`]*)`/g)) {
+    const value = m[1] || m[2] || m[3]
+    if (value) found.push(value)
+  }
+  for (const m of line.matchAll(/>([^<>{}]+)</g)) found.push(m[1])
   const stripped = line.trim()
   if (stripped && !/[<>{}=;()]/.test(stripped) && stripped.match(JP)) found.push(stripped)
   return found
 }
 
-export function checkCopy(file: string, text: string, maxText: number): Problem[] {
+export function checkCopy(file: string, text: string | Source, maxText: number): Problem[] {
   const out: Problem[] = []
-  const raw = text.split('\n')
-  codeLines(text).forEach((line, idx) => {
+  const { raw, code } = source(text)
+  code.forEach((line, idx) => {
     if (okAt(raw, idx + 1)) return
     for (const t of texts(line)) {
       const s = t.replace(/\$\{[^}]*\}/g, '')
@@ -271,9 +298,9 @@ export function checkCopy(file: string, text: string, maxText: number): Problem[
   return out
 }
 
-export function checkDate(file: string, text: string): Problem[] {
-  const raw = text.split('\n')
-  return codeLines(text).flatMap((line, i) => (!OK.test(raw[i] ?? '') && DATE_FMT.test(line) ? [{ path: file, line: i + 1, message: '日付を直接整形しない。fmtDate / fmtDateTime / fmtMonth / fmtAsOf を使う（DESIGN.md 9 章）' }] : []))
+export function checkDate(file: string, text: string | Source): Problem[] {
+  const { raw, code } = source(text)
+  return code.flatMap((line, i) => (!OK.test(raw[i] ?? '') && DATE_FMT.test(line) ? [{ path: file, line: i + 1, message: '日付を直接整形しない。fmtDate / fmtDateTime / fmtMonth / fmtAsOf を使う（DESIGN.md 9 章）' }] : []))
 }
 
 // 部品で置き換えられるブラウザ標準の UI。既存の書き方を止めないよう、次の major までは警告にとどめる（docs/coverage.md）
@@ -285,32 +312,42 @@ const NATIVE_UI: [RegExp, string][] = [
 ]
 
 /** 部品で置き換えられるブラウザ標準の UI（画面の .tsx） */
-export function checkNativeUi(file: string, text: string): Problem[] {
-  const raw = text.split('\n')
-  return codeLines(text).flatMap((line, i) => (OK.test(raw[i] ?? '') ? [] : NATIVE_UI.filter(([re]) => re.test(line)).map(([, message]) => ({ path: file, line: i + 1, message }))))
+export function checkNativeUi(file: string, text: string | Source): Problem[] {
+  const { raw, code } = source(text)
+  return code.flatMap((line, i) => (OK.test(raw[i] ?? '') ? [] : NATIVE_UI.filter(([re]) => re.test(line)).map(([, message]) => ({ path: file, line: i + 1, message }))))
 }
 
 /** 設定のボタンは side の SideNav の直後に置く。foot は線が重なり、畳むと消え、引き出しも閉じない。既存の配置を止めないよう注意にとどめる */
-export function checkSideFoot(file: string, text: string): Problem[] {
-  const code = codeLines(text).join('\n')
-  const raw = text.split('\n')
+export function checkSideFoot(file: string, text: string | Source): Problem[] {
+  const { raw, code } = source(text)
   const out: Problem[] = []
-  for (const m of code.matchAll(/\bfoot=\{/g)) {
-    let depth = 1
-    let end = m.index + m[0].length
-    for (; end < code.length && depth > 0; end++) depth += code[end] === '{' ? 1 : code[end] === '}' ? -1 : 0
-    const at = code.slice(m.index, end).search(/<SettingsButton\b/)
-    if (at < 0) continue
-    const line = code.slice(0, m.index + at).split('\n').length
-    if (!OK.test(raw[line - 1] ?? '')) out.push({ path: file, line, message: 'SettingsButton は foot に入れない。side の SideNav の直後に置き、collapsed を渡して onClick で close() を呼ぶ' })
-  }
+  // 最初の SettingsButton をまだ見ていない foot の深さだけを持つ。
+  // 入れ子でも本文を戻らず、同じボタンを含む外側の foot から順に診断する。
+  const pending: number[] = []
+  let depth = 0
+  code.forEach((line, i) => {
+    if (!pending.length && !line.includes('foot={')) return
+    for (const [token] of line.matchAll(/\bfoot=\{|[{}]|<SettingsButton\b/g)) {
+      if (token === 'foot={') pending.push(++depth)
+      else if (token === '{') depth++
+      else if (token === '}') {
+        if (pending.at(-1) === depth) pending.pop()
+        depth--
+      } else if (pending.length) {
+        if (!okAt(raw, i + 1)) {
+          for (const _ of pending) out.push({ path: file, line: i + 1, message: 'SettingsButton は foot に入れない。side の SideNav の直後に置き、collapsed を渡して onClick で close() を呼ぶ' })
+        }
+        pending.length = 0
+      }
+    }
+  })
   return out
 }
 
-export function checkWords(file: string, text: string, rule: ForbiddenWords): Problem[] {
+export function checkWords(file: string, text: string | Source, rule: ForbiddenWords): Problem[] {
   // g・y 付きの RegExp は test のたびに lastIndex が進み、次の行の先頭側を見落とすので外す
   const re = new RegExp(rule.pattern, rule.flags?.replace(/[gy]/g, ''))
-  return text.split('\n').flatMap((line, i) => (!OK.test(line) && re.test(line) ? [{ path: file, line: i + 1, message: rule.message }] : []))
+  return source(text).raw.flatMap((line, i) => (!OK.test(line) && re.test(line) ? [{ path: file, line: i + 1, message: rule.message }] : []))
 }
 
 const within = (file: string, roots: string[]) => roots.some((r) => file === r || file.startsWith(r.replace(/\/$/, '') + '/'))
@@ -328,34 +365,40 @@ export function run(files: Map<string, string>, config: CheckConfig, added?: (fi
 function checkEntries(entries: Iterable<[string, string]>, config: CheckConfig, added?: (file: string) => Set<number>) {
   const problems: Problem[] = []
   const warnings: Problem[] = []
-  for (const [file, text] of entries) {
+  // 大量の診断でも関数の引数の上限に達しないよう順に追加する。
+  const append = (to: Problem[], from: Problem[]) => { for (const p of from) to.push(p) }
+  for (const [file, input] of entries) {
+    const text = new Source(input)
     const css = file.endsWith('.css')
     const code = !css
     const theme = within(file, config.themes)
-    problems.push(...checkMedia(file, text))
-    if (css) problems.push(...checkMediaSpacing(file, text))
-    if (css && !theme) problems.push(...checkCss(file, text))
-    if (css && !theme) warnings.push(...checkFontFamily(file, text))
+    append(problems, checkMedia(file, text))
+    if (css) append(problems, checkMediaSpacing(file, text))
+    if (css && !theme) append(problems, checkCss(file, text))
+    if (css && !theme) append(warnings, checkFontFamily(file, text))
     if (css && !config.self) {
-      problems.push(...checkShellCss(file, text))
+      append(problems, checkShellCss(file, text))
       const found = checkOverride(file, text)
       const lines = found.length ? added?.(file) : undefined
-      problems.push(...found.filter((p) => lines?.has(p.line) ?? !added))
-      if (added) warnings.push(...found.filter((p) => !lines?.has(p.line)))
-      if (!theme) warnings.push(...checkOverride(file, text, NEW_PARTS))
+      for (const p of found) {
+        if (!added || lines?.has(p.line)) problems.push(p)
+        else warnings.push(p)
+      }
+      if (!theme) append(warnings, checkOverride(file, text, NEW_PARTS))
     }
     if (code) {
-      if (!config.self) problems.push(...checkShellJs(file, text))
-      if (!file.endsWith('format/date.ts')) problems.push(...checkDate(file, text))
+      if (!config.self) append(problems, checkShellJs(file, text))
+      if (!file.endsWith('format/date.ts')) append(problems, checkDate(file, text))
     }
-    if (file.endsWith('.tsx')) warnings.push(...checkSideFoot(file, text))
+    if (file.endsWith('.tsx')) append(warnings, checkSideFoot(file, text))
     if (file.endsWith('.tsx') && within(file, config.screens)) {
-      problems.push(...checkScreen(file, text), ...checkCopy(file, text, config.maxText))
-      warnings.push(...checkNativeUi(file, text))
+      append(problems, checkScreen(file, text))
+      append(problems, checkCopy(file, text, config.maxText))
+      append(warnings, checkNativeUi(file, text))
     }
-    if (file.endsWith('.tsx') && within(file, config.parts)) problems.push(...checkCopy(file, text, config.maxText))
+    if (file.endsWith('.tsx') && within(file, config.parts)) append(problems, checkCopy(file, text, config.maxText))
     for (const rule of config.forbiddenWords) {
-      if (!within(file, rule.allow ?? [])) problems.push(...checkWords(file, text, rule))
+      if (!within(file, rule.allow ?? [])) append(problems, checkWords(file, text, rule))
     }
   }
   return { problems, warnings }

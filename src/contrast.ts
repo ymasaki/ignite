@@ -40,7 +40,7 @@ const ui = (fg: string, bg: string, use: string, except?: ContrastRule['except']
 /** ブランドの緑（#00c093）は明るく、白い地の上で 3 に届かない（約 2.3、薄い緑の地の上で約 2.1）。緑のテーマのライトだけ、色だけに頼らない部品（アイコン・選択の枠・グラフ）に限って許す */
 const GREEN = { green: 2 }
 
-export const CONTRAST_RULES: ContrastRule[] = [
+export const CONTRAST_RULES: ContrastRule[] = /* @__PURE__ */ (() => [
   text('--ink', '--panel', '本文'),
   text('--ink', '--bg', '画面の地の上の本文・見出し'),
   text('--ink-2', '--panel', '補足'),
@@ -94,16 +94,16 @@ export const CONTRAST_RULES: ContrastRule[] = [
   ui('--danger-stripe', '--danger-soft', '危険エリア・確認窓の斜線ハザード帯'),
   ui('--focus', '--panel', 'フォーカスの枠'),
   ui('--focus', '--bg', '画面の地の上のフォーカスの枠'),
-]
+])()
 
 /** 設定の「コントラストを強く」（assist.ts・styles/assist.css）の文字の比（WCAG 1.4.6 AAA） */
 export const CONTRAST_TEXT_MORE = 7
 /** 強くしたときだけ見る組（ふだんは区切りを淡くして、形と余白で見せる） */
-const MORE_ONLY: ContrastRule[] = [
+const MORE_ONLY: ContrastRule[] = /* @__PURE__ */ (() => [
   ui('--line-2', '--panel', '入力欄・ボタン・カードの枠'),
   ui('--line-2', '--bg', '画面の地の上の枠'),
   ui('--danger-line', '--panel', '危険エリアの枠と区切り・確認の窓の枠'),
-]
+])()
 /**
  * 表示の補助に合わせた決まり。more（コントラストを強く）では、文字を 7 以上にし、スキンの例外（緑）をなくし、枠の組を足す。
  * 文字でないもの（アイコン・枠）は 3 のまま（AAA にも上の段がない）

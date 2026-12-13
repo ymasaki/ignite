@@ -1,4 +1,5 @@
-import { IconChecks, IconClock } from '@tabler/icons-react'
+import IconChecks from '@tabler/icons-react/dist/esm/icons/IconChecks.mjs'
+import IconClock from '@tabler/icons-react/dist/esm/icons/IconClock.mjs'
 import { BarList, BoxPlot, ColumnChart, Button, Dialog, Notice, Delta, Funnel, Gauge, HeatMap, Kpi, LineChart, PieChart, RadarChart, ScatterChart, Sparkline, StackColumns, Stat, TileMap, Waterfall, boxStats } from '@ymasaki/ignite'
 import { useState } from 'react'
 import { MONTHS, PROJECTS } from './data'

@@ -15,7 +15,10 @@ export function fitAvatars(n: number, width: number, size: number, moreWidth: (r
   const gap = Math.min(AVATAR_GAP, Math.floor((width - n * size) / (n - 1)))
   if (gap >= -overlap) return { shown: n, gap }
   const stacked = (k: number) => k * size - (k - 1) * overlap
-  let k = n - 1
+  // 「+N」の幅は非負。顔だけでも入らない個数を先に除く。
+  // 桁数などで「+N」の幅が変わるので、残りは大きい方から実際に確かめる。
+  const step = size - overlap
+  let k = step > 0 ? Math.min(n - 1, Math.ceil((width - overlap) / step)) : n - 1
   while (k > 1 && stacked(k) + moreWidth(n - k) > width) k--
   return { shown: Math.max(1, k), gap: -overlap }
 }
@@ -29,4 +32,16 @@ export function keepVisible<T extends { id: string }>(items: T[], shown: number,
   if (i < shown || shown <= 0) return items
   const rest = items.filter((_, j) => j !== i)
   return [...rest.slice(0, shown - 1), items[i], ...rest.slice(shown - 1)]
+}
+
+/** 顔の描画では隠れる分の配列は作らない。選択中の顔だけを末尾に入れる。 */
+export function visibleAvatars<T extends { id: string }>(items: T[], limit: number, activeId?: string | null): T[] {
+  if (limit >= items.length) return items
+  if (!Number.isInteger(limit) || limit < 0) return keepVisible(items, limit, activeId).slice(0, limit)
+  const shown = items.slice(0, limit)
+  if (limit && activeId) {
+    const index = items.findIndex(item => item.id === activeId)
+    if (index >= limit) shown[limit - 1] = items[index]
+  }
+  return shown
 }

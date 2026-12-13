@@ -1,7 +1,8 @@
 // 画面の操作を止めて答えを求める窓。見た目は styles/components/overlay.css。
 // ブラウザの <dialog> を使う（フォーカスの閉じ込め・背面の無効化・Esc・開いた元へのフォーカスの返却をブラウザに任せる）。
 
-import { IconAlertTriangle, IconX } from '@tabler/icons-react'
+import IconAlertTriangle from '@tabler/icons-react/dist/esm/icons/IconAlertTriangle.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 import { useId, useLayoutEffect, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { FOCUSABLE, useScrollFocus } from './A11y'

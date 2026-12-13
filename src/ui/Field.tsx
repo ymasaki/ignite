@@ -1,6 +1,6 @@
 // 入力欄の見出し・補足・エラーの枠（FormField）と、中の入力欄へ渡す仕組み（useField）。見た目は styles/components/form.css。
 
-import { IconAlertCircle } from '@tabler/icons-react'
+import IconAlertCircle from '@tabler/icons-react/dist/esm/icons/IconAlertCircle.mjs'
 import { createContext, isValidElement, useContext, useEffect, useId, type ReactNode, type RefObject } from 'react'
 
 interface FieldState {
@@ -11,7 +11,7 @@ interface FieldState {
   required?: boolean
   floating?: boolean
 }
-const FieldContext = createContext<FieldState | null>(null)
+const FieldContext = /* @__PURE__ */ createContext<FieldState | null>(null)
 
 /** FormField の中なら枠の名前・補足・エラーを受け取る。label は枠の外で使うときの名前（枠の中では省ける） */
 export const useField = (label?: string): FieldState => ({ ...useContext(FieldContext), ...(label ? { label } : {}) })

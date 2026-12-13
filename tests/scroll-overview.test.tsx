@@ -10,7 +10,8 @@ const rect = (left: number, top: number, width: number, height: number) => ({ le
 
 /** 横にスクロールする枠の寸法を差し替える（jsdom は配置を計算しないため） */
 function mockScroller(node: HTMLElement, { view, total }: { view: number; total: number }) {
-    let left = 0;
+    // 再描画で ref が付け直されても、同じ要素のスクロール位置は残る。
+    let left = node.scrollLeft;
     Object.defineProperty(node, 'clientWidth', { configurable: true, get: () => view });
     Object.defineProperty(node, 'scrollWidth', { configurable: true, get: () => total });
     Object.defineProperty(node, 'scrollLeft', { configurable: true, get: () => left, set: (v: number) => { left = v; } });
@@ -123,6 +124,38 @@ describe('ScrollOverview', () => {
         expect(ov.getAttribute('aria-valuenow')).toBe('100');
         expect(ov.getAttribute('aria-valuetext')).toBe('2002');
         expect(document.querySelector('.sov-tick.on')?.textContent).toBe('2002');
+    });
+
+    it('棒・名前を省くときも元の番号を使い、位置が同じままの再測定・名前の変更も反映する', () => {
+        const marks = [{ at: 0, label: 'A' }, { at: 300, label: 'B', value: 1 }, { at: 700, label: 'C', value: 2 }];
+        render(<Timeline marks={marks} />);
+        giveBand(100);
+        const area = el('.area');
+        area.scrollLeft = 300;
+        event(area, 'scroll');
+        frame();
+        expect(el('.sov-bars > i.on').style.left).toBe('30%');
+        expect(document.querySelector('.sov-tick.on')).toBeNull();
+        giveBand();
+        expect(el('.sov-tick.on').textContent).toBe('B');
+        render(<Timeline marks={[marks[0], { ...marks[1], value: 0, label: '更新' }, marks[2]]} />);
+        expect(el('.area').scrollLeft).toBe(300);
+        expect(el('.sov-tick.on').textContent).toBe('更新');
+        expect(el('.scroll-overview').getAttribute('aria-valuetext')).toBe('更新');
+        expect(document.querySelector('.sov-bars > i.on')).toBeNull();
+    });
+
+    it('同じ位置・順不同・末尾補正でも公開関数と同じ目盛りを選ぶ', () => {
+        for (const ats of [[0, 200, 200, 900], [400, 200, 800, 0], []]) {
+            render(<Timeline marks={ats.map((at, i) => ({ at, label: String(i) }))} />);
+            for (const pos of [0, 198, 199, 700, 750]) {
+                el('.area').scrollLeft = pos;
+                event(el('.area'), 'scroll');
+                frame();
+                const cur = overviewCurrent(ats, pos, 250, 1000);
+                expect(el('.scroll-overview').getAttribute('aria-valuetext')).toBe(cur < 0 ? Math.round(pos / 750 * 100) + '%' : String(cur));
+            }
+        }
     });
 
     it('窓の外を押すとそこを窓の中央に、ドラッグでつかんだ位置関係のまま送る。目盛りの名前とキーでも送る', () => {

@@ -1,7 +1,7 @@
 # Ignite の構成
 
 <!-- 読むとき: Ignite 自身の構成・公開入口・ビルドを変えるとき、変更に対応する確認を探すとき -->
-<!-- 見直した日: 2026-12-02 -->
+<!-- 見直した日: 2026-12-14 -->
 
 Ignite 自身を変更するときの案内。デザインの規約は [DESIGN.md](DESIGN.md)、作業ルールは [AGENTS.md](AGENTS.md)、アプリへの組み込みは [採用手順](docs/adopting.md) を正本とする。プロジェクト概要は [README.md](README.md)、どの文書をいつ読むかは [docs/README.md](docs/README.md) に置き、同じ内容の `PROJECT.md` は設けない。
 
@@ -33,9 +33,11 @@ Ignite 自身を変更するときの案内。デザインの規約は [DESIGN.m
 | `ignite` | `cli/index.ts` | `dist/cli.js` |
 | `@ymasaki/ignite/DESIGN.md`・`@ymasaki/ignite/package.json` | 同名ファイル | 規約の入口（章の本文は配布する `docs/design/`）と版・入口の定義 |
 
-`npm run build` は `scripts/build.mjs` を実行する。JavaScript は esbuild、型定義は `tsconfig.build.json` による TypeScript 7、CSS は import の順を保った展開で作る。React・アイコン、監査の Playwright・axe は外部依存として残す。外部パッケージのコードを同梱したときだけ、その権利表記を `dist/THIRD_PARTY_LICENSES.txt` に添える。カタログのビルドは同梱した React などの権利表記を毎回出す（[外部パッケージの権利表記](docs/releasing.md#外部パッケージの権利表記)）。`prepack` も同じビルドを行う。 TypeScript 7 は `typescript-native` の npm alias で導入し、型検査・型定義出力・コミット前検査は `node node_modules/typescript-native/bin/tsc` を明示し、6系と共通の `.bin/tsc` の導入順には依存しない。解析パーサが任意で使う実験版の `@typescript/native` とは名前を分ける。JavaScript API を必要とする品質解析には、`typescript` の alias で公式の `@typescript/typescript6` 互換APIを残す。
+`npm run build` は `scripts/build.mjs` を実行する。JavaScript は esbuild、型定義は `tsconfig.build.json` による TypeScript 7、CSS は import の順を保った展開で作る。React、監査の Playwright・axe は外部依存として残す。使用したアイコンは部品に同梱し、その権利表記を `dist/THIRD_PARTY_LICENSES.txt` に添える。カタログのビルドは同梱した React などの権利表記を毎回出す（[外部パッケージの権利表記](docs/releasing.md#外部パッケージの権利表記)）。`prepack` も同じビルドを行う。 TypeScript 7 は `typescript-native` の npm alias で導入し、型検査・型定義出力・コミット前検査は `node node_modules/typescript-native/bin/tsc` を明示し、6系と共通の `.bin/tsc` の導入順には依存しない。解析パーサが任意で使う実験版の `@typescript/native` とは名前を分ける。JavaScript API を必要とする品質解析には、`typescript` の alias で公式の `@typescript/typescript6` 互換APIを残す。
 
 `dist/` とともに `DESIGN.md`・`CHANGELOG.md`・`docs/`・`templates/` を配る。README は npm が同梱する。AGENTS・CLAUDE・この文書は開発リポジトリ用で、配布対象に加えない。生成した `dist/`・`catalog-dist/`・検査結果・`releases/` は Git に追加しない。
+
+部品とカタログのアイコンは `@tabler/icons-react/dist/esm/icons/*.mjs` から個別に読み込む。全アイコンを Node の起動時に読み込むことを避ける。配布する型はパッケージの公開型だけに依存し、ESM と CommonJS 変換後のサーバー描画を `scripts/smoke.mjs` で照合する。開発時は個別ファイルに型を提供する Tabler 3.52.0 以降を使う。
 
 カタログの変更履歴は設定の詳細を開くときに読み込む。Vite が生成した履歴用の JavaScript も配信用ファイルに含める。負荷条件ごとの計測と比較手順は[性能計測と改善履歴](docs/performance.md)を参照する。
 

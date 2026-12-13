@@ -62,15 +62,10 @@ export interface LineSeries {
   soft?: boolean
 }
 
-/**
- * 折れ線（利用者数の推移など）。x は等間隔。縦の目盛りは 3 本で、0 から最大値まで。fit は値のある範囲に合わせる
- * （人数の推移のように、0 から描くと変化が見えないもの。棒ではないので 0 から描かなくてよい）。
- * 枠の実際の幅で描く（決まった幅で描いて拡大すると、目盛りの文字まで大きくなるため）
- */
-export function LineChart({ series, height = 180, xLabels = [], fit = false, area = false, legend = true, unit = '' }: { series: LineSeries[]; height?: number; xLabels?: string[]; fit?: boolean; area?: boolean; legend?: boolean; unit?: string }) {
-  const grad = useId()
+/** 枠の実際の幅（決まった幅で描いて拡大すると、目盛りの文字まで大きくなるため） */
+export function useWidth(init = 640) {
   const ref = useRef<HTMLDivElement>(null)
-  const [W, setW] = useState(640)
+  const [w, setW] = useState(init)
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
@@ -81,6 +76,34 @@ export function LineChart({ series, height = 180, xLabels = [], fit = false, are
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+  return [ref, w] as const
+}
+
+// 横幅だけが変わる場合は、線や棒と目盛りだけを更新する。
+// 操作領域の外枠は SVG と同じ寸法にし、各点・凡例・読み上げ表は親が渡したまま使う。
+export function PlotFrame({ kind, left, right, top, height, draw, hits, children }: {
+  kind: 'line' | 'plot'; left: number; right: number; top: number; height: number
+  draw: (width: number) => ReactNode; hits: ReactNode; children: ReactNode
+}) {
+  const [ref, width] = useWidth()
+  return (
+    <ChartTooltip>
+      <div className={kind} ref={ref}>
+        {draw(width)}
+        <div className={`${kind}-hits`} style={{ left, width: width - left - right, top, height }}>{hits}</div>
+        {children}
+      </div>
+    </ChartTooltip>
+  )
+}
+
+/**
+ * 折れ線（利用者数の推移など）。x は等間隔。縦の目盛りは 3 本で、0 から最大値まで。fit は値のある範囲に合わせる
+ * （人数の推移のように、0 から描くと変化が見えないもの。棒ではないので 0 から描かなくてよい）。
+ * 枠の実際の幅で描く（決まった幅で描いて拡大すると、目盛りの文字まで大きくなるため）
+ */
+export function LineChart({ series, height = 180, xLabels = [], fit = false, area = false, legend = true, unit = '' }: { series: LineSeries[]; height?: number; xLabels?: string[]; fit?: boolean; area?: boolean; legend?: boolean; unit?: string }) {
+  const grad = useId()
   const H = height, L = 36, R = 20, T = 8, B = xLabels.length ? 20 : 8
   const points = series.reduce((longest, s) => Math.max(longest, s.values.length), 0)
   const n = Math.max(2, points)
@@ -96,23 +119,40 @@ export function LineChart({ series, height = 180, xLabels = [], fit = false, are
     bottom = Math.floor(min / step) * step
   }
   const top = bottom + step * 2
-  const x = (i: number) => L + (i * (W - L - R)) / (n - 1)
   const y = (v: number) => T + (1 - (v - bottom) / (top - bottom)) * (H - T - B)
-  const path = (vs: number[]) => vs.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('')
-  // 日付の目盛りは 80px に 1 つまで
-  const every = Math.max(1, Math.ceil(xLabels.length / Math.max(2, Math.floor(W / 80))))
-  return (
-    <ChartTooltip>
-    <div className="line" ref={ref}>
-      {/* 読み上げには、期間・最初と最新の値・最小と最大をまとめた名前と、見えない表（点ごとの値。ホバーの帯の代わり）を渡す */}
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={lineSummary(series, xLabels, unit)}>
+  const summary = lineSummary(series, xLabels, unit)
+  const names = series.map(s => s.label)
+  // その点の期間と値を表す帯。両端は半分の幅。1点だけなら幅いっぱい。
+  const hits = Array.from({ length: points }, (_, i) => {
+    const tips = xLabels[i] ? [xLabels[i]] : []
+    const dots = series.map((s, k) => {
+      const v = s.values[i]
+      if (v == null) return null
+      tips.push(`${series.length > 1 ? names[k] + ' ' : ''}${v}${unit}`)
+      return <i key={names[k]} className={`line-pt${s.soft ? ' soft' : ''}`} style={{ top: y(v) - T }} aria-hidden="true" />
+    })
+    const edge = points > 1 && (i === 0 || i === points - 1)
+    return <span key={i} className={edge ? 'edge' : ''} {...chartTip(tips.join('　'))}>{dots}</span>
+  })
+  const draw = (W: number) => {
+    const x = (i: number) => L + (i * (W - L - R)) / (n - 1)
+    const path = (vs: number[]) => vs.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('')
+    // 日付の目盛りは 80px に 1 つまで
+    const every = Math.max(1, Math.ceil(xLabels.length / Math.max(2, Math.floor(W / 80))))
+    const axes = []
+    for (let i = 0; i < xLabels.length; i += every) {
+      axes.push(<text key={i} className="line-ax" x={x(i)} y={H - 4} textAnchor="middle">{xLabels[i]}</text>)
+    }
+    const lines = series.map(s => path(s.values))
+    return (
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary}>
         {[bottom, bottom + step, top].map((v) => (
           <g key={v}>
             <line className="line-grid" x1={L} x2={W - R} y1={y(v)} y2={y(v)} />
             <text className="line-ax" x={L - 6} y={y(v) + 4} textAnchor="end">{v}</text>
           </g>
         ))}
-        {xLabels.map((t, i) => i % every === 0 && <text key={i} className="line-ax" x={x(i)} y={H - 4} textAnchor="middle">{t}</text>)}
+        {axes}
         {area && series[0] && (
           <>
             <defs>
@@ -121,33 +161,27 @@ export function LineChart({ series, height = 180, xLabels = [], fit = false, are
                 <stop className="line-area-end" offset="1" />
               </linearGradient>
             </defs>
-            <path className="line-area" fill={`url(#${grad})`} d={`${path(series[0].values)}L${x(series[0].values.length - 1).toFixed(1)} ${H - B}L${x(0).toFixed(1)} ${H - B}Z`} />
+            <path className="line-area" fill={`url(#${grad})`} d={`${lines[0]}L${x(series[0].values.length - 1).toFixed(1)} ${H - B}L${x(0).toFixed(1)} ${H - B}Z`} />
           </>
         )}
-        {series.map((s) => <path key={s.label} className={`line-p ${s.soft ? 'soft' : ''}`} d={path(s.values)} />)}
+        {series.map((s, i) => <path key={names[i]} className={`line-p ${s.soft ? 'soft' : ''}`} d={lines[i]} />)}
         {/* 最後の値（今）に点を打つ。点が 1 つだけの系列は線にならないので、その点を打つ */}
         {area && series[0]?.values.length > 0 && <circle className="line-dot" cx={x(series[0].values.length - 1)} cy={y(series[0].values.at(-1)!)} r={4} />}
-        {series.map((s, k) => s.values.length === 1 && !(area && k === 0) && <circle key={s.label} className={`line-dot ${s.soft ? 'soft' : ''}`} cx={x(0)} cy={y(s.values[0])} r={4} />)}
+        {series.map((s, k) => s.values.length === 1 && !(area && k === 0) && <circle key={names[k]} className={`line-dot ${s.soft ? 'soft' : ''}`} cx={x(0)} cy={y(s.values[0])} r={4} />)}
       </svg>
-      {/* ホバーで、その点の期間と値を出す（点ごとの縦の帯。操作する範囲を広げるため HTML で重ねる）。
-          帯はグラフの範囲に収める（両端の点の帯は半分の幅。点が 1 つなら範囲いっぱいの 1 本） */}
-      <div className="line-hits" style={{ left: L, width: W - L - R, top: T, height: H - T - B }}>
-        {Array.from({ length: points }, (_, i) => (
-          <span key={i} className={points > 1 && (i === 0 || i === points - 1) ? 'edge' : ''} {...chartTip([xLabels[i], ...series.filter((s) => s.values[i] != null).map((s) => `${series.length > 1 ? `${s.label} ` : ''}${s.values[i]}${unit}`)].filter(Boolean).join('　'))}>
-            {series.map((s) => s.values[i] != null && <i key={s.label} className={`line-pt${s.soft ? ' soft' : ''}`} style={{ top: y(s.values[i]!) - T }} aria-hidden="true" />)}
-          </span>
-        ))}
-      </div>
+    )
+  }
+  return (
+    <PlotFrame kind="line" left={L} right={R} top={T} height={H - T - B} draw={draw} hits={hits}>
       {legend && (
         <div className="line-legend" aria-hidden="true">
-          {series.map((s) => (
-            <span key={s.label}><i className={`line-key ${s.soft ? 'soft' : ''}`} />{s.label}</span>
+          {series.map((s, k) => (
+            <span key={names[k]}><i className={`line-key ${s.soft ? 'soft' : ''}`} />{names[k]}</span>
           ))}
         </div>
       )}
-      <SrTable head={['期間', ...series.map((s) => s.label)]} rows={lineRows(series, xLabels, unit)} />
-    </div>
-    </ChartTooltip>
+      <SrTable head={['期間', ...names]} rows={lineRows(series, xLabels, unit)} />
+    </PlotFrame>
   )
 }
 

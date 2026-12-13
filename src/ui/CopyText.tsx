@@ -1,6 +1,7 @@
 // 値そのものをコピーのボタンにする（メールアドレスなど）。ホバーで全体が押せる見た目になり、右にコピーのアイコンが出る。見た目は styles/components/button.css。
 
-import { IconCheck, IconCopy } from '@tabler/icons-react'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
+import IconCopy from '@tabler/icons-react/dist/esm/icons/IconCopy.mjs'
 import { useEffect, useRef, useState } from 'react'
 
 import { announce } from './A11y'

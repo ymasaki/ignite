@@ -193,3 +193,34 @@ it('閉じた枝は子を描かず、閉じる途中は直前の内容を保ち�
     render(tree(true, 'c'));
     expect(el('[data-node=c]').textContent).toBe('c');
 });
+
+it('縮図を外したら全件の測定をやめ、再表示時に最新の位置と強調を使う', () => {
+    const view = (show: boolean, on: boolean) => <Canvas label="図" minimap={show}>
+        <button data-node="a">親</button><button data-node="b" data-parent="a" data-on={on || undefined}>子</button>
+    </Canvas>;
+    render(view(false, false));
+    const child = el('[data-node=b]');
+    const rect = vi.mocked(Element.prototype.getBoundingClientRect);
+    resize();
+    expect(rect.mock.contexts).not.toContain(child);
+    render(view(true, false));
+    expect(document.querySelectorAll('.canvas-map .n')).toHaveLength(2);
+    render(view(false, true));
+    rect.mockClear();
+    resize();
+    expect(rect.mock.contexts).not.toContain(child);
+    render(view(true, true));
+    expect(document.querySelectorAll('.canvas-map .n.on')).toHaveLength(1);
+    expect(el('.canvas-map .edge').getAttribute('d')).not.toBe('');
+});
+
+it('縮図のドラッグはキャプチャを失うと終了し、次の操作に残らない', () => {
+    setup();
+    const map = el('.canvas-map');
+    event(map, 'pointerdown', { pointerId: 1, clientX: 760, clientY: 540 });
+    event(map, 'lostpointercapture', { pointerId: 1 });
+    expect(map.classList.contains('dragging')).toBe(false);
+    const stopped = transform();
+    event(map, 'pointermove', { pointerId: 1, clientX: 680, clientY: 470 });
+    expect(transform()).toEqual(stopped);
+});

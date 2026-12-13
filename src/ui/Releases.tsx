@@ -1,6 +1,6 @@
 // バージョン履歴の詳細パネル（設定の画面の「バージョン」から開く）。日付ごとのまとまりに、機能追加・改善・不具合修正の順で並べる
 
-import { IconHistory } from '@tabler/icons-react'
+import IconHistory from '@tabler/icons-react/dist/esm/icons/IconHistory.mjs'
 
 import { fmtDate } from '../format/date'
 import { RELEASE_CATEGORIES, releaseDays, type Release } from '../releases'
@@ -25,10 +25,11 @@ export function ReleasePanel({ releases, current, onClose }: { releases: Release
         {releaseDays(releases).map(([date, day]) => {
           const newest = day[0].version
           const oldest = day[day.length - 1].version
+          const changes = day.flatMap((r) => r.items)
           return (
             <Section key={date} title={fmtDate(date)} count={oldest === newest ? newest : `${oldest}〜${newest}`}>
               {RELEASE_CATEGORIES.map(({ key, label }) => {
-                const items = day.flatMap((r) => r.items).filter((item) => item.category === key)
+                const items = changes.filter((item) => item.category === key)
                 return items.length > 0 && (
                   <div key={key}>
                     <SubHeading>{label}</SubHeading>

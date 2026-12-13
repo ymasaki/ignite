@@ -227,3 +227,15 @@ describe('描画監査の境界と例外', () => {
         expect(await run()).toEqual([]);
     });
 });
+
+it('監査は同じ要素の枠を一度だけ読み、次の測定で前の位置を引き継がない', async () => {
+    document.body.innerHTML = '<button class="btn">実行</button>';
+    const button = box('.btn', 0, 0, 100, 1);
+    const calls = vi.spyOn(button, 'getBoundingClientRect');
+    const first = await run();
+    expect(first.length).toBeGreaterThan(0);
+    expect(calls).toHaveBeenCalledTimes(1);
+    box('.btn', 0, 900, 100, 1);
+    expect(await run()).toHaveLength(0);
+    expect(calls).toHaveBeenCalledTimes(2);
+});

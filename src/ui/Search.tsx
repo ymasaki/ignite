@@ -1,7 +1,7 @@
 // 検索欄と、その下に出る候補の一覧。打つたびに候補を絞り、↑↓ で選び、Enter で確定する。WAI-ARIA の combobox
 // （フォーカスは入力欄に置いたまま、aria-activedescendant で選んでいる候補を読み上げに伝える）。見た目は styles/components/search.css。
 
-import { IconSearch } from '@tabler/icons-react'
+import IconSearch from '@tabler/icons-react/dist/esm/icons/IconSearch.mjs'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { matchTerms, queryTerms, searchKey, startsWithTerm } from '../format/search'
@@ -49,8 +49,9 @@ export function pickSuggestions(groups: SuggestGroup[], q: string, limit = 6): S
       const key = keyOf(it)
       if (!matchTerms(key, terms)) continue
       count++
-      if (startsWithTerm(key, terms[0])) first.length < limit && first.push(it)
-      else rest.length < limit && rest.push(it)
+      if (first.length >= limit) continue
+      if (startsWithTerm(key, terms[0])) first.push(it)
+      else if (rest.length < limit) rest.push(it)
     }
     if (!count) return []
     return [{ ...g, count, items: [...first, ...rest].slice(0, limit) }]

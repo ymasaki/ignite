@@ -1,10 +1,10 @@
 // 読み込み中・出現・開閉の動き。見た目は styles/components/motion.css。
 // 動きの長さと緩急は DESIGN.md 6 章。prefers-reduced-motion では CSS 側で動きを切る。
 
-import { IconChevronDown } from '@tabler/icons-react'
+import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
-import { measureThenWrite } from './frame'
+import { afterLayout, measureThenWrite, watchMotion } from './frame'
 
 /** 動きを減らす設定か（JS で動かすものはこれを見て止める） */
 // 端末の設定のほか、設定の「動きを減らす」（assist.ts が <html data-motion="reduce"> を付ける）でも止める
@@ -146,22 +146,42 @@ export function Collapse({ open, children }: { open: boolean; children: ReactNod
       const h = open && inner.current ? inner.current.offsetHeight : 0
       return () => (o.style.height = `${h}px`)
     })
+    // 閉じ終わって中身がない間は、次に開くまで監視もイベントの購読も要らない。
+    if (!mounted) return
     // 動きを減らす設定では、閉じる動きがない（transitionend が来ない）ので、すぐ中身を外す
-    if (!open && mounted && reducedMotion()) {
+    if (!open && reducedMotion()) {
       setMounted(false)
       return
     }
-    const on = (e: TransitionEvent) => e.target === o && o.classList.add('moving')
-    const off = (e: TransitionEvent) => {
-      if (e.target !== o) return
+    const finish = () => {
       o.classList.remove('moving')
       if (!open) setMounted(false)
     }
+    const on = (e: TransitionEvent) => e.target === o && o.classList.add('moving')
+    const off = (e: TransitionEvent) => e.target === o && finish()
+    // 高さが元から 0、親ごと非表示、途中で中断のときは transitionend が届かない。
+    // 反転して新しい動きが始まった場合は、そちらが終わるまで中身を残す。
+    let cancel = () => {}
+    const check = (e?: TransitionEvent) => {
+      if ((e && e.target !== o) || !o.getAnimations) return
+      cancel()
+      cancel = afterLayout(() => {
+        if (!o.getAnimations().some(a => 'transitionProperty' in a && a.transitionProperty === 'height')) finish()
+      })
+    }
+    if (!open) check()
     o.addEventListener('transitionrun', on)
     o.addEventListener('transitionend', off)
+    o.addEventListener('transitioncancel', check)
     const ro = new ResizeObserver(fit)
     if (inner.current) ro.observe(inner.current)
-    return () => (ro.disconnect(), o.removeEventListener('transitionrun', on), o.removeEventListener('transitionend', off))
+    return () => {
+      cancel()
+      ro.disconnect()
+      o.removeEventListener('transitionrun', on)
+      o.removeEventListener('transitionend', off)
+      o.removeEventListener('transitioncancel', check)
+    }
   }, [open, mounted])
   return (
     // 閉じる途中の中身は読み上げとフォーカスから外す（見えなくなっていく帯の中のボタンに Tab で入らないように）
@@ -280,15 +300,19 @@ function ListItem({ enter, gone, children }: { enter: boolean; gone: boolean; ch
   return <Collapse open={ready && !gone}>{children}</Collapse>
 }
 
+// 同じ桁の値なら帯の内容も同一。装飾部分の記述だけを全体で 10 個持ち、DOM は桁ごとに保つ。
+const rollStrip = (d: number) => <span className="roll-strip" style={{ transform: `translateY(${-d * 10}%)` }} />
+const STRIPS = /* @__PURE__ */ Array.from({ length: 10 }, (_, d) => rollStrip(d))
+
 /**
  * 数字が変わるとき、桁ごとに 0〜9 の帯を上下に回して止める（スロットのように）。増えると上へ、減ると下へ回る。
  * 桁は右からそろえる。桁が減るときは消える桁が 0 へ回りながら幅 0 に縮み、増えるときは新しい桁が幅 0 から広がる
  * （まわりの文字がガクッと動かないように）。初めの表示は動かさない。decimals は小数の桁数（小数点の後ろは桁数が決まっているので、幅は変えずに回す）
  */
 export function RollingNumber({ value, decimals = 0 }: { value: number; decimals?: number }) {
-  const [int, frac = ''] = Math.max(0, value).toFixed(decimals).split('.')
-  const digits = int.split('')
-  const n = digits.length
+  const formatted = Math.max(0, value).toFixed(decimals)
+  const [int, frac = ''] = formatted.split('.')
+  const n = int.length
   // 落ち着いている桁の数。増えたときは新しい桁を幅 0 で出してから広げ、減ったときは縮み終わるまで前の桁数のまま
   const [cols, setCols] = useState(n)
   useLayoutEffect(() => {
@@ -304,7 +328,7 @@ export function RollingNumber({ value, decimals = 0 }: { value: number; decimals
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [n])
   const total = Math.max(cols, n)
-  const padded = [...Array(total - n).fill('0'), ...digits]
+  const padded = int.padStart(total, '0')
   // 幅 0 にする桁: 消えていく桁（先頭の 0）と、増えたばかりの桁
   const gone = (i: number) => i < total - n || i < n - cols
   // 帯（.roll-strip）の 0〜9 は CSS が描く（motion.css。数字ごとに要素を作ると、数字の多い画面で要素の半分が帯になる）。
@@ -312,16 +336,16 @@ export function RollingNumber({ value, decimals = 0 }: { value: number; decimals
   // 値が変わっても帯は位置が動くだけで、組み直すのはこの 1 文字で済む
   const col = (d: string, key: string, off = false) => (
     <span className={`roll-col ${off ? 'gone' : ''}`} key={key} aria-hidden="true">
-      <span className="roll-strip" style={{ transform: `translateY(${-Number(d) * 10}%)` }} />
+      {STRIPS[Number(d)] ?? rollStrip(Number(d))}
       {d}
     </span>
   )
   return (
     <span className="roll">
-      <span className="roll-sr">{decimals ? Math.max(0, value).toFixed(decimals) : Math.max(0, Math.round(value))}</span>
-      {padded.map((d, i) => col(d, String(total - i), gone(i)))}
+      <span className="roll-sr">{decimals ? formatted : Math.max(0, Math.round(value))}</span>
+      {padded.split('').map((d, i) => col(d, String(total - i), gone(i)))}
       {frac && <span className="roll-dot" aria-hidden="true">.</span>}
-      {frac.split('').filter(Boolean).map((d, i) => col(d, `f${i}`))}
+      {frac && frac.split('').map((d, i) => col(d, `f${i}`))}
     </span>
   )
 }
@@ -382,7 +406,7 @@ export function RollingWord({ children }: { children: string }) {
  */
 export function WaveText({ children }: { children: string }) {
   return (
-    <span className="wave" role="status">
+    <span className="wave" role="status" ref={watchMotion}>
       <span className="sr-only">{children}</span>
       <span className="wave-t" aria-hidden="true">{children}</span>
     </span>

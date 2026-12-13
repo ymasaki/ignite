@@ -3,7 +3,9 @@
 // data-parent="親の id" で線を、data-edge="rail" で縦に積んだ子の線（親の左の縦線から入る）を、data-on で強調をミニマップにも出す。
 // 移動・拡大縮小は描き直しを起こさないよう、ref で transform を直接書き換える。見た目は styles/components/canvas.css
 
-import { IconFocusCentered, IconMinus, IconPlus } from '@tabler/icons-react'
+import IconFocusCentered from '@tabler/icons-react/dist/esm/icons/IconFocusCentered.mjs'
+import IconMinus from '@tabler/icons-react/dist/esm/icons/IconMinus.mjs'
+import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
 import { createContext, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react'
 
 import { IconButton, LinkButton } from './Button'
@@ -42,12 +44,12 @@ export interface CanvasApi {
   moved: () => boolean
 }
 
-const CanvasContext = createContext<CanvasApi | null>(null)
+const CanvasContext = /* @__PURE__ */ createContext<CanvasApi | null>(null)
 /** Canvas の中の部品から操作を受け取る（Canvas の外では null） */
 export const useCanvas = () => useContext(CanvasContext)
 
 type T = { tx: number; ty: number; k: number }
-type MapRect = Box & { id: string; on: boolean }
+type MapRect = Box & { id: string; on: boolean; parent?: string; rail: boolean }
 type MapData = { rects: MapRect[]; edges: string; s: number; ox: number; oy: number }
 const EMPTY_MAP: MapData = { rects: [], edges: '', s: 1, ox: 0, oy: 0 }
 
@@ -102,7 +104,6 @@ export function Canvas({
   const vpFrame = useRef(0)
   const map = useRef<MapData>(EMPTY_MAP)
   const setMap = useRef<(m: MapData) => void>(() => {})
-  const mapKey = useRef('')
   // 画面上の位置を保つ節（開閉・押した直後）。中身や表示領域の大きさが変わるたびに、この節が動かないよう置き直す
   const held = useRef<{ id: string; left: number; top: number; until: number; clamp?: boolean } | null>(null)
   // 選んだ節へ表示位置を運んでいる途中（centerOn）。利用者が動かしたら止める
@@ -122,13 +123,13 @@ export function Canvas({
       const m = new DOMMatrixReadOnly(tf)
       return { k: m.a, tx: m.e, ty: m.f }
     }
-    const drawMapVp = () => {
+    const drawMapVp = (pos?: T, area?: DOMRect) => {
       const v = mapVpRef.current
       const vp = vpRef.current
-      if (!v || !vp) return
+      if (!v || !vp || map.current === EMPTY_MAP) return
       const { s, ox, oy } = map.current
-      const r = vp.getBoundingClientRect()
-      const { tx, ty, k } = liveT()
+      const r = area ?? vp.getBoundingClientRect()
+      const { tx, ty, k } = pos ?? liveT()
       v.setAttribute('x', String(ox + (-tx / k) * s))
       v.setAttribute('y', String(oy + (-ty / k) * s))
       v.setAttribute('width', String(Math.max(4, (r.width / k) * s)))
@@ -142,12 +143,13 @@ export function Canvas({
       const { k } = t.current
       t.current.tx = clampPos(t.current.tx, s.offsetWidth * k, r.width)
       t.current.ty = clampPos(t.current.ty, s.offsetHeight * k, r.height)
+      return r
     }
     /** 目標の変形を画面に書く。clamp: 動かせる範囲に収める（運ぶ途中は行き先だけを収める） */
     const apply = (anim: boolean, clamp = true) => {
       const s = stageRef.current
       if (!s) return
-      if (clamp) clampToContent()
+      const area = clamp ? clampToContent() : map.current !== EMPTY_MAP ? vpRef.current?.getBoundingClientRect() : undefined
       const { tx, ty, k } = t.current
       s.classList.toggle('anim', anim)
       s.style.transform = `translate(${tx}px,${ty}px) scale(${k})`
@@ -163,7 +165,8 @@ export function Canvas({
         vpFrame.current = requestAnimationFrame(tick)
       }
       pct.set(Math.round(k * 100))
-      drawMapVp()
+      // パン中は書いた座標と書き込み前の枠をそのまま使う。CSS で移動中だけ中間の変形を読む。
+      drawMapVp(anim ? undefined : t.current, area)
     }
     const nodeEl = (id: string) => stageRef.current?.querySelector<HTMLElement>(`[data-node="${CSS.escape(id)}"]`) ?? null
     /** 中身（stage）の画面上の位置と、いまの倍率。節をまとめて測るときは 1 回だけ求めて使い回す */
@@ -295,31 +298,50 @@ export function Canvas({
     /** ミニマップの中身を測り直す（data-node の箱・data-parent の線・data-on の強調） */
     const measure = () => {
       const s = stageRef.current
-      if (!s) return
+      const svg = mapVpRef.current?.ownerSVGElement
+      if (!s || !svg) return
+      // 小さな枠では縮図が消えたら全節の計測を止める。再表示時は枠の ResizeObserver で取り直す。
+      if (vpRef.current && vpRef.current.clientWidth < 600 && getComputedStyle(svg).visibility === 'hidden') {
+        if (map.current !== EMPTY_MAP) {
+          map.current = EMPTY_MAP
+          setMap.current(EMPTY_MAP)
+        }
+        return
+      }
       const b = { w: s.offsetWidth || 1, h: s.offsetHeight || 1 }
       const sc = Math.min(MAP_W / b.w, MAP_H / b.h) * 0.9
       const ox = (MAP_W - b.w * sc) / 2
       const oy = (MAP_H - b.h * sc) / 2
-      const els = [...s.querySelectorAll<HTMLElement>('[data-node]')]
-      const boxes = new Map<string, Box>()
+      const els = s.querySelectorAll<HTMLElement>('[data-node]')
       const frame = stageFrame()
-      const rects = els.map((el) => {
+      const prev = map.current
+      let moved = sc !== prev.s || ox !== prev.ox || oy !== prev.oy || els.length !== prev.rects.length
+      let changed = false
+      // 照合用に全座標と線を文字列化せず、前の縮図と直接比べる。強調だけの変更なら線を再利用できる。
+      const rects = Array.from(els, (el, i) => {
         const r = localRect(el, frame)
         const id = el.dataset.node!
-        if (!boxes.has(id)) boxes.set(id, r)
-        return { id, on: el.hasAttribute('data-on'), ...r }
+        const parent = el.dataset.parent
+        const rail = el.dataset.edge === 'rail'
+        const on = el.hasAttribute('data-on')
+        const old = prev.rects[i]
+        if (!old || old.id !== id || old.parent !== parent || old.rail !== rail ||
+            old.x !== r.x || old.y !== r.y || old.w !== r.w || old.h !== r.h) moved = true
+        else if (old.on === on) return old
+        changed = true
+        return { id, parent, rail, on, ...r }
       })
-      const X = (v: Box): Box => ({ x: ox + v.x * sc, y: oy + v.y * sc, w: v.w * sc, h: v.h * sc })
-      const edges = els
-        .map((el, i) => {
-          const p = el.dataset.parent && boxes.get(el.dataset.parent)
-          return p ? edgePath(X(p), X(rects[i]), el.dataset.edge === 'rail') : ''
-        })
-        .join('')
-      // 前と同じなら縮図を描き直さない（窓の幅だけが変わるあいだは、節の位置も大きさも変わらない）
-      const key = `${sc},${ox},${oy},${edges},${rects.map((r) => `${r.id},${r.on},${r.x},${r.y},${r.w},${r.h}`).join(';')}`
-      if (key !== mapKey.current) {
-        mapKey.current = key
+      if (moved || changed) {
+        let edges = prev.edges
+        if (moved) {
+          const boxes = new Map<string, Box>()
+          for (const r of rects) if (!boxes.has(r.id)) boxes.set(r.id, r)
+          const X = (v: Box): Box => ({ x: ox + v.x * sc, y: oy + v.y * sc, w: v.w * sc, h: v.h * sc })
+          edges = rects.map(r => {
+            const p = r.parent && boxes.get(r.parent)
+            return p ? edgePath(X(p), X(r), r.rail) : ''
+          }).join('')
+        }
         map.current = { rects, edges, s: sc, ox, oy }
         setMap.current(map.current)
       }
@@ -359,12 +381,18 @@ export function Canvas({
         return
       }
       api.home()
-      inner.measure()
+      if (n) inner.measure()
     }
     tryHome()
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // 表示を切り替えたときも今の内容を測る。非表示の間は座標を持ち続けない。
+  useLayoutEffect(() => {
+    if (minimap) inner.measure()
+    else map.current = EMPTY_MAP
+  }, [minimap, inner])
 
   // 大きさの変化（表示領域: 詳細パネルの開閉・窓の幅、中身: 開閉・画像の読み込み）と、中身の入れ替わり・強調の変化
   useEffect(() => {
@@ -389,10 +417,19 @@ export function Canvas({
       cancel()
       cancel = afterLayout(inner.measure)
     })
-    mo.observe(stage, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-node', 'data-parent', 'data-on'] })
-    return () => (ro.disconnect(), mo.disconnect(), cancel())
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    if (minimap) mo.observe(stage, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-node', 'data-parent', 'data-edge', 'data-on'] })
+    const svg = mapVpRef.current?.ownerSVGElement
+    const visibility = (e: TransitionEvent) => {
+      if (e.target === svg && e.propertyName === 'visibility') inner.measure()
+    }
+    svg?.addEventListener('transitionend', visibility)
+    return () => {
+      ro.disconnect()
+      mo.disconnect()
+      svg?.removeEventListener('transitionend', visibility)
+      cancel()
+    }
+  }, [api, inner, minimap])
 
   // Tab で表示領域の外の要素へ移ったら、見えるところまで最小だけ動かす（WCAG 2.4.11。中身は transform で動かすので、
   // ブラウザは見える位置へ運べず、代わりに枠をスクロールしてミニマップとずれる。そのスクロールは戻す）
@@ -597,7 +634,14 @@ function CanvasMap({
   const [m, setM] = useState(EMPTY_MAP)
   useLayoutEffect(() => {
     setRef.current = setM
+    return () => { setRef.current = () => {} }
   }, [setRef])
+  const drag = useRef<{ id: number; move: (x: number, y: number) => void } | null>(null)
+  const end = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (drag.current?.id !== e.pointerId) return
+    drag.current = null
+    e.currentTarget.classList.remove('dragging')
+  }
   return (
     <svg
       className="canvas-map"
@@ -632,17 +676,15 @@ function CanvasMap({
           // 捕まえられなくても、ミニマップの上で動かしている間はドラッグできる
         }
         svg.classList.add('dragging')
-        const onMove = (ev: PointerEvent) => moveTo(ev.clientX, ev.clientY, false)
-        const onUp = () => {
-          svg.removeEventListener('pointermove', onMove)
-          svg.removeEventListener('pointerup', onUp)
-          svg.removeEventListener('pointercancel', onUp)
-          svg.classList.remove('dragging')
-        }
-        svg.addEventListener('pointermove', onMove)
-        svg.addEventListener('pointerup', onUp)
-        svg.addEventListener('pointercancel', onUp)
+        drag.current = { id: e.pointerId, move: (x, y) => moveTo(x, y, false) }
       }}
+      onPointerMove={e => {
+        if (e.pointerId === drag.current?.id) drag.current?.move(e.clientX, e.clientY)
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onLostPointerCapture={end}
+      onPointerLeave={e => { if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) end(e) }}
     >
       <path className="edge" d={m.edges} />
       {m.rects.map((r, i) => (

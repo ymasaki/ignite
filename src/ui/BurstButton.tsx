@@ -2,7 +2,10 @@
 // オフからオンへ切り替わったときだけ演出を出す。ハートはやわらかく脈打ち、小さなハートがふわふわ浮かぶ。
 // スターは弾んで粒と輪が放射状に弾ける。焚き火は炎が燃え上がり、火の粉が上へ舞う。
 
-import { IconHeart, IconHeartFilled, IconStar, IconStarFilled } from '@tabler/icons-react'
+import IconHeart from '@tabler/icons-react/dist/esm/icons/IconHeart.mjs'
+import IconHeartFilled from '@tabler/icons-react/dist/esm/icons/IconHeartFilled.mjs'
+import IconStar from '@tabler/icons-react/dist/esm/icons/IconStar.mjs'
+import IconStarFilled from '@tabler/icons-react/dist/esm/icons/IconStarFilled.mjs'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type CSSProperties } from 'react'
 import { reducedMotion, RollingNumber } from './Motion'
 
@@ -29,14 +32,14 @@ const pt = (deg: number, dist: number, r: number, delay: number, tone: 'a' | 'b'
 })
 
 // ハート: 上へ扇形に広がる 6 つの小さなハート。少しずつ遅れて浮かび、左右へゆれながら薄れる
-const HEART_PARTICLES: readonly Particle[] = [
+const HEART_PARTICLES: readonly Particle[] = /* @__PURE__ */ (() => [
   { ...pt(-112, 21, 3, 0, 'a'), sway: 3.5 },
   { ...pt(-66, 22, 2.6, 70, 'b'), sway: -3.5 },
   { ...pt(-144, 18, 2.2, 140, 'c'), sway: -3 },
   { ...pt(-36, 18, 2.3, 110, 'a'), sway: 3 },
   { ...pt(-90, 25, 2.1, 200, 'b'), sway: 4 },
   { ...pt(-84, 14, 1.8, 40, 'c'), sway: -2.5 },
-]
+])()
 
 // 中心 (0,0)・半幅 r の小さなハートの形
 const heartPath = (r: number) => {
@@ -45,16 +48,16 @@ const heartPath = (r: number) => {
 }
 
 // スター: 星の 5 頂点に沿った主粒と、その間の副粒の 10 粒
-const STAR_PARTICLES: readonly Particle[] = Array.from({ length: 5 }, (_, i) => {
+const STAR_PARTICLES: readonly Particle[] = /* @__PURE__ */ (() => Array.from({ length: 5 }, (_, i) => {
   const base = -90 + i * 72
   return [
     pt(base, 20, 2.1, 0, 'a'),
     pt(base + 36, 16.5, 1.35, 40, i % 2 === 0 ? 'b' : 'c'),
   ]
-}).flat()
+}).flat())()
 
 // 焚き火: 炎の根元から上へ舞う火の粉 9 粒。真上 ±45° に広げ、炎が伸びてから（120ms 後）出だしをずらして次々に昇らせる
-const CAMPFIRE_PARTICLES: readonly Particle[] = (
+const CAMPFIRE_PARTICLES: readonly Particle[] = /* @__PURE__ */ (() => (
   [
     [-90, 22, 1.6, 0, 'a', 0],
     [-70, 19, 1.3, 60, 'b', 2],
@@ -66,7 +69,7 @@ const CAMPFIRE_PARTICLES: readonly Particle[] = (
     [-63, 21, 0.9, 240, 'b', 2],
     [-117, 21, 0.9, 260, 'c', -2],
   ] as const
-).map(([deg, dist, r, delay, tone, ox]) => ({ ...pt(deg, dist, r, delay + 120, tone), ox, oy: 2 }))
+).map(([deg, dist, r, delay, tone, ox]) => ({ ...pt(deg, dist, r, delay + 120, tone), ox, oy: 2 })))()
 
 // 押すたびに軌道を少しずつ変える。向き ±9°・距離と大きさ ±15%・遅れ +0〜30ms（軌道は曲げず、まっすぐ外へ飛ばす）
 const jitter = (rand: () => number, range: number) => (rand() * 2 - 1) * range

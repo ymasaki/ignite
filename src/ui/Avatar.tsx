@@ -1,9 +1,9 @@
 // 顔アイコンとアイコンの箱。見た目は styles/components/avatar.css。
 // 業務のデータ（人の型など）は受け取らず、頭文字・画像の URL・色の番号などの素の値で描く。
 
-import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 
-import { fitAvatars, keepVisible, pressOverlap } from './avatarFit'
+import { fitAvatars, pressOverlap, visibleAvatars } from './avatarFit'
 
 /** 顔アイコンの大きさ: xs 20 / sm 26 / md 32 / lg 44 / xl 72px */
 export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl'
@@ -67,6 +67,7 @@ export function AvatarGroup({ items, size = 'sm', stack = false, max, muted = fa
 
 // 顔アイコンの大きさ（px。avatar.css の .av と合わせる）と、「+N」の幅の目安（前の余白 8px ＋ 12px の等幅数字 1 字 7px）
 const AVATAR_PX: Record<AvatarSize, number> = { xs: 20, sm: 26, md: 32, lg: 44, xl: 72 }
+const subscribe = () => () => {}
 const moreWidth = (rest: number) => 8 + 7 * (String(rest).length + 1)
 
 /**
@@ -91,11 +92,14 @@ export function AvatarStack<T extends { id: string }>({ items, render, tip, labe
   }, [fit])
   const overlap = onPick ? pressOverlap(AVATAR_PX[size]) : undefined
   const layout = fit && width != null ? fitAvatars(items.length, width, AVATAR_PX[size], moreWidth, overlap) : null
-  const limit = layout ? Math.min(layout.shown, max ?? Infinity) : max
+  // fit は幅いっぱいの箱。クライアント単独なら、測れるまでは1個で高さだけを確保する。
+  // サーバーとその HTML を引き継ぐ初回は、従来どおり max に従って一致させる。
+  const client = useSyncExternalStore(subscribe, () => true, () => false)
+  const capacity = layout?.shown ?? (fit && client ? 1 : Infinity)
+  const limit = Math.min(capacity, max ?? Infinity)
   // max があるときは、幅に合わせて間を変えず、いつもの重なりで並べる（間の変数を渡さない）
   const gap = layout && max == null ? layout.gap : overlap != null ? -overlap : null
-  const list = limit != null ? keepVisible(items, limit, activeId) : items
-  const shown = limit != null ? list.slice(0, limit) : list
+  const shown = visibleAvatars(items, limit, activeId)
   const rest = items.length - shown.length
   return (
     <span className={`avstack ${size}${fit ? ' fit' : ''}`} ref={ref} style={gap != null ? ({ '--av-gap': `${gap}px` } as CSSProperties) : undefined}>

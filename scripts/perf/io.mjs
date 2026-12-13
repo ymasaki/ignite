@@ -1,5 +1,5 @@
 // 監査入力とカタログ配信の負荷を、毎回一時ディレクトリで再現する。
-// node scripts/perf/io.mjs hash|HEAD|GET [比較対象のリポジトリ]
+// node scripts/perf/io.mjs hash|HEAD|GET|GET6 [比較対象のリポジトリ]
 import assert from 'node:assert/strict'
 import { fork } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -35,7 +35,8 @@ async function serve(dir) {
   await fs.mkdir(scripts)
   await fs.mkdir(assets)
   const size = kind === 'HEAD' ? 4 * mib : 640 * 1024
-  const concurrency = kind === 'HEAD' ? 16 : 1
+  const concurrency = kind === 'HEAD' ? 16 : kind === 'GET6' ? 6 : 1
+  const method = kind === 'GET6' ? 'GET' : kind
   await fs.writeFile(path.join(assets, 'app.js'), Buffer.alloc(size))
   await fs.copyFile(path.join(source, 'scripts/serve-catalog.mjs'), path.join(scripts, 'serve-catalog.mjs'))
   // 計測値はサーバーのプロセスから受け取る。配信用スクリプトに計測機構を入れない。
@@ -55,7 +56,7 @@ async function serve(dir) {
     const [line] = await Promise.race([once(child.stdout, 'data'), exited.then(() => { throw new Error('配信を開始できません') })])
     const port = Number(String(line).match(/127\.0\.0\.1:(\d+)/)[1])
     const request = () => new Promise((resolve, reject) => {
-      const req = http.request({ host: '127.0.0.1', port, path: '/app.js', method: kind }, res => {
+      const req = http.request({ host: '127.0.0.1', port, path: '/app.js', method }, res => {
         let bytes = 0
         res.on('data', chunk => { bytes += chunk.length })
         res.on('error', reject)
@@ -75,7 +76,7 @@ async function serve(dir) {
   } finally { child.kill(); await exited }
 }
 
-if (!['hash', 'GET', 'HEAD'].includes(kind)) throw new Error('hash / GET / HEAD を指定してください')
+if (!['hash', 'GET', 'GET6', 'HEAD'].includes(kind)) throw new Error('hash / GET / GET6 / HEAD を指定してください')
 const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ignite-perf-io-'))
 try { await (kind === 'hash' ? hash(dir) : serve(dir)) }
 finally { await fs.rm(dir, { recursive: true, force: true }) }

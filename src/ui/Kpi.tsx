@@ -75,6 +75,46 @@ export function pickWidestFit(widths: number[], available: number): number {
   return best >= 0 ? best : widths.indexOf(widths.reduce((min, w) => Math.min(min, w), Infinity))
 }
 
+// 最小幅に対する差が正確に表せるときは、到達できる幅をビットで持つ。
+// 1px または 1/64px 刻みの整数。途中の丸めを避け、端数がこの刻みに合わない入力は元の小数で比較する。
+function fitGrid(widths: [number, number][], min: number, max: number, available: number): string | null {
+  // 少数の組は合計を直接列挙する方が軽い。大きな帯でもビットの領域は合計 1 MiB まで。
+  if (widths.length < 12 || !Number.isSafeInteger(min * 64) || !Number.isSafeInteger(max * 64)) return null
+  const unit = Number.isInteger(min) && widths.every(([a, b]) => Number.isInteger(a - b)) ? 1 : 64
+  // 最終的な行幅を丸めて収まる上限。1/64px 刻みなら整数の上限より 31/64px 広い幅まで入る。
+  const last = (Math.floor(available) - min) * unit + Math.floor((unit - 1) / 2)
+  if (!Number.isSafeInteger(last) || last < 0 || Math.max(64, last + 1) * widths.length > 8 * 1024 * 1024) return null
+
+  // suffix[i] の k ビット目が 1 なら、i 組目以降で k だけ幅を増やせる。収まらない合計は残さない。
+  const suffix = new Array<bigint>(widths.length + 1)
+  suffix[widths.length] = 1n
+  for (let i = widths.length - 1; i >= 0; i--) {
+    const tail = suffix[i + 1]
+    const extra = Math.abs(widths[i][0] - widths[i][1]) * unit
+    if (!Number.isSafeInteger(extra)) return null
+    suffix[i] = extra > last ? tail : BigInt.asUintN(last + 1, tail | (tail << BigInt(extra)))
+  }
+
+  // 最大の合計と同じ整数幅になる範囲を求め、先の組から順に、開いてもその幅に届くか調べる。
+  const best = suffix[0].toString(2).length - 1
+  const low = (Math.round(min + best / unit) - min) * unit - Math.floor(unit / 2)
+  // low が負のときは右シフトになり、最小幅より小さい候補を除ける。
+  let targets = ((1n << BigInt(unit)) - 1n) << BigInt(low)
+  let result = ''
+  for (let i = 0; i < widths.length; i++) {
+    const diff = (widths[i][0] - widths[i][1]) * unit
+    const open = targets >> BigInt(Math.max(0, diff))
+    if (open & suffix[i + 1]) {
+      result += '1'
+      targets = open
+    } else {
+      result += '0'
+      targets >>= BigInt(Math.max(0, -diff))
+    }
+  }
+  return result
+}
+
 /** 各組の自然幅から帯に入る組み合わせを選ぶ。結果の各桁は開くなら 1、まとめるなら 0。 */
 export function fitKpiGroups(widths: [number, number][], fixed: number, available: number): string {
   const min = widths.reduce((sum, [open, closed]) => sum + Math.min(open, closed), fixed)
@@ -92,23 +132,46 @@ export function fitKpiGroups(widths: [number, number][], fixed: number, availabl
       return openFirst ? '1' : '0'
     }).join('')
   }
+  const grid = fitGrid(widths, min, max, available)
+  if (grid !== null) return grid
+
+  // 刻みに合わず組が多いとき、部分和を列挙する前に、幅を使い切る候補を先の組から試す。
+  // 最初に上限へ届いたものは同点でも優先される。探索回数と再帰の深さを制限し、見つからなければ下で厳密に選ぶ。
+  if (widths.length >= 14 && widths.length <= 64) {
+    let budget = 8192
+    const target = Math.floor(available)
+    const tryFit = (i: number, total: number): string | null => {
+      if (--budget < 0 || Math.round(total) > target) return null
+      if (i === widths.length) return Math.round(total) === target ? '' : null
+      const [open, closed] = widths[i]
+      const expanded = tryFit(i + 1, total + Math.max(0, open - closed))
+      if (expanded !== null) return '1' + expanded
+      if (open === closed) return null
+      const folded = tryFit(i + 1, total + Math.max(0, closed - open))
+      return folded === null ? null : '0' + folded
+    }
+    const first = tryFit(0, min)
+    if (first !== null) return first
+  }
+
   // 残りの組を最小幅にした合計を持つ。同じ合計に至る選択は先の1通りで十分。
   let states = new Map<number, string>([[min, '']])
   for (const [open, closed] of widths) {
     const narrow = Math.min(open, closed)
     const next = new Map<number, string>()
-    for (const [total, prefix] of states) {
-      for (const [width, bit] of [[open, '1'], [closed, '0']] as const) {
-        const sum = total + (width - narrow)
-        if (Math.round(sum) <= available && !next.has(sum)) next.set(sum, prefix + bit)
-      }
-    }
+    // 全候補で共通の差分を使い、合計の小数は残す。同じ合計なら先に試す「開く」を優先。
+    const more = open - narrow, less = closed - narrow
+    states.forEach((prefix, total) => {
+      const a = total + more, b = total + less
+      if (Math.round(a) <= available && !next.has(a)) next.set(a, prefix + '1')
+      if (Math.round(b) <= available && !next.has(b)) next.set(b, prefix + '0')
+    })
     states = next
   }
   let best = -Infinity, mode = ''
-  for (const [width, bits] of states) {
+  states.forEach((bits, width) => {
     if (Math.round(width) > best) { best = Math.round(width); mode = bits }
-  }
+  })
   return mode
 }
 

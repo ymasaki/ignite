@@ -140,27 +140,26 @@ export function ScrollBar({ target, inset = 10, topInset = inset, always = false
       const originY = pr.top + (isRoot ? 0 : host.clientTop)
       const top = Math.round(tr.top - originY + el.clientTop + topInset)
       const left = Math.round(tr.left - originX + el.clientLeft + el.clientWidth - RAIL_W)
-      const trackH = Math.max(0, Math.round(el.clientHeight - topInset - inset))
+      // レールを動かす前に読み切る。パネルの幅を変えるたびに再レイアウトさせない。
+      const ch = el.clientHeight
+      const sh = el.scrollHeight
+      const pos = el.scrollTop
+      const trackH = Math.max(0, Math.round(ch - topInset - inset))
 
-      if (top !== state.top) {
+      if (top !== state.top || left !== state.left) {
         state.top = top
-        rail.style.top = `${top}px`
-      }
-      if (left !== state.left) {
         state.left = left
-        rail.style.left = `${left}px`
+        rail.style.transform = `translate(${left}px, ${top}px)`
       }
       if (trackH !== state.height) {
         state.height = trackH
         rail.style.height = `${trackH}px`
       }
 
-      const sh = el.scrollHeight
-      const ch = el.clientHeight
       state.scrollHeight = sh
       state.clientHeight = ch
       state.trackH = trackH
-      applyMetrics(scrollBarMetrics(sh, ch, el.scrollTop, trackH))
+      applyMetrics(scrollBarMetrics(sh, ch, pos, trackH))
     }
 
     const onScroll = () => {

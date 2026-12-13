@@ -7,7 +7,7 @@
 //
 // 名前がスクロールで隠れたら、同じ内容を小さくした固定ヘッダーを出す（高さ 0 の sticky に重ねるので本文は動かない）。
 
-import { IconX } from '@tabler/icons-react'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { IconButton } from './Button'

@@ -1,6 +1,6 @@
 // 同じ端末・入力で成功した全件監査だけを共有する。判定不能なら実行へ戻す。
 import fs from 'node:fs/promises'
-import { openSync, closeSync, createReadStream } from 'node:fs'
+import { openSync, closeSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { execFileSync, spawnSync } from 'node:child_process'
 import os from 'node:os'
@@ -11,10 +11,19 @@ import { pathToFileURL } from 'node:url'
 const MAX_AGE = 24 * 60 * 60 * 1000
 const digest = value => createHash('sha256').update(value).digest('hex')
 const inside = (root, file) => file === root || file.startsWith(root + path.sep)
-async function fileHash(file) {
+const PARALLEL = 4
+const BLOCK_SIZE = 64 * 1024
+async function fileHash(file, buffer = Buffer.allocUnsafe(BLOCK_SIZE)) {
   const hash = createHash('sha256')
-  for await (const chunk of createReadStream(file)) hash.update(chunk)
-  return hash.digest('hex')
+  const handle = await fs.open(file, 'r')
+  try {
+    // 短い読み取りでも 0 バイトになるまで続ける。前の入力や未使用の末尾を含めない。
+    for (;;) {
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, null)
+      if (!bytesRead) return hash.digest('hex')
+      hash.update(buffer.subarray(0, bytesRead))
+    }
+  } finally { await handle.close() }
 }
 // skip は根の直下で照合から外す名前（監査が読まない中間物）。
 export async function treeFiles(root, links = false, skip = []) {
@@ -23,29 +32,36 @@ export async function treeFiles(root, links = false, skip = []) {
   const files = []
   const inputs = []
   async function walk(dir) {
-    for (const name of (await fs.readdir(dir)).sort()) {
-      if (dir === base && skip.includes(name)) continue
-      const file = path.join(dir, name)
-      const relative = path.relative(base, file)
-      const stat = await fs.lstat(file)
-      if (stat.isSymbolicLink()) {
-        if (!links || !inside(base, await fs.realpath(file))) throw new Error('外部参照を含む入力')
-        files.push([relative, 'link', (await fs.readlink(file)).replaceAll(base, '<ROOT>')])
-      } else if (stat.isDirectory()) await walk(file)
-      else if (stat.isFile()) {
-        inputs.push([files.length, file])
-        files.push([relative, stat.mode & 0o777, null])
+    const names = (await fs.readdir(dir)).sort().filter(name => dir !== base || !skip.includes(name))
+    // メタデータの待ち時間も4件まで重ねる。順序・リンクの扱い・エラー時の終了待ちは保つ。
+    for (let i = 0; i < names.length; i += PARALLEL) {
+      const batch = names.slice(i, i + PARALLEL).map(name => path.join(dir, name))
+      const info = await Promise.allSettled(batch.map(file => fs.lstat(file)))
+      for (const [index, result] of info.entries()) {
+        if (result.status === 'rejected') throw result.reason
+        const stat = result.value
+        const file = batch[index]
+        const relative = path.relative(base, file)
+        if (stat.isSymbolicLink()) {
+          if (!links || !inside(base, await fs.realpath(file))) throw new Error('外部参照を含む入力')
+          files.push([relative, 'link', (await fs.readlink(file)).replaceAll(base, '<ROOT>')])
+        } else if (stat.isDirectory()) await walk(file)
+        else if (stat.isFile()) {
+          inputs.push([files.length, file])
+          files.push([relative, stat.mode & 0o777, null])
+        }
+        else throw new Error('通常ファイル以外の入力')
       }
-      else throw new Error('通常ファイル以外の入力')
     }
   }
   await walk(base)
   // 列挙順と全バイトの照合を保ち、読み取り待ちだけを最大4個重ねる。
   let next = 0
-  const workers = Array.from({ length: Math.min(4, inputs.length) }, async () => {
+  const workers = Array.from({ length: Math.min(PARALLEL, inputs.length) }, async () => {
+    const buffer = Buffer.allocUnsafe(BLOCK_SIZE)
     while (next < inputs.length) {
       const [index, file] = inputs[next++]
-      files[index][2] = await fileHash(file)
+      files[index][2] = await fileHash(file, buffer)
     }
   })
   // 失敗しても他の読み取りが終わるまで待ち、部分的な結果を返さない。

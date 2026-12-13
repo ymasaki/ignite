@@ -102,6 +102,29 @@ describe('書体の注意', () => {
 })
 
 describe('設定のボタンの置き場所の注意', () => {
+  it('入れ子の foot は各範囲の最初のボタンだけを元の行で診断する', () => {
+    const code = [
+      '/* 説明',
+      ' */ fo/**/ot={<AppShell foot={',
+      ' <SettingsBut/**/ton />',
+      ' <SettingsButton />',
+      '}/>}',
+      'foot={<SettingsButton /> // design-ok: 例',
+      ' <SettingsButton />}',
+      'foot={x} <SettingsButton />',
+      'foot={<> {a} <SettingsButton /> </>}',
+      'foot={ // <SettingsButton />',
+      ' <SettingsButton />',
+    ].join('\n')
+    expect(lines(checkSideFoot('x.tsx', code))).toEqual([3, 3, 9, 11])
+    const file = 'src/screens/A.tsx'
+    expect(run(new Map([[file, code]]), DEFAULT_CONFIG).warnings).toEqual(checkSideFoot(file, code))
+  })
+  it('多数の警告でも全行を先頭から順に拾う', () => {
+    const n = 2000
+    const out = checkSideFoot('x.tsx', 'foot={\n  <SettingsButton />\n}\n'.repeat(n))
+    expect(lines(out)).toEqual(Array.from({ length: n }, (_, i) => 3 * i + 2))
+  })
   it('foot の中の SettingsButton を、複数行でも見つける', () => {
     expect(lines(checkSideFoot('a.tsx', 'x\n<AppShell foot={<SettingsButton current={false} onClick={() => go({ nav: 1 })} />} />'))).toEqual([2])
     expect(lines(checkSideFoot('a.tsx', 'foot={\n  <>\n    <SettingsButton current={false} onClick={go} />\n  </>\n}'))).toEqual([3])
@@ -137,4 +160,17 @@ it('幅・高さの @media が入れ子でも後戻りした行と design-ok を
   const css = ['@media(max-width:600px){', '@media(max-height:500px){', '.a{padding:8px}',
     '.b{padding:9px} /* design-ok: 理由 */', '}', '.c{gap:3px}', '}'].join('\n')
   expect(lines(checkMediaSpacing('a.css', css))).toEqual([3, 6, 3])
+})
+
+it('長い入れ子と隣接する規則でも、内側の指定の行と順序を保つ', () => {
+  const css = '@supports (display:grid) {\n' + '.part'.repeat(1500) + ' {\n.app{width:30px}\n.btn{padding:0}.btn{color:red}}}'
+  expect(lines(checkShellCss('a.css', css))).toEqual([3])
+  expect(lines(checkOverride('a.css', css))).toEqual([4, 4])
+})
+
+it('クラスが途中にあっても、カンマ区切り・修飾・独自の正規表現の診断が残る', () => {
+  const css = '.example{padding:0}\n.widget, .side-handle:hover{padding:1em}\n.btn{color:red}'
+  expect(lines(checkShellCss('a.css', css))).toEqual([2])
+  expect(lines(checkOverride('a.css', css))).toEqual([3])
+  expect(lines(checkOverride('a.css', css, /^\.example$/))).toEqual([1])
 })

@@ -25,7 +25,9 @@ button.stk-axis-label:active{background:var(--pri-soft-2)}
 .stk-dot{position:absolute;top:-5px;left:calc(50% - 4px);width:8px;height:8px;border-radius:50%;background:var(--pri)}
 .stk-axis.empty .stk-dot{background:var(--line-2)}
 /* 1 項目。開いたときに軸の側から順に現れ、ホバーで大きくなる。中の顔（.av）は大きさ --s に合わせて伸び縮みする */
-.stk-item{position:relative;display:grid;place-items:center;width:var(--s);height:var(--s);padding:0;border:0;border-radius:50%;background:none;color:inherit;animation:stkIn .4s ease-out both;outline:none}
+.stk-item{position:relative;display:grid;place-items:center;width:var(--s);height:var(--s);padding:0;border:0;border-radius:50%;background:none;color:inherit;animation:stkIn .4s ease-out backwards;outline:none}
+/* 登場後は動きを残さず、重なり順は保つ。時間差で終わるたびに配置を計算し直させない。 */
+@media (prefers-reduced-motion: no-preference){.stk-item{isolation:isolate}}
 button.stk-item{cursor:pointer}
 .stk-item > *{transition:transform var(--dur-fast) var(--ease-in-out),box-shadow var(--dur-fast)}
 .stk-item > .av{width:var(--s);height:var(--s);font-size:max(9px,calc(var(--s) * .4));box-shadow:0 0 0 1px var(--panel)} /* design-ok: 塔の顔は枠の高さに合わせて大きさが連続的に変わる（Avatar の段階の大きさではない） */
@@ -37,6 +39,7 @@ button.stk-item{cursor:pointer}
 /* 目印の項目（閲覧している本人など）。主要色の輪から光が広がって消えるパルスを繰り返す（DESIGN.md 6 章の例外） */
 .stk-item.me{z-index:3}
 .stk-item.me::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;animation:stkMe 1.8s ease-out infinite}
+.stk-item.me[data-offscreen]::after{animation-play-state:paused}
 @keyframes stkMe{
   0%{box-shadow:0 0 0 2px var(--pri),0 0 0 2px color-mix(in srgb,var(--pri) 55%,transparent)}
   70%,100%{box-shadow:0 0 0 2px var(--pri),0 0 0 calc(var(--s) * .45) transparent}

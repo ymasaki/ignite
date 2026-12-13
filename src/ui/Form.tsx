@@ -1,9 +1,12 @@
 // フォームの部品（チェック・ラジオ・スイッチ・数値・候補から選ぶ入力）。見た目は styles/components/form.css。
 // 値を受け取り、変わったら返すだけで状態を持たない。FormField の中では label を省ける。
 
-import { IconCheck, IconChevronDown, IconMinus, IconPlus } from '@tabler/icons-react'
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { usePlaced, type SelectOption } from './Controls'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
+import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
+import IconMinus from '@tabler/icons-react/dist/esm/icons/IconMinus.mjs'
+import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { selectionMark, usePlaced, type SelectOption } from './Controls'
 import { fieldProps, useField } from './Field'
 import { RollingNumber } from './Motion'
 
@@ -169,8 +172,16 @@ export function Combobox<T extends string>({ value, options, onChange, label, pl
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState<string | null>(null)
   const [active, setActive] = useState(0)
-  const cur = options.find((o) => o.value === value)
-  const shown = filterOptions(options, q ?? '')
+  const list = useRef<HTMLDivElement>(null)
+  const cur = useMemo(() => options.find((o) => o.value === value), [options, value])
+  const shown = useMemo(() => filterOptions(options, q ?? ''), [options, q])
+  // ↑↓ では入力欄の aria-activedescendant と前後の強調だけを変える。
+  useLayoutEffect(() => {
+    if (!open || !shown[active]) return
+    const item = list.current?.children[active]
+    item?.classList.add('on')
+    return () => item?.classList.remove('on')
+  }, [open, active, shown])
   usePlaced(body, open)
   // 開いたときは選択中の候補から始める
   useEffect(() => {
@@ -178,13 +189,14 @@ export function Combobox<T extends string>({ value, options, onChange, label, pl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
   useEffect(() => {
-    if (open) body.current?.querySelector(`[id="${uid}-${active}"]`)?.scrollIntoView({ block: 'nearest' })
-  }, [open, active, uid])
-  const pick = (o: SelectOption<T>) => {
+    const item = list.current?.children[active]
+    if (open && item?.getAttribute('role') === 'option') item.scrollIntoView({ block: 'nearest' })
+  }, [open, active])
+  const pick = useCallback((o: SelectOption<T>) => {
     setOpen(false)
     setQ(null)
     if (o.value !== value) onChange(o.value)
-  }
+  }, [value, onChange])
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     // 変換中のキーは欄に任せる（Safari は確定の Enter を isComposing なしの 229 で送る）
     if (e.nativeEvent.isComposing || e.keyCode === 229) return
@@ -206,26 +218,27 @@ export function Combobox<T extends string>({ value, options, onChange, label, pl
     if (q === '' && value != null) onChange(null)
     setQ(null)
   }
+  const popup = useMemo(() => open && (
+    <div ref={body} className="popover-body">
+      <div ref={list} role="listbox" id={listId} aria-label={f.label}>
+        {shown.map((o, i) => (
+          // 押してもフォーカスを欄に残す（離れた扱いで閉じないように）
+          <div key={o.value} id={`${uid}-${i}`} role="option" aria-selected={o.value === value} className="select-opt" onPointerDown={(e) => e.preventDefault()} onClick={() => pick(o)}>
+            {o.lead && <span className="sel-lead">{o.lead}</span>}
+            <span className="sel-label">{o.label}</span>
+            {selectionMark(o.value === value)}
+            {o.meta != null && <span className="sel-meta num">{o.meta}</span>}
+          </div>
+        ))}
+        {!shown.length && <div className="combo-empty">{empty}</div>}
+      </div>
+    </div>
+  ), [open, listId, f.label, shown, value, uid, pick, empty])
   return (
     <div className="popover select combo">
       <input className="field wide" type="text" role="combobox" autoComplete="off" aria-label={f.label} aria-autocomplete="list" aria-expanded={open} aria-controls={open ? listId : undefined} aria-activedescendant={open && shown[active] ? `${uid}-${active}` : undefined} placeholder={placeholder} disabled={disabled} value={q ?? cur?.label ?? ''} onChange={(e) => (setQ(e.target.value), setActive(0), setOpen(true))} onClick={() => setOpen(true)} onKeyDown={onKey} onBlur={onBlur} {...fieldProps(f)} />
       <IconChevronDown className="combo-chev" size={15} stroke={1.8} aria-hidden="true" />
-      {open && (
-        <div ref={body} className="popover-body">
-          <div role="listbox" id={listId} aria-label={f.label}>
-            {shown.map((o, i) => (
-              // 押してもフォーカスを欄に残す（離れた扱いで閉じないように）
-              <div key={o.value} id={`${uid}-${i}`} role="option" aria-selected={o.value === value} className={`select-opt${i === active ? ' on' : ''}`} onPointerDown={(e) => e.preventDefault()} onClick={() => pick(o)}>
-                {o.lead && <span className="sel-lead">{o.lead}</span>}
-                <span className="sel-label">{o.label}</span>
-                <IconCheck className="sel-check" size={15} stroke={1.8} />
-                {o.meta != null && <span className="sel-meta num">{o.meta}</span>}
-              </div>
-            ))}
-            {!shown.length && <div className="combo-empty">{empty}</div>}
-          </div>
-        </div>
-      )}
+      {popup}
     </div>
   )
 }

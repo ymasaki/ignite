@@ -21,7 +21,7 @@ export function stickyBranches(depths: number[]) {
 }
 
 /** 見出しの下端 y0 から、各階層の固定位置 top（スクロール枠の上端から）を決める。 */
-export function stickyRows(levels: Map<number, Branch[]>, tops: number[], hs: number[], y0: number, scrollTop: number) {
+export function stickyRows(levels: Map<number, Branch[]>, tops: ArrayLike<number>, hs: ArrayLike<number>, y0: number, scrollTop: number) {
   const out: { i: number; top: number }[] = []
   let y = y0
   for (let depth = 0; levels.has(depth); depth++) {

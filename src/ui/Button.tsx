@@ -2,7 +2,7 @@
 // 主ボタン（primary）は 1 画面に 1 つまで。アイコンだけのボタンは必ず label（aria-label と data-tip）を付ける。
 // 「‹ ›」「＋ −」のように記号だけで動作が明らかなボタンは tip={false} で吹き出しを出さない（aria-label は残す）。
 
-import { IconExternalLink } from '@tabler/icons-react'
+import IconExternalLink from '@tabler/icons-react/dist/esm/icons/IconExternalLink.mjs'
 import { useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { Spinner } from './Progress'
 import { ariaShortcut, KeyCaps, parseShortcut, useShortcut } from './Shortcut'

@@ -1,6 +1,6 @@
 {
   "name": "@ymasaki/ignite",
-  "version": "1.46.1",
+  "version": "1.47.0",
   "description": "Web・デスクトップのアプリで同じ見た目と使い勝手をそろえるデザインシステム",
   "type": "module",
   "license": "UNLICENSED",
@@ -77,7 +77,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",
     "@playwright/test": "^1.65.1",
-    "@tabler/icons-react": "^3.51.0",
+    "@tabler/icons-react": "^3.52.0",
     "@types/node": "26.6.11",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",

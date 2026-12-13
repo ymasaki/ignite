@@ -1,6 +1,4 @@
 import { test } from 'node:test'
-import nativeFs from 'node:fs'
-import { syncBuiltinESMExports } from 'node:module'
 import { createHash } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -331,6 +329,13 @@ test('全ファイルの順序・mode・リンク・SHA256を保ち、変更と�
       await fs.chmod(path.join(root, name), 0o640)
       expected.push([name, 0o640, hash(name)])
     }
+    for (const n of [0, 1, 65535, 65536, 65537, 3 * 65536 + 17]) {
+      const name = 'size-' + String(n).padStart(6, '0')
+      const bytes = Buffer.alloc(n, n % 251)
+      await fs.writeFile(path.join(root, name), bytes)
+      await fs.chmod(path.join(root, name), 0o640)
+      expected.push([name, 0o640, hash(bytes)])
+    }
     await fs.symlink('nested/z.txt', path.join(root, 'zz-link'))
     expected.push(['zz-link', 'link', 'nested/z.txt'])
     assert.deepEqual(await treeFiles(root, true), expected)
@@ -349,33 +354,36 @@ test('全ファイルの順序・mode・リンク・SHA256を保ち、変更と�
 
 test('ハッシュの読み取りは最大4個で、1件が失敗しても全workerの終了を待つ', async () => {
   const dir = await fs.mkdtemp(path.join(tmpdir(), 'ignite-hash-workers-'))
-  const original = nativeFs.createReadStream
+  const original = fs.open
   let active = 0, maximum = 0, failing = false
   try {
     for (let i = 0; i < 12; i++) await fs.writeFile(path.join(dir, `${String(i).padStart(2, '0')}.txt`), String(i))
-    // このテストだけストリームを制御する。本番の入口へ注入用APIは足さない。
-    nativeFs.createReadStream = file => ({
-      async *[Symbol.asyncIterator]() {
-        active++; maximum = Math.max(maximum, active)
-        try {
+    // ファイルを開いてから閉じ終えるまでを数える。短い読み取りでも全バイトが照合されるよう1回1バイトにする。
+    fs.open = async (file, flags) => {
+      const handle = await original(file, flags)
+      active++
+      maximum = Math.max(maximum, active)
+      return {
+        async read(buffer, offset, length, position) {
           if (failing && path.basename(file) === '00.txt') throw new Error('読み取りエラー')
-          await new Promise(resolve => setTimeout(resolve, 20))
-          yield await fs.readFile(file)
-        } finally { active-- }
-      },
-    })
-    syncBuiltinESMExports()
+          await new Promise(resolve => setTimeout(resolve, 5))
+          return handle.read(buffer, offset, Math.min(1, length), position)
+        },
+        async close() {
+          try { await handle.close() } finally { active-- }
+        },
+      }
+    }
     const files = await treeFiles(dir)
     assert.equal(files.length, 12)
-    assert.ok(files.every(file => typeof file[2] === 'string'))
+    files.forEach((file, i) => assert.equal(file[2], createHash('sha256').update(String(i)).digest('hex')))
     assert.ok(maximum > 1 && maximum <= 4, `最大同時数: ${maximum}`)
     assert.equal(active, 0)
     failing = true
     await assert.rejects(treeFiles(dir), /読み取りエラー/)
     assert.equal(active, 0, '他の読み取りが残っている間に失敗を返さない')
   } finally {
-    nativeFs.createReadStream = original
-    syncBuiltinESMExports()
+    fs.open = original
     await fs.rm(dir, { recursive: true, force: true })
   }
 })

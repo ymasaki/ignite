@@ -2,8 +2,11 @@
 // 大きさへの対応はこの部品が持つ（DESIGN.md 5 章）。骨組み（左メニューを畳む・詳細パネルを詰める・重ねる）は shellLayout.ts が
 // 窓の幅と寸法から決める。スマホ幅（600px 以下）では左メニューを引き出しにし、開くボタンは画面名と 1 つにまとめる（幅を空けるため）。開いた引き出しは左へ払って閉じる。
 
-import { IconChevronLeft, IconClock, IconMenu2, IconRefresh } from '@tabler/icons-react'
-import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
+import IconChevronLeft from '@tabler/icons-react/dist/esm/icons/IconChevronLeft.mjs'
+import IconClock from '@tabler/icons-react/dist/esm/icons/IconClock.mjs'
+import IconMenu2 from '@tabler/icons-react/dist/esm/icons/IconMenu2.mjs'
+import IconRefresh from '@tabler/icons-react/dist/esm/icons/IconRefresh.mjs'
+import { createContext, Fragment, useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
 
 import { shortcutsOn } from '../assist'
 import { FOCUSABLE } from './A11y'
@@ -194,7 +197,7 @@ interface ShellApi {
   /** AppShell の中か（枠の外に置く画面の型が、枠の中で見本として描かれたときに main を重ねないため） */
   inShell: boolean
 }
-const ShellContext = createContext<ShellApi>({ revealMain: () => {}, inShell: false })
+const ShellContext = /* @__PURE__ */ createContext<ShellApi>({ revealMain: () => {}, inShell: false })
 export const useShell = () => useContext(ShellContext)
 
 /**
@@ -227,7 +230,7 @@ export function AppShell({ side, foot, collapse, title, titleAfter, search, tool
   children: ReactNode
 }) {
   const [open, setOpen] = useState(false)
-  const close = () => setOpen(false)
+  const close = useCallback(() => setOpen(false), [])
   const sideRef = useRef<HTMLElement>(null)
   const scrimRef = useRef<HTMLDivElement>(null)
   const mainRef = useRef<HTMLElement>(null)
@@ -286,14 +289,15 @@ export function AppShell({ side, foot, collapse, title, titleAfter, search, tool
   }, [rail])
   // [ キーでも畳む・広げる（入力中・引き出しのときは除く）
   const collapsible = !!collapse && !drawerSide
+  const toggleFromKey = useEffectEvent(toggle)
   useEffect(() => {
     if (!collapsible) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === '[' && shortcutsOn() && !isTyping() && !e.metaKey && !e.ctrlKey && !e.altKey && !e.isComposing) toggle()
+      if (e.key === '[' && shortcutsOn() && !isTyping() && !e.metaKey && !e.ctrlKey && !e.altKey && !e.isComposing) toggleFromKey()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  })
+  }, [collapsible])
   // 引き出しの左メニュー（狭い幅）は、開いているあいだ modal のダイアログ。中の最初の項目へフォーカスを移し、Esc で閉じ、閉じたら開いたボタンへ戻す。
   // 閉じているあいだは画面の外にずらしているだけなので、inert で Tab と読み上げから外す（下の aside）
   const drawerOpen = drawerSide && open
@@ -434,16 +438,16 @@ export function AppShell({ side, foot, collapse, title, titleAfter, search, tool
     const slot = content?.querySelector<HTMLElement>(':scope > .pslot')
     const panelEl = slot?.querySelector<HTMLElement>(':scope > .panel')
     let drawn = Infinity
-    if (content && slot && panelEl && content.clientWidth > 0) {
+    const width = content?.clientWidth ?? 0
+    if (content && slot && panelEl && width > 0) {
       const cs = getComputedStyle(content)
-      const innerW = content.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+      const innerW = width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
       const gapW = slot.getBoundingClientRect().width - panelEl.getBoundingClientRect().width
       drawn = innerW - gapW - sizes.mainMin
     }
     return { min, max: Math.max(min, Math.floor(Math.min(maxPanelW, drawn))) }
   }
-  const setWidth = (w: number) => {
-    const { min, max } = widthRange()
+  const setWidth = (w: number, { min, max } = widthRange()) => {
     const next = Math.round(Math.min(max, Math.max(min, w)))
     if (!controlled) setInnerWidth(next)
     resizeObj?.onChange?.(next)
@@ -493,12 +497,15 @@ export function AppShell({ side, foot, collapse, title, titleAfter, search, tool
   useEffect(() => () => stopResize.current?.(), [])
   const onHandleKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const step = e.shiftKey ? 64 : 16
-    const { min, max } = widthRange()
-    const next = { ArrowLeft: layout.panelW + step, ArrowRight: layout.panelW - step, Home: min, End: max }[e.key]
+    const range = widthRange()
+    const next = { ArrowLeft: layout.panelW + step, ArrowRight: layout.panelW - step, Home: range.min, End: range.max }[e.key]
     if (next === undefined) return
     e.preventDefault()
-    setWidth(next)
+    setWidth(next, range)
   }
+  // 右パネルの幅だけが変わる間、左メニューを毎回作り直さない。
+  const railSettled = rail && settled
+  const menu = useMemo(() => side(close, { collapsed: rail, settled: railSettled, collapsible }), [side, close, rail, railSettled, collapsible])
   const shellApi: ShellApi = { revealMain: () => !inline && (pinned ? setExpanded(false) : panel?.open && panel.peek && setMinimized(true)), inShell: true }
   return (
     <ShellContext.Provider value={shellApi}>
@@ -506,7 +513,7 @@ export function AppShell({ side, foot, collapse, title, titleAfter, search, tool
         {/* Tab を押したときだけ出る。左メニュー（お気に入りが多いと長い）を毎回越えずに本体へ（WCAG 2.4.1） */}
         <button type="button" className="skip-link" onClick={skip}>本文へ移る</button>
         <aside ref={sideRef} className={`side ${open ? 'open' : ''}`} aria-label="メニュー" inert={drawerSide && !open} {...(drawerOpen ? { role: 'dialog', 'aria-modal': true } : {})}>
-          {side(close, { collapsed: rail, settled: rail && settled, collapsible })}
+          {menu}
           {/* 一番下の欄（集計日など）。畳んだアイコンの列では文字が入らないので出さない（shell.css の .shell-foot） */}
           {foot && <div className="side-foot shell-foot">{foot}</div>}
         </aside>

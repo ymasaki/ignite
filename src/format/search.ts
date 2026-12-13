@@ -30,6 +30,7 @@ const SMALL_Y: Record<string, string> = { ゃ: 'ya', ゅ: 'yu', ょ: 'yo' }
 /** ひらがな（カタカナはひらがなにしてから）をローマ字にする。かな以外の文字は捨てる */
 export function kanaToRomaji(s: string): string {
   let out = ''
+  let last = ''
   let tsu = false
   for (let i = 0; i < s.length; i++) {
     const c = s[i]
@@ -38,16 +39,18 @@ export function kanaToRomaji(s: string): string {
       continue
     }
     let r = KANA[c]
-    if (c === 'ー') r = out.slice(-1).match(/[aiueo]/) ? out.slice(-1) : ''
+    if (c === 'ー') r = last === 'n' ? '' : last.slice(-1)
     else if (!r) continue
     // きゃ・しゃ・ちゃ … は子音 + ya/yu/yo（しゃ = sya、じゃ = zya）
-    const y = SMALL_Y[s[i + 1]]
-    if (y && r.length === 2 && r.endsWith('i')) {
+    const y = r.length === 2 && r[1] === 'i' && SMALL_Y[s[i + 1]]
+    if (y) {
       r = r[0] + y
       i++
     }
     if (tsu && r) r = r[0].replace(/[aiueon]/, '') + r
     tsu = false
+    // 長音符は直前の音の母音を伸ばす。連結中の文字列全体を参照しない。
+    last = r
     out += r
   }
   return out
@@ -58,14 +61,19 @@ export function kanaToRomaji(s: string): string {
  * 入力途中の末尾（sh・ch・ts・j）も途中まで当たるようにそろえる
  */
 export function canonRomaji(s: string): string {
-  return s
+  return foldReading(s
     .replace(/['’-]/g, '')
     .replace(/shi/g, 'si').replace(/sh/g, 'sy')
     .replace(/chi/g, 'ti').replace(/ch/g, 'ty')
     .replace(/tsu/g, 'tu').replace(/ts$/, 't')
     .replace(/ji/g, 'zi').replace(/j(?=[aueo])/g, 'zy').replace(/j$/, 'z')
     .replace(/fu/g, 'hu')
-    .replace(/d(?=[iu])/g, 'z')
+    .replace(/d(?=[iu])/g, 'z'))
+}
+
+// KANA は訓令式相当の音だけを作るため、入力固有のヘボン式などの置き換えは不要。
+function foldReading(s: string) {
+  return s
     .replace(/m(?=[bmp])/g, 'n')
     .replace(/nn/g, 'n')
     .replace(/o[uoh](?![aiueoy])/g, 'o')
@@ -93,12 +101,20 @@ export function queryTerms(q: string): SearchTerm[] {
 
 /** 検索の対象を比べる形にする。text は名前・補足など、reading はよみ（かな。ローマ字でも引けるようにする） */
 export function searchKey(text: string, reading = ''): string {
-  const k = normText(reading)
-  return `${normText(text + ' ' + k)}|${canonRomaji(kanaToRomaji(k))}`
+  if (reading === '') return `${normText(text)}|`
+  const k = /^[ぁ-ゖー]+$/.test(reading) ? reading : normText(reading)
+  return `${normText(text + ' ' + k)}|${foldReading(kanaToRomaji(k))}`
 }
 
 /** 区切ったすべてのかたまりが含まれるか */
 export const matchTerms = (key: string, terms: SearchTerm[]) => terms.every((t) => key.includes(t.raw) || (!!t.alt && key.includes(t.alt)))
 
 /** 最初のかたまりで始まるか（候補の並べ替えに使う） */
-export const startsWithTerm = (key: string, t: SearchTerm | undefined) => !!t && (key.startsWith(t.raw) || (!!t.alt && !!key.split('|')[1]?.startsWith(t.alt)))
+export function startsWithTerm(key: string, t: SearchTerm | undefined): boolean {
+  if (!t) return false
+  if (key.startsWith(t.raw)) return true
+  // よみは最初の区切りの直後。候補ごとにキーを分割しない。
+  if (!t.alt || t.alt.includes('|')) return false
+  const sep = key.indexOf('|')
+  return sep >= 0 && key.startsWith(t.alt, sep + 1)
+}

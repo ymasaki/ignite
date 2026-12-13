@@ -1,7 +1,8 @@
 // マーカー色（利用者が選んで塗るハイライト）の選択。見た目は styles/components/controls.css の .marks と、塗る側の [data-mark]。
 // 色は --mark-1〜5（DESIGN.md 2 章の例外。色だけで伝えないよう、ボタンの名前に色の名前を入れる）
 
-import { IconBan, IconCheck } from '@tabler/icons-react'
+import IconBan from '@tabler/icons-react/dist/esm/icons/IconBan.mjs'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
 
 /** マーカー色の名前（--mark-1〜5 の順） */
 export const MARK_NAMES = ['黄', '緑', '青', '紫', '桃'] as const

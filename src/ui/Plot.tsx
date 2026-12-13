@@ -3,11 +3,11 @@
 
 import { ChartTooltip, chartTip } from './ChartTooltip'
 
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
 import { reducedMotion, RollingText } from './Motion'
 
-import { SrTable, seriesSummary, seriesExtent } from './Chart'
+import { PlotFrame, SrTable, seriesSummary, seriesExtent, useWidth } from './Chart'
 
 // ---- 共通 ----
 
@@ -23,7 +23,7 @@ const springOut = (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2
 export function useTween(target: number[]): number[] {
   const [shown, setShown] = useState(target)
   const from = useRef(target)
-  const key = target.join(',')
+  const key = useMemo(() => target.join(','), [target])
   useLayoutEffect(() => {
     const start = from.current
     if (start.length !== target.length || start.every((v, i) => v === target[i]) || reducedMotion()) {
@@ -48,21 +48,9 @@ export function useTween(target: number[]): number[] {
   return shown.length === target.length ? shown : target
 }
 
-/** 枠の実際の幅（決まった幅で描いて拡大すると、目盛りの文字まで大きくなるため） */
-function useWidth(init = 640) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [w, setW] = useState(init)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    // 画面に出る前に実際の幅で描き直す（大きさの通知を待つと、仮の幅で一度描かれてから描き直しになる）
-    const fit = () => setW(Math.max(200, el.clientWidth))
-    fit()
-    const ro = new ResizeObserver(fit)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-  return [ref, w] as const
+/** 補間中は図だけを描き直し、操作領域・凡例・読み上げ表は入力が変わるまで保つ */
+function Tween({ values, children }: { values: number[]; children: (values: number[]) => ReactNode }) {
+  return children(useTween(values))
 }
 
 /** 小数のずれ（0.1 + 0.2 など）を消した数 */
@@ -166,7 +154,6 @@ export interface ColumnSeries {
 export function ColumnChart({ labels, series, line, unit = '', lineUnit = '', histogram = false, current, height = 200, legend }: {
   labels: string[]; series: ColumnSeries[]; line?: ColumnSeries; unit?: string; lineUnit?: string; histogram?: boolean; current?: number; height?: number; legend?: boolean
 }) {
-  const [ref, W] = useWidth()
   const ss = series.slice(0, line ? 2 : 3)
   const n = Math.max(1, labels.length)
   const barsExtent = seriesExtent(ss)
@@ -177,38 +164,61 @@ export function ColumnChart({ labels, series, line, unit = '', lineUnit = '', hi
   const rTicks = !line ? [] : right.min < 0 ? axisTicks(right.min, Math.max(0, right.max)) : ticks.map((_, i) => clean(i * rStep))
   const H = height, L = 40, R = line ? 44 : 12, T = 10, B = 20
   // 値が変わったら、棒の高さ・線の点・目盛りの範囲を前の値から動かす（欠けた値は 0 として動かし、描かない）
-  const flat = [...ss.flatMap((s) => labels.map((_, i) => s.values[i] ?? 0)), ...(line ? labels.map((_, i) => line.values[i] ?? 0) : []), ticks[0], ticks.at(-1)!, rTicks[0] ?? 0, rTicks.at(-1) ?? 0]
-  const tw = useTween(flat)
-  const at = (k: number, i: number) => tw[k * n + i]
-  const [lo, hi, rlo, rhi] = tw.slice(-4)
-  const band = (W - L - R) / n
-  const y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B)
-  const ry = (v: number) => T + (1 - (v - rlo) / (rhi - rlo)) * (H - T - B)
-  const cx = (i: number) => L + band * (i + 0.5)
-  const groupW = histogram ? band - 1 : Math.min(band * 0.64, 40 * ss.length)
-  const barW = histogram ? groupW : (groupW - 2 * (ss.length - 1)) / ss.length
-  const linePts = line ? line.values.map((v, i) => [i, v == null ? null : at(ss.length, i)] as const).filter((p): p is readonly [number, number] => p[1] != null) : []
+  const plotted = line ? [...ss, line] : ss
+  const flat = new Array<number>(plotted.length * labels.length)
+  // 補間用の数値と、読み上げ表と吹き出しで共有する文字列を1回で作る。
+  const names = plotted.map(s => s.label)
+  const rows = labels.map((label, i) => {
+    const row = [label]
+    for (let k = 0; k < plotted.length; k++) {
+      const value = plotted[k].values[i]
+      flat[k * labels.length + i] = value ?? 0
+      row.push(valueText(value, k === ss.length ? lineUnit : unit))
+    }
+    return row
+  })
+  flat.push(ticks[0], ticks.at(-1)!, rTicks[0] ?? 0, rTicks.at(-1) ?? 0)
   const showLegend = legend ?? (ss.length > 1 || !!line)
   // 折れ線を重ねるときは、棒を薄い段（--chart-3 から）にして線を見せる
   const tone = line ? 3 : 1
+  const summary = columnSummary(labels, ss, line, unit, lineUnit)
+  const hits = rows.map((row, i) => {
+    let tip = row[0]
+    for (let k = 0; k < names.length; k++) tip += '　' + (ss.length > 1 || line ? names[k] + ' ' : '') + row[k + 1]
+    return <span key={i} {...chartTip(tip)} />
+  })
+  const draw = (W: number) => {
+    const band = (W - L - R) / n
+    const cx = (i: number) => L + band * (i + 0.5)
+    const groupW = histogram ? band - 1 : Math.min(band * 0.64, 40 * ss.length)
+    const barW = histogram ? groupW : (groupW - 2 * (ss.length - 1)) / ss.length
+    const xLabels = <XLabels labels={labels} cx={cx} y={H - 4} W={W} current={current} />
+    const frame = (tw: number[]) => {
+      const at = (k: number, i: number) => tw[k * n + i]
+      const [lo, hi, rlo, rhi] = tw.slice(-4)
+      const y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B)
+      const ry = (v: number) => T + (1 - (v - rlo) / (rhi - rlo)) * (H - T - B)
+      const linePts = line ? line.values.map((v, i) => [i, v == null ? null : at(ss.length, i)] as const).filter((p): p is readonly [number, number] => p[1] != null) : []
+      return (
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary}>
+          <YGrid ticks={ticks} y={y} L={L} R={R} W={W} />
+          {line && rTicks.map((v) => <text key={v} className="line-ax" x={W - R + 6} y={ry(v) + 4}>{tick(v)}</text>)}
+          {xLabels}
+          {ss.map((s, k) => s.values.map((v, i) => v == null || v === 0 ? null : (
+            <path key={`${k}-${i}`} className={`plot-bar chart-f${k + tone}`} d={barPath(cx(i) - groupW / 2 + k * (barW + 2), barW, y(0), y(at(k, i)), histogram ? 2 : 6)} />
+          )))}
+          {linePts.length > 1 && <path className="line-p" d={linePts.map(([i, v], k) => `${k ? 'L' : 'M'}${cx(i).toFixed(1)} ${ry(v).toFixed(1)}`).join('')} />}
+          {linePts.map(([i, v]) => <circle key={i} className="line-dot" cx={cx(i)} cy={ry(v)} r={4} />)}
+        </svg>
+      )
+    }
+    return <Tween values={flat}>{frame}</Tween>
+  }
   return (
-    <ChartTooltip>
-    <div className="plot" ref={ref}>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={columnSummary(labels, ss, line, unit, lineUnit)}>
-        <YGrid ticks={ticks} y={y} L={L} R={R} W={W} />
-        {line && rTicks.map((v) => <text key={v} className="line-ax" x={W - R + 6} y={ry(v) + 4}>{tick(v)}</text>)}
-        <XLabels labels={labels} cx={cx} y={H - 4} W={W} current={current} />
-        {ss.map((s, k) => s.values.map((v, i) => v == null || v === 0 ? null : (
-          <path key={`${k}-${i}`} className={`plot-bar chart-f${k + tone}`} d={barPath(cx(i) - groupW / 2 + k * (barW + 2), barW, y(0), y(at(k, i)), histogram ? 2 : 6)} />
-        )))}
-        {linePts.length > 1 && <path className="line-p" d={linePts.map(([i, v], k) => `${k ? 'L' : 'M'}${cx(i).toFixed(1)} ${ry(v).toFixed(1)}`).join('')} />}
-        {linePts.map(([i, v]) => <circle key={i} className="line-dot" cx={cx(i)} cy={ry(v)} r={4} />)}
-      </svg>
-      <Hits box={{ left: L, top: T, width: W - L - R, height: H - T - B }} tips={labels.map((l, i) => [l, ...ss.map((s) => `${ss.length > 1 || line ? `${s.label} ` : ''}${valueText(s.values[i], unit)}`), ...(line ? [`${line.label} ${valueText(line.values[i], lineUnit)}`] : [])].join('　'))} />
+    <PlotFrame kind="plot" left={L} right={R} top={T} height={H - T - B} draw={draw} hits={hits}>
       {showLegend && <Legend items={[...ss.map((s, k) => ({ label: s.label, tone: `chart-c${k + tone}` })), ...(line ? [{ label: line.label, tone: '', kind: 'line' as const }] : [])]} />}
-      <SrTable head={['項目', ...ss.map((s) => s.label), ...(line ? [line.label] : [])]} rows={labels.map((l, i) => [l, ...ss.map((s) => valueText(s.values[i], unit)), ...(line ? [valueText(line.values[i], lineUnit)] : [])])} />
-    </div>
-    </ChartTooltip>
+      <SrTable head={['項目', ...names]} rows={rows} />
+    </PlotFrame>
   )
 }
 
@@ -383,15 +393,39 @@ export function ScatterChart({ points, xLabel, yLabel, sizeLabel = '大きさ', 
   const r = (p: ScatterPoint) => (bubble ? 3 + 17 * Math.sqrt(Math.max(0, p.size ?? 0) / maxSize) : 5)
   const tip = (p: ScatterPoint) => [p.label, `${xLabel} ${clean(p.x)}${xUnit}`, `${yLabel} ${clean(p.y)}${yUnit}`, ...(bubble ? [`${sizeLabel} ${valueText(p.size, sizeUnit)}`] : [])].filter(Boolean).join('　')
   // 大きい点を先に描き、小さい点が隠れないようにする
-  const order = points.map((p, i) => ({ p, i })).sort((a, b) => r(b.p) - r(a.p))
-  // 点の上でなくても、点の縁から NEAR px 以内なら一番近い点の値を出す（小さな点に正確に載せなくてよい）
+  const order = points.map((p, i) => ({ p, i, radius: r(p) }))
+  if (bubble) order.sort((a, b) => b.radius - a.radius)
+  // 画面上の位置を保存するとスクロールや拡大でずれる。描画に使った図内の座標と半径だけを描画順に持つ。
+  const positions = new Float64Array(points.length * 3)
+  const dots = order.map(({ p, i, radius }, k) => {
+    const left = x(p.x), top = y(p.y)
+    positions[3 * k] = left
+    positions[3 * k + 1] = top
+    positions[3 * k + 2] = radius
+    return <i key={i} className={`xy-pt${p.muted ? ' muted' : ''}${bubble ? ' bubble' : ''}`} style={{ left, top, '--d': `${radius * 2}px` } as CSSProperties} {...chartTip(tip(p))} />
+  })
+  // 点の縁から SCATTER_NEAR px 以内で一番近い点。等倍では座標の丸め誤差を見込んでも届かない点を除く。
+  // 候補の比較には実寸を使う。拡大・回転などで軸が変わった場合も、以前と同じ距離と同点の扱いを保つ。
   const nearest = (cx: number, cy: number) => {
+    const layer = ref.current?.querySelector('.xy-pts')
+    if (!layer) return null
+    const pts = layer.children
+    const n = pts.length
+    const m = ref.current?.querySelector('svg')?.getScreenCTM?.()
+    // getScreenCTM が返す SVGMatrix には is2D がない場合がある。2次元の成分でも等倍・平行移動を確認する。
+    const unit = m && m.is2D !== false && m.a === 1 && m.d === 1 && !m.b && !m.c && positions.length === n * 3
+    const box = unit ? layer.getBoundingClientRect() : null
     let best: HTMLElement | null = null, bestD = SCATTER_NEAR
-    ref.current?.querySelectorAll<HTMLElement>('.xy-pt').forEach((el) => {
+    for (let i = 0; i < n; i++) {
+      if (box && box.height === H) {
+        const limit = bestD + positions[i * 3 + 2] + 1
+        if (Math.abs(cx - box.left - positions[i * 3]) > limit || Math.abs(cy - box.top - positions[i * 3 + 1]) > limit) continue
+      }
+      const el = pts[i] as HTMLElement
       const b = el.getBoundingClientRect()
       const d = Math.hypot(cx - (b.left + b.width / 2), cy - (b.top + b.height / 2)) - b.width / 2
       if (d <= bestD) { best = el; bestD = d }
-    })
+    }
     return best
   }
   return (
@@ -403,9 +437,7 @@ export function ScatterChart({ points, xLabel, yLabel, sizeLabel = '大きさ', 
         <text className="line-ax plot-axis-t" x={L - 6} y={11} textAnchor="start">{yLabel}{yUnit && `（${yUnit}）`}</text>
         <text className="line-ax plot-axis-t" x={W - R} y={H - 3} textAnchor="end">{xLabel}{xUnit && `（${xUnit}）`}</text>
       </svg>
-      <div className="xy-pts">
-        {order.map(({ p, i }) => <i key={i} className={`xy-pt${p.muted ? ' muted' : ''}${bubble ? ' bubble' : ''}`} style={{ left: x(p.x), top: y(p.y), '--d': `${r(p) * 2}px` } as CSSProperties} {...chartTip(tip(p))} />)}
-      </div>
+      <div className="xy-pts">{dots}</div>
       <SrTable head={['名前', xLabel, yLabel, ...(bubble ? [sizeLabel] : [])]} rows={points.map((p, i) => [p.label ?? String(i + 1), `${clean(p.x)}${xUnit}`, `${clean(p.y)}${yUnit}`, ...(bubble ? [valueText(p.size, sizeUnit)] : [])])} />
     </div>
     </ChartTooltip>

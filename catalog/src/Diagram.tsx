@@ -1,4 +1,6 @@
-import { IconFolder, IconLayoutGrid, IconListDetails } from '@tabler/icons-react'
+import IconFolder from '@tabler/icons-react/dist/esm/icons/IconFolder.mjs'
+import IconLayoutGrid from '@tabler/icons-react/dist/esm/icons/IconLayoutGrid.mjs'
+import IconListDetails from '@tabler/icons-react/dist/esm/icons/IconListDetails.mjs'
 import { Avatar, Button, Canvas, IconBox, TreeCard, TreeChart, TreePill, type CanvasApi, type TreeItem } from '@ymasaki/ignite'
 import { useRef, useState } from 'react'
 import { Case, Cases, Spec } from './kit'

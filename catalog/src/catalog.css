@@ -115,21 +115,25 @@
 .cat-logo{--flame-b:oklch(from var(--pri) calc(l + .1) c calc(h + 40));--flame-c:oklch(from var(--pri) .92 .14 calc(h + 70))}
 .cat-logo .brand-mark{overflow:visible}
 .cat-logo-s0{stop-color:var(--pri)}.cat-logo-s1{stop-color:var(--flame-b)}.cat-logo-s2{stop-color:var(--flame-c)}
-.cat-logo-fx{display:none}
-.cat-logo-heat{transform-box:view-box;transform-origin:0 0}
-.cat-logo-ember{fill:var(--flame-b);opacity:0;transform-box:fill-box;transform-origin:center}
+.cat-logo-frame{position:relative;flex:none}
+.cat-logo-fx{display:none;position:absolute;top:0;left:0;width:64px;height:64px;transform-origin:0 0;pointer-events:none}
+.cat-logo-heat{display:block;overflow:visible;transform-origin:0 0}
+.cat-logo-ember{position:absolute;fill:var(--flame-b);opacity:0;transform-box:fill-box;transform-origin:center}
 .cat-hero-name[data-text]{position:relative}
 @media (prefers-reduced-motion:no-preference){
-  :root:not([data-motion="reduce"]) .cat-logo-fx{display:inline}
+  :root:not([data-motion="reduce"]) .cat-logo-fx{display:block}
   :root:not([data-motion="reduce"]) .cat-logo-heat{animation:cat-logo-heat 1.5s ease-in-out infinite alternate}
-  :root:not([data-motion="reduce"]) .cat-logo-ember:nth-child(1){animation:cat-logo-ember-r 1.8s ease-out infinite}
-  :root:not([data-motion="reduce"]) .cat-logo-ember:nth-child(2){animation:cat-logo-ember-l 2.3s ease-out .6s infinite}
-  :root:not([data-motion="reduce"]) .cat-logo-ember:nth-child(3){animation:cat-logo-ember-r 2.1s ease-out 1.2s infinite}
+  :root:not([data-motion="reduce"]) .cat-logo-ember:nth-child(1){left:38px;top:10px;animation:cat-logo-ember-r 1.8s ease-out infinite}
+  :root:not([data-motion="reduce"]) .cat-logo-ember:nth-child(2){left:29px;top:6px;animation:cat-logo-ember-l 2.3s ease-out .6s infinite}
+  :root:not([data-motion="reduce"]) .cat-logo-ember:nth-child(3){left:44px;top:20px;animation:cat-logo-ember-r 2.1s ease-out 1.2s infinite}
   /* 文字の光は写しの上に通す。写しは光の帯の外を透明にし、本物の文字（--ink）をそのまま見せる */
   :root:not([data-motion="reduce"]) .cat-hero-name[data-text]::after{content:attr(data-text);position:absolute;inset:0;pointer-events:none;color:transparent;
     background:linear-gradient(90deg,transparent 40%,var(--pri) 46%,var(--flame-c) 50%,var(--pri) 54%,transparent 60%) 100% 0/250% 100% no-repeat;
     -webkit-background-clip:text;background-clip:text;animation:cat-logo-shine 4s var(--ease-in-out) 1s infinite}
 }
+/* 冒頭が画面の外に出たら、背景とロゴの動きをその位置で休止する。 */
+:root .cat-hero[data-offscreen] :is(.cat-logo-heat,.cat-logo-ember,.cat-fx>span),
+:root .cat-hero[data-offscreen] .cat-hero-name::after{animation-play-state:paused}
 /* 熱の面を上へ伸ばして、先端の黄を炎の外へ押し出す（根元 y=64 → 44・先端 y=0 → -40） */
 @keyframes cat-logo-heat{to{transform:translate(0,-40px) scale(1,1.3125)}}
 @keyframes cat-logo-ember-r{0%{opacity:0;transform:none}15%{opacity:.9}100%{opacity:0;transform:translate(6px,-26px) scale(.3)}}
@@ -251,7 +255,7 @@
 .cat-reading{margin-left:8px;font-size:var(--fs-12);font-weight:400;color:var(--ink-3)}
 .cat-search{width:280px;max-width:100%}
 @media (max-width:860px){.cat-search{width:100%}}
-@container (max-width:480px){.cat-hero-t{font-size:var(--fs-24)}.cat-hero-brand .brand-mark{width:48px;height:48px}}
+@container (max-width:480px){.cat-hero-t{font-size:var(--fs-24)}.cat-hero-brand .brand-mark{width:48px;height:48px}.cat-logo-fx{transform:scale(.75)}}
 .cat-face{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 24px;min-width:0}
 .cat-face-l{flex:0 0 120px;font-size:var(--fs-12);color:var(--ink-3)}
 .cat-face-v{font-size:var(--fs-24);font-weight:700}

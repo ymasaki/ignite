@@ -1,7 +1,10 @@
 // 移動と開閉の部品（ページ送り・操作のメニュー・開閉の並び）。見た目は styles/components/navigation.css。
 
-import { IconChevronDown, IconChevronLeft, IconChevronRight, IconDots } from '@tabler/icons-react'
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
+import IconChevronLeft from '@tabler/icons-react/dist/esm/icons/IconChevronLeft.mjs'
+import IconChevronRight from '@tabler/icons-react/dist/esm/icons/IconChevronRight.mjs'
+import IconDots from '@tabler/icons-react/dist/esm/icons/IconDots.mjs'
+import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Button, IconButton } from './Button'
 import { Popover, useThumb } from './Controls'
 import { Collapse } from './Motion'
@@ -48,11 +51,15 @@ export interface MenuItem {
   onSelect: () => void
 }
 
+// 取り付け時だけ有効な先頭の項目へ。描き直しのたびにフォーカスを戻したり、閉じた一覧を保持したりしない。
+function focusFirstItem(el: HTMLDivElement | null) {
+  el?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus()
+}
+
 /** ボタンから開く操作の一覧（値を選ぶなら Select）。icon だけを渡すとアイコンのボタンになる。↑↓・Home・End で移り、Enter で実行、Esc で閉じる */
 export function Menu({ label, items, icon, iconOnly = false }: { label: string; items: MenuItem[]; icon?: ReactNode; iconOnly?: boolean }) {
-  const list = useRef<HTMLDivElement>(null)
-  const onKey = (e: KeyboardEvent) => {
-    const all = [...(list.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') || [])]
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const all = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')]
     const i = all.indexOf(document.activeElement as HTMLButtonElement)
     const to = e.key === 'ArrowDown' ? (i + 1) % all.length : e.key === 'ArrowUp' ? (i - 1 + all.length) % all.length : e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : null
     if (to === null) return
@@ -71,12 +78,7 @@ export function Menu({ label, items, icon, iconOnly = false }: { label: string; 
         <div
           role="menu"
           aria-label={label}
-          ref={(el) => {
-            // 開いた最初の 1 回だけ、先頭の項目へ（描き直しの null では覚えを消さない。消すと今いる項目から先頭へ戻ってしまう）
-            if (!el) return
-            if (list.current !== el) el.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus()
-            list.current = el
-          }}
+          ref={focusFirstItem}
           onKeyDown={onKey}
         >
           {items.map((it) => (
@@ -116,13 +118,18 @@ export interface AccordionItem {
 
 /** 見出しを押して開閉するまとまりの並び。既定は 1 つだけ開き、multiple で同時に開ける。見出しの段は level（既定 h3） */
 export function Accordion({ items, multiple = false, defaultOpen = [], level = 3 }: { items: AccordionItem[]; multiple?: boolean; defaultOpen?: string[]; level?: 2 | 3 | 4 }) {
-  const [open, setOpen] = useState(defaultOpen)
+  const [open, setOpen] = useState(() => new Set(defaultOpen))
   const H = `h${level}` as 'h3'
-  const toggle = (key: string) => setOpen((o) => (o.includes(key) ? o.filter((k) => k !== key) : multiple ? [...o, key] : [key]))
+  const toggle = (key: string) => setOpen((current) => {
+    if (!multiple && !current.has(key)) return new Set([key])
+    const next = new Set(current)
+    if (!next.delete(key)) next.add(key)
+    return next
+  })
   return (
     <div className="accordion">
       {items.map((it) => {
-        const on = open.includes(it.key)
+        const on = open.has(it.key)
         return (
           <div key={it.key} className="ac-item">
             <H className="ac-h">

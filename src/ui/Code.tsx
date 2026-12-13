@@ -1,7 +1,8 @@
 // コードの表示（文中の Code、複数行の CodeBlock）。見た目は styles/components/code.css。
 
-import { IconCheck, IconCopy } from '@tabler/icons-react'
-import { useEffect, useRef, type ReactNode } from 'react'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
+import IconCopy from '@tabler/icons-react/dist/esm/icons/IconCopy.mjs'
+import { memo, useEffect, useRef, type ReactNode } from 'react'
 
 import { useScrollFocus } from './A11y'
 import { IconButton } from './Button'
@@ -34,15 +35,26 @@ export function CodeBlock({ code, language = 'plain', title, label, lineNumbers 
         <IconButton label={copied ? 'コピーしました' : `${name}をコピー`} onClick={copy}>{copied ? <IconCheck size={16} stroke={1.8} /> : <IconCopy size={16} stroke={1.8} />}</IconButton>
       </figcaption>
       <div className="cb-b" ref={body}>
-        <pre><code>
-          {codeLines(code, language).map((line, i) => (
-            <span className="cb-ln" key={i}>
-              {line.map((t, j) => <span key={j} className={[t.kind && `t-${t.kind}`, t.wide && 'cb-w'].filter(Boolean).join(' ') || undefined}>{t.text}</span>)}
-              {'\n'}
-            </span>
-          ))}
-        </code></pre>
+        <CodeBody code={code} language={language} />
       </div>
     </figure>
   )
 }
+
+// コピーの表示や見出しだけの変更では、長い本文を解析・描画し直さない。
+const CodeBody = /* @__PURE__ */ memo(function CodeBody({ code, language }: { code: string; language: CodeLanguage }) {
+  return (
+    <pre><code>
+      {codeLines(code, language).map((line, i) => (
+        <span className="cb-ln" key={i}>
+          {line.map((t, j) => {
+            if (!t.kind && !t.wide) return t.text
+            const color = t.kind ? `t-${t.kind}` : ''
+            return <span key={j} className={t.wide ? (color ? color + ' cb-w' : 'cb-w') : color}>{t.text}</span>
+          })}
+          {'\n'}
+        </span>
+      ))}
+    </code></pre>
+  )
+})

@@ -1,6 +1,10 @@
 // 切り替え・タブ・ポップオーバー・引き出し。見た目は styles/components/controls.css。
 
-import { IconCheck, IconChevronDown, IconChevronUp, IconSearch, IconX } from '@tabler/icons-react'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
+import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
+import IconChevronUp from '@tabler/icons-react/dist/esm/icons/IconChevronUp.mjs'
+import IconSearch from '@tabler/icons-react/dist/esm/icons/IconSearch.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { shortcutsOn } from '../assist'
 import { useField, useLabelClick } from './Field'
@@ -163,6 +167,15 @@ export function useFocusShortcut(ref: { current: HTMLInputElement | null }, enab
 /** Select の選択肢。lead は先頭の絵（アイコン・ロゴ）、meta は右端の補足（人数など） */
 export type SelectOption<T extends string> = { value: T; label: string; lead?: ReactNode; meta?: ReactNode }
 
+// 選ばれていない候補にはチェックと同じ幅の空きを残し、見えない SVG を候補の数だけ作らない。
+const checkSpace = <span className="sel-check" aria-hidden="true" />
+export const selectionMark = (selected: boolean) => selected ? <IconCheck className="sel-check" size={15} stroke={1.8} /> : checkSpace
+
+// 取り付け時だけ選択中の項目へ移る。閉じた一覧を持たず、親の描き直しでも現在の項目に留まる。
+function focusSelected(el: HTMLDivElement | null) {
+  el?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus()
+}
+
 /**
  * 1 つを選ぶプルダウン（表示の範囲・対象月・並び順）。ボタンを押すと選択肢の一覧が開き、選んだものにチェックが付く。
  * ブラウザ標準の <select> は使わない（見た目がそろわないため）。size="lg" はヘッダーに置く大きさ。
@@ -173,7 +186,6 @@ export function Select<T extends string>({ value, options, onChange, label: labe
   const f = useField(labelProp)
   const label = f.label ?? ''
   const cur = options.find((o) => o.value === value) || options[0]
-  const listRef = useRef<HTMLDivElement>(null)
   const btnRef = useRef<HTMLButtonElement>(null)
   // FormField の見出しを押したらボタンへ移って開く（label を for で結ばないので、ネイティブの動きの代わり）
   useLabelClick(f.id, btnRef, disabled)
@@ -228,13 +240,19 @@ export function Select<T extends string>({ value, options, onChange, label: labe
     return () => (b.removeEventListener('transitionend', done), b.classList.remove('resizing'))
   }, [value, cur?.label])
   // 開いたら選択中の選択肢にフォーカスを置き、↑↓（Home・End で端）で移る。Enter・Space で選ぶ、Esc で閉じる（どちらもボタンへ戻る）
-  const onKey = (e: ReactKeyboardEvent) => {
-    const items = [...(listRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') || [])]
-    const i = items.indexOf(document.activeElement as HTMLButtonElement)
-    const to = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : null
-    if (to === null) return
+  const onKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const list = e.currentTarget
+    const active = document.activeElement?.parentElement === list ? document.activeElement : null
+    let to: Element | null
+    switch (e.key) {
+      case 'ArrowDown': to = active?.nextElementSibling ?? active ?? list.firstElementChild; break
+      case 'ArrowUp': to = active?.previousElementSibling ?? list.firstElementChild; break
+      case 'Home': to = list.firstElementChild; break
+      case 'End': to = list.lastElementChild; break
+      default: return
+    }
     e.preventDefault()
-    items[Math.max(0, Math.min(items.length - 1, to))]?.focus()
+    if (to instanceof HTMLElement) to.focus()
   }
   return (
     <Popover
@@ -260,12 +278,7 @@ export function Select<T extends string>({ value, options, onChange, label: labe
         <div
           role="listbox"
           aria-label={label}
-          ref={(el) => {
-            // 開いた最初の 1 回だけ選択中の選択肢へ（開いているあいだに描き直されても、今いる選択肢から動かさない）
-            if (!el) return
-            if (listRef.current !== el) el.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus()
-            listRef.current = el
-          }}
+          ref={focusSelected}
           onKeyDown={onKey}
         >
           {options.map((o) => (
@@ -276,7 +289,7 @@ export function Select<T extends string>({ value, options, onChange, label: labe
                 </span>
               )}
               <span className="sel-label">{o.label}</span>
-              <IconCheck className="sel-check" size={15} stroke={1.8} />
+              {selectionMark(o.value === value)}
               {o.meta != null && <span className="sel-meta num">{o.meta}</span>}
             </button>
           ))}

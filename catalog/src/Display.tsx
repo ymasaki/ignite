@@ -1,4 +1,7 @@
-import { IconBuilding, IconFolder, IconSearch, IconStar } from '@tabler/icons-react'
+import IconBuilding from '@tabler/icons-react/dist/esm/icons/IconBuilding.mjs'
+import IconFolder from '@tabler/icons-react/dist/esm/icons/IconFolder.mjs'
+import IconSearch from '@tabler/icons-react/dist/esm/icons/IconSearch.mjs'
+import IconStar from '@tabler/icons-react/dist/esm/icons/IconStar.mjs'
 import { Avatar, AvatarGroup, AvatarStack, Badge, Button, Chip, DataTable, EntityRow, fitSlots, Highlight, IconBox, KeyValues, MarkPicker, Prose, ScreenBar, Section, Segmented, SIDE_ICON_SIZE, SideAccount, SideIconButton, SideStatus, SubHeading, Tag, useFitCount, type TableSort } from '@ymasaki/ignite'
 import { useState } from 'react'
 import { PROJECTS } from './data'

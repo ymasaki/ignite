@@ -1,6 +1,6 @@
 // 取り消せない危険な操作をまとめて隔離する枠（GitHub の Danger Zone 相当）。見た目は styles/components/danger.css。
 
-import { IconAlertTriangle } from '@tabler/icons-react'
+import IconAlertTriangle from '@tabler/icons-react/dist/esm/icons/IconAlertTriangle.mjs'
 import { useId, type ReactNode } from 'react'
 
 /**

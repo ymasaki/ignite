@@ -5,6 +5,7 @@
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 
+import { watchMotion } from './frame'
 import { ChartTooltip } from './ChartTooltip'
 import { ScrollMap } from './ScrollOverview'
 import { STACK_AXIS, stackFit, stackLayout, stackMiniDots, stackSegments, stackTowersHeight, stackWidth, type StackLayout, type StackSegment } from './stackGeometry'
@@ -38,11 +39,11 @@ interface TrackProps<T> {
   mark?: string | null
   onItem?: (item: T) => void
   onPeriod?: (period: StackPeriod<T>) => void
-  periodLabel: (period: StackPeriod<T>) => string
+  periodLabel?: (period: StackPeriod<T>) => string
 }
 
 /** 塔と軸。スクロールでは描き直さない（件数が多いと重いため） */
-const Track = memo(function Track<T>({ periods, segs, layout, unit, itemKey, itemLabel, renderItem, active, mark, onItem, onPeriod, periodLabel }: TrackProps<T>) {
+const Track = /* @__PURE__ */ memo(function Track<T>({ periods, segs, layout, unit, itemKey, itemLabel, renderItem, active, mark, onItem, onPeriod, periodLabel }: TrackProps<T>) {
   const shortOf = (p: StackPeriod<T>) => p.short ?? p.label
   return (
     <div className="stk-track" style={layoutVars(layout)}>
@@ -56,10 +57,11 @@ const Track = memo(function Track<T>({ periods, segs, layout, unit, itemKey, ite
                 const k = itemKey(it)
                 const text = itemLabel(it)
                 const cls = `stk-item${k === active ? ' on' : ''}${k === mark ? ' me' : ''}`
+                const ref = k === mark ? watchMotion : undefined
                 const style = { animationDelay: popDelay(i, p.items.length) }
                 return onItem
-                  ? <button key={k} type="button" className={cls} style={style} data-chart-tip={text} aria-label={text} aria-pressed={k === active ? true : undefined} onClick={() => onItem(it)}>{renderItem(it)}</button>
-                  : <span key={k} className={cls} style={style} data-chart-tip={text} aria-label={text} role="img" tabIndex={0}>{renderItem(it)}</span>
+                  ? <button key={k} ref={ref} type="button" className={cls} style={style} data-chart-tip={text} aria-label={text} aria-pressed={k === active ? true : undefined} onClick={() => onItem(it)}>{renderItem(it)}</button>
+                  : <span key={k} ref={ref} className={cls} style={style} data-chart-tip={text} aria-label={text} role="img" tabIndex={0}>{renderItem(it)}</span>
               })}
             </div>
           )
@@ -87,7 +89,7 @@ const Track = memo(function Track<T>({ periods, segs, layout, unit, itemKey, ite
             <div key={g.from} className="stk-seg stk-axis" style={{ '--cols': g.cols } as CSSProperties} data-scroll-mark={shortOf(p)}>
               <span className="stk-dot" />
               {onPeriod
-                ? <button type="button" className="stk-axis-label" data-key={p.key} aria-label={periodLabel(p)} onClick={() => onPeriod(p)}>{body}</button>
+                ? <button type="button" className="stk-axis-label" data-key={p.key} aria-label={periodLabel ? periodLabel(p) : `${p.label} ${p.items.length}${unit}を表示`} onClick={() => onPeriod(p)}>{body}</button>
                 : <span className="stk-axis-label">{body}</span>}
             </div>
           )
@@ -243,16 +245,15 @@ export function StackTimeline<T>({ label, periods, itemKey, itemLabel, renderIte
   onLayoutRef.current = onLayout
   useLayoutEffect(() => onLayoutRef.current?.(segs, layout), [segs, layout])
 
-  const onScroll = () => {
-    const el = box.current
-    if (el && el.clientHeight === anchor.current.h) anchor.current.bottom = el.scrollHeight - el.clientHeight - el.scrollTop
-  }
   useEffect(() => {
     const el = box.current
     if (!el) return
+    const onScroll = () => {
+      if (el.clientHeight === anchor.current.h) anchor.current.bottom = el.scrollHeight - el.clientHeight - el.scrollTop
+    }
     el.addEventListener('scroll', onScroll, { passive: true })
     return () => el.removeEventListener('scroll', onScroll)
-  })
+  }, [box])
 
   // 縮図の目印の点の番号（点は期間の順・各期間の項目の順に並ぶ）
   const markAt = useMemo(() => {
@@ -273,7 +274,7 @@ export function StackTimeline<T>({ label, periods, itemKey, itemLabel, renderIte
     <div className="stk">
       <ChartTooltip>
         <div ref={box} className="stk-scroll" tabIndex={0} role="region" aria-label={label}>
-          <Track periods={periods} segs={segs} layout={layout} unit={unit} itemKey={itemKey} itemLabel={itemLabel} renderItem={renderItem} active={active} mark={mark} onItem={onItem} onPeriod={onPeriod} periodLabel={periodLabel ?? ((p) => `${p.label} ${p.items.length}${unit}を表示`)} />
+          <Track periods={periods} segs={segs} layout={layout} unit={unit} itemKey={itemKey} itemLabel={itemLabel} renderItem={renderItem} active={active} mark={mark} onItem={onItem} onPeriod={onPeriod} periodLabel={periodLabel} />
         </div>
       </ChartTooltip>
       <div className="stk-controls">

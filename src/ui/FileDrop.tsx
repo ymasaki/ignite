@@ -1,7 +1,14 @@
 // ファイルを落とす・選ぶ場所。見た目は styles/components/filedrop.css。
 // ファイルは持たず、受け取ったものを onFiles に渡すだけ。送信はアプリが持ち、その状態を upload で渡すと枠の中に進み具合と完了を出す
 
-import { IconCheck, IconExclamationMark, IconFile, IconFileMusic, IconFileTypePdf, IconMovie, IconPhoto, IconUpload } from '@tabler/icons-react'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
+import IconExclamationMark from '@tabler/icons-react/dist/esm/icons/IconExclamationMark.mjs'
+import IconFile from '@tabler/icons-react/dist/esm/icons/IconFile.mjs'
+import IconFileMusic from '@tabler/icons-react/dist/esm/icons/IconFileMusic.mjs'
+import IconFileTypePdf from '@tabler/icons-react/dist/esm/icons/IconFileTypePdf.mjs'
+import IconMovie from '@tabler/icons-react/dist/esm/icons/IconMovie.mjs'
+import IconPhoto from '@tabler/icons-react/dist/esm/icons/IconPhoto.mjs'
+import IconUpload from '@tabler/icons-react/dist/esm/icons/IconUpload.mjs'
 import { useEffect, useId, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import { fmtBytes } from '../format/bytes'
 import { announce } from './A11y'

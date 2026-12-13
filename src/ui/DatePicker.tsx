@@ -1,8 +1,10 @@
 // 日付を選ぶ（ボタン ＋ カレンダー）。見た目は styles/components/form.css。値は「2026-09-27」の文字列。
 // キーボードは WAI-ARIA の date picker の型: ←→↑↓ で日、Home・End で週の端、PageUp・PageDown で月（Shift で年）、Enter で選ぶ、Esc で閉じる
 
-import { IconCalendar, IconChevronLeft, IconChevronRight } from '@tabler/icons-react'
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import IconCalendar from '@tabler/icons-react/dist/esm/icons/IconCalendar.mjs'
+import IconChevronLeft from '@tabler/icons-react/dist/esm/icons/IconChevronLeft.mjs'
+import IconChevronRight from '@tabler/icons-react/dist/esm/icons/IconChevronRight.mjs'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { fmtDate, fmtMonth, jstDate } from '../format/date'
 import { IconButton, LinkButton } from './Button'
 import { Popover } from './Controls'
@@ -55,9 +57,20 @@ function Calendar({ value, today: fixedToday, min, max, weekStart, onPick, onCle
     const current = fixedToday ?? jstDate(new Date())
     if (!out(current)) onPick(current)
   }
-  const move = (iso: string) => {
-    moved.current = true
-    setFocus(clampDate(iso, min, max))
+  const ym = focus.slice(0, 7)
+  const days = useMemo(() => monthGrid(ym, weekStart).map(iso => ({ iso, label: longDate(iso) })), [ym, weekStart])
+  const wrap = useRef<HTMLDivElement>(null)
+  const shot = useRef<{ table: HTMLElement; dir: 1 | -1 } | null>(null)
+  const move = (iso: string, byKey = true) => {
+    const next = clampDate(iso, min, max)
+    const month = next.slice(0, 7)
+    const table = grid.current
+    // 月をまたいで動かす直前だけ写す。開いたときや同じ月のキー操作では別の表を作らない。
+    shot.current = month !== ym && table && typeof table.tBodies[0]?.animate === 'function' && !reducedMotion()
+      ? { table: table.cloneNode(true) as HTMLElement, dir: month > ym ? 1 : -1 }
+      : null
+    moved.current = byKey
+    setFocus(next)
   }
   const onKey = (e: KeyboardEvent) => {
     const dow = (weekday(focus) - weekStart + 7) % 7
@@ -66,23 +79,18 @@ function Calendar({ value, today: fixedToday, min, max, weekStart, onPick, onCle
     e.preventDefault()
     move(to)
   }
-  const ym = focus.slice(0, 7)
-  const wrap = useRef<HTMLDivElement>(null)
-  const shownYm = useRef(ym)
-  // 描いたあとの表の写し。次に月が変わったとき、前の月として重ねる
-  const shot = useRef<HTMLElement | null>(null)
-  // 描く前に動きを当て、新しい月が一瞬そのまま見えるのを防ぐ
+  // 新しい月が一瞬静止して見えないように、描画の前に動きを当てる。
   useLayoutEffect(() => {
-    if (shownYm.current !== ym && wrap.current && grid.current && shot.current) slideMonth(wrap.current, grid.current, shot.current, ym > shownYm.current ? 1 : -1)
-    shownYm.current = ym
-    shot.current = (grid.current?.cloneNode(true) as HTMLElement | undefined) ?? null
-  })
+    const prev = shot.current
+    shot.current = null
+    if (wrap.current && grid.current && prev) slideMonth(wrap.current, grid.current, prev.table, prev.dir)
+  }, [ym])
   return (
     <div className="cal" role="dialog" aria-label={fmtMonth(ym)}>
       <div className="cal-head">
-        <IconButton label="前の月" tip={false} onClick={() => ((moved.current = false), setFocus(clampDate(addMonths(focus, -1), min, max)))}><IconChevronLeft size={16} stroke={1.8} /></IconButton>
+        <IconButton label="前の月" tip={false} onClick={() => move(addMonths(focus, -1), false)}><IconChevronLeft size={16} stroke={1.8} /></IconButton>
         <b className="num" aria-live="polite"><RollingText>{fmtMonth(ym)}</RollingText></b>
-        <IconButton label="次の月" tip={false} onClick={() => ((moved.current = false), setFocus(clampDate(addMonths(focus, 1), min, max)))}><IconChevronRight size={16} stroke={1.8} /></IconButton>
+        <IconButton label="次の月" tip={false} onClick={() => move(addMonths(focus, 1), false)}><IconChevronRight size={16} stroke={1.8} /></IconButton>
       </div>
       <div ref={wrap} className="cal-grid">
       <table ref={grid} role="grid" aria-label={fmtMonth(ym)} onKeyDown={onKey}>
@@ -90,9 +98,9 @@ function Calendar({ value, today: fixedToday, min, max, weekStart, onPick, onCle
         <tbody>
           {Array.from({ length: 6 }, (_, w) => (
             <tr key={w}>
-              {monthGrid(ym, weekStart).slice(w * 7, w * 7 + 7).map((iso) => (
+              {days.slice(w * 7, w * 7 + 7).map(({ iso, label }) => (
                 <td key={iso} aria-selected={iso === value}>
-                  <button type="button" className={`cal-d num${iso.slice(0, 7) === ym ? '' : ' other'}${iso === value ? ' on' : ''}`} tabIndex={iso === focus ? 0 : -1} disabled={out(iso)} aria-label={longDate(iso)} aria-current={iso === today ? 'date' : undefined} onClick={() => onPick(iso)}>
+                  <button type="button" className={`cal-d num${iso.slice(0, 7) === ym ? '' : ' other'}${iso === value ? ' on' : ''}`} tabIndex={iso === focus ? 0 : -1} disabled={out(iso)} aria-label={label} aria-current={iso === today ? 'date' : undefined} onClick={() => onPick(iso)}>
                     {Number(iso.slice(8))}
                   </button>
                 </td>
@@ -116,7 +124,7 @@ function Calendar({ value, today: fixedToday, min, max, weekStart, onPick, onCle
 // 紙は上が薄く下が濃い塗りで、反った下端に陰を付ける（色は文字色。ボタンの地の色に左右されない）
 const FLIP_S = 0.6
 const FLIP_TIMES = '0;.24;.46;.6;.78;1'
-const FLIP_SHAPES = [
+const FLIP_SHAPES = /* @__PURE__ */ [
   'M4 11L20 11L20 21C15 21 9 21 4 21Z', // 置いたまま
   'M4 11L20 11L18.6 17.2C15 19.6 9.5 21 4 21Z', // 右下の角が反り上がる
   'M4 11L20 11L20.6 14.2C15.5 14.8 9 16.6 3.6 17.2Z', // 手前へ起き上がり、近づいた下端が広がる

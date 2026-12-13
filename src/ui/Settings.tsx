@@ -2,7 +2,12 @@
 // 画面は SettingsScreen の中に SettingGroup（まとまり）を並べ、その中に SettingRow（名前と選ぶ部品）を置く。
 // ThemeSettings はどのアプリにも置くテーマ（テーマカラーとライト／ダーク。skin.ts。この端末に覚える）。見た目は styles/components/settings.css
 
-import { IconChevronRight, IconDeviceDesktop, IconMoon, IconSettings, IconSun, type Icon } from '@tabler/icons-react'
+import IconChevronRight from '@tabler/icons-react/dist/esm/icons/IconChevronRight.mjs'
+import IconDeviceDesktop from '@tabler/icons-react/dist/esm/icons/IconDeviceDesktop.mjs'
+import IconMoon from '@tabler/icons-react/dist/esm/icons/IconMoon.mjs'
+import IconSettings from '@tabler/icons-react/dist/esm/icons/IconSettings.mjs'
+import IconSun from '@tabler/icons-react/dist/esm/icons/IconSun.mjs'
+import type { Icon } from '@tabler/icons-react'
 import { useRef, useState, type ReactNode } from 'react'
 
 import { currentAssist, setAssist, type Assist } from '../assist'
@@ -106,7 +111,11 @@ const SKIN_OPTIONS: { value: Skin; label: string }[] = [
   { value: 'green', label: 'グリーン' },
 ]
 const mode = (value: Mode, label: string, I: Icon) => ({ value, label: <><I size={14} stroke={1.8} aria-hidden="true" />{label}</> })
-const MODE_OPTIONS = [mode('light', 'ライト', IconSun), mode('dark', 'ダーク', IconMoon), mode('auto', '自動', IconDeviceDesktop)]
+const MODE_OPTIONS = [
+  /* @__PURE__ */ mode('light', 'ライト', IconSun),
+  /* @__PURE__ */ mode('dark', 'ダーク', IconMoon),
+  /* @__PURE__ */ mode('auto', '自動', IconDeviceDesktop),
+]
 
 /**
  * テーマのまとまり（テーマカラーと表示モード）。テーマカラーは実際の色の丸で選ぶ。children でアプリの行を足せる。
@@ -148,12 +157,12 @@ const opts = <V extends string>(...pairs: [V, string][]): Option<V>[] => pairs.m
 const onOff = (v: boolean) => (v ? 'on' : 'off')
 /** 補助の設定の行（名前・選択肢・今の値の読み方・変えたときの値）。既定は、どれも今の見た目のまま */
 const ASSIST_ROWS: { key: keyof Assist; label: string; options: Option<string>[]; read: (a: Assist) => string; write: (v: string) => Partial<Assist> }[] = [
-  { key: 'motion', label: '動きを減らす', options: opts(['auto', '端末に合わせる'], ['reduce', '減らす']), read: (a) => a.motion, write: (v) => ({ motion: v as Assist['motion'] }) },
-  { key: 'contrast', label: 'コントラスト', options: opts(['auto', '端末に合わせる'], ['more', '強く']), read: (a) => a.contrast, write: (v) => ({ contrast: v as Assist['contrast'] }) },
-  { key: 'text', label: '文字の大きさ', options: opts(['normal', '標準'], ['large', '大'], ['larger', '特大']), read: (a) => a.text, write: (v) => ({ text: v as Assist['text'] }) },
-  { key: 'focus', label: 'フォーカスの枠', options: opts(['off', 'キーボードのとき'], ['on', 'いつも']), read: (a) => onOff(a.focus), write: (v) => ({ focus: v === 'on' }) },
-  { key: 'underline', label: 'リンクの下線', options: opts(['off', 'なし'], ['on', 'あり']), read: (a) => onOff(a.underline), write: (v) => ({ underline: v === 'on' }) },
-  { key: 'keys', label: '1 文字のショートカット', options: opts(['on', '使う'], ['off', '使わない']), read: (a) => onOff(a.keys), write: (v) => ({ keys: v === 'on' }) },
+  { key: 'motion', label: '動きを減らす', options: /* @__PURE__ */ opts(['auto', '端末に合わせる'], ['reduce', '減らす']), read: (a) => a.motion, write: (v) => ({ motion: v as Assist['motion'] }) },
+  { key: 'contrast', label: 'コントラスト', options: /* @__PURE__ */ opts(['auto', '端末に合わせる'], ['more', '強く']), read: (a) => a.contrast, write: (v) => ({ contrast: v as Assist['contrast'] }) },
+  { key: 'text', label: '文字の大きさ', options: /* @__PURE__ */ opts(['normal', '標準'], ['large', '大'], ['larger', '特大']), read: (a) => a.text, write: (v) => ({ text: v as Assist['text'] }) },
+  { key: 'focus', label: 'フォーカスの枠', options: /* @__PURE__ */ opts(['off', 'キーボードのとき'], ['on', 'いつも']), read: (a) => onOff(a.focus), write: (v) => ({ focus: v === 'on' }) },
+  { key: 'underline', label: 'リンクの下線', options: /* @__PURE__ */ opts(['off', 'なし'], ['on', 'あり']), read: (a) => onOff(a.underline), write: (v) => ({ underline: v === 'on' }) },
+  { key: 'keys', label: '1 文字のショートカット', options: /* @__PURE__ */ opts(['on', '使う'], ['off', '使わない']), read: (a) => onOff(a.keys), write: (v) => ({ keys: v === 'on' }) },
 ]
 
 /**

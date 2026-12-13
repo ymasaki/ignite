@@ -13,6 +13,13 @@ describe('かな → ローマ字', () => {
   })
 })
 
+it('かなから作る検索キーは末尾の長音や促音を含め、ローマ字の全変換と一致する', () => {
+  for (const reading of ['ー', 'ーあ', 'びょういんーー', 'っちゃー', 'しゅんいち', 'へっどほん', 'とっきゅう', 'っまっぷ', 'んーっーの', 'こーひーー']) {
+    expect(searchKey('氏名', reading)).toBe(`氏名${reading}|${canonRomaji(kanaToRomaji(reading))}`)
+  }
+  expect(kanaToRomaji('かーーんーーっきょー')).toBe('kaaankkyoo')
+})
+
 describe('ローマ字の揺れをそろえる', () => {
   it.each([['shouji', 'しょうじ'], ['ohno', 'おおの'], ['tsuchiya', 'つちや'], ['fukuda', 'ふくだ'], ['homma', 'ほんま'], ['yuki', 'ゆうき'], ['hattori', 'はっとり']])('%s と %s', (r, k) => {
     expect(canonRomaji(r)).toBe(canonRomaji(kanaToRomaji(k)))

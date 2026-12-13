@@ -2,7 +2,9 @@
 // 並べ替えと選択は状態を持たない: 今の状態を受け取り、押されたことを返す（並べ替えた行を渡すのはアプリ）。
 // stickyHead は表の枠を親の高さいっぱいの縦スクロールにし、列見出しを上に残す。depths（各行の深さ）は先頭の列を字下げし、
 // stickyHead と一緒に渡すと、スクロールで見ている行の上位の行を見出しの下に積み、配下が流れ切ったら次の上位の行と入れ替える（tableSticky.ts）。
-import { IconChevronDown, IconChevronUp, IconSelector } from '@tabler/icons-react'
+import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
+import IconChevronUp from '@tabler/icons-react/dist/esm/icons/IconChevronUp.mjs'
+import IconSelector from '@tabler/icons-react/dist/esm/icons/IconSelector.mjs'
 import { useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from 'react'
 
 import { useScrollFocus } from './A11y'
@@ -46,8 +48,15 @@ function useStuckRows(ref: RefObject<HTMLDivElement | null>, depthKey: string) {
     }
     const depths = depthKey.split(',').map(Number)
     const branches = stickyBranches(depths)
-    // 行の本来の位置と高さ。スクロールでは変わらないので、枠か表の大きさが変わったとき・描き直したときだけ測り直す（スクロールのたびに全行を測らない）
-    let geo: { tops: number[]; hs: number[]; head: number } | null = null
+    // 固定するのはセル。行自体は動かないので、上位の行とその範囲の末尾を直接測れば途中の行高も反映できる。
+    const edges: number[] = []
+    for (let i = 0; i < depths.length; i++) {
+      // 次で深くなる行が親。浅くなる直前か表の最終行が配下の末尾。
+      if (depths[i] !== depths[i + 1]) edges.push(i)
+    }
+    const tops = new Float64Array(depths.length)
+    const heights = new Float64Array(depths.length)
+    let headHeight: number | undefined
     let prev = new Map<HTMLTableRowElement, StuckRow>()
 
     const clearAll = () => {
@@ -62,13 +71,17 @@ function useStuckRows(ref: RefObject<HTMLDivElement | null>, depthKey: string) {
         clearAll()
         return
       }
-      if (!geo || remeasure) {
-        const hs = [...body.rows].map((r) => r.getBoundingClientRect().height)
-        const tops: number[] = []
-        hs.reduce((y, h, i) => ((tops[i] = y), y + h), body.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop)
-        geo = { tops, hs, head: head.getBoundingClientRect().height }
+      const scrollTop = sc.scrollTop
+      if (headHeight === undefined || remeasure) {
+        const offset = scrollTop - sc.getBoundingClientRect().top
+        for (const i of edges) {
+          const rect = body.rows[i].getBoundingClientRect()
+          tops[i] = rect.top + offset
+          heights[i] = rect.height
+        }
+        headHeight = head.getBoundingClientRect().height
       }
-      const list = stickyRows(branches, geo.tops, geo.hs, sc.scrollTop + geo.head, sc.scrollTop)
+      const list = stickyRows(branches, tops, heights, scrollTop + headHeight, scrollTop)
       const last = list.length ? list[list.length - 1].i : -1
       const next = new Map<HTMLTableRowElement, StuckRow>()
       for (const r of list) {

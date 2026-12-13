@@ -27,6 +27,13 @@ export type Measured = { rule: string; where: string; expected: string; actual: 
 export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
   return page.evaluate(({ FONT_SIZES, FONT_WEIGHTS, RADII, SHELL, rows: rowSel, overflow, bars, frames, nestOk = '', bareOk = '', panRegions = [], skipLayout = [] }) => {
     const out: Measured[] = []
+    // この evaluate は同期で読み取り専用。次の画面幅では全て測り直す。文字の Range は要素の枠と分ける。
+    const rects = new Map<Element, DOMRect>()
+    const bounds = (el: Element) => {
+      let r = rects.get(el)
+      if (!r) { r = el.getBoundingClientRect(); rects.set(el, r) }
+      return r
+    }
     const root = getComputedStyle(document.querySelector('.mainwrap') || document.documentElement)
     const px = (v: string) => parseFloat(root.getPropertyValue(v))
     const shell = { x: px('--shell-x'), top: px('--shell-top'), gap: px('--shell-gap'), bottom: px('--shell-bottom') }
@@ -34,10 +41,11 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
     // 文字と角丸は目盛りの値そのもの。±1 では目盛りの間（15px・7px）をすり抜ける
     const exact = (a: number, b: number) => Math.abs(a - b) <= 0.05
     const visibleRect = (el: Element, r: DOMRect) => {
+      if (!(r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth)) return false
       const cs = getComputedStyle(el)
-      return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth
+      return cs.visibility !== 'hidden' && cs.display !== 'none'
     }
-    const visible = (el: Element) => visibleRect(el, el.getBoundingClientRect())
+    const visible = (el: Element) => visibleRect(el, bounds(el))
     /** 要素の見分け方（クラス名の並び。長いときは先頭 3 つ） */
     const who = (el: Element) => {
       const cls = [...el.classList].filter((c) => !/^c\d$/.test(c)).slice(0, 3).join('.')
@@ -67,9 +75,9 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
       if (main && body && header) {
         const rowSpacing = () => {
           const rows = skipLayout.includes('rows') ? [] : [...body.querySelectorAll(rowSel)].filter(visible)
-          let prev = header.getBoundingClientRect().bottom
+          let prev = bounds(header).bottom
           rows.forEach((row, i) => {
-            const r = row.getBoundingClientRect()
+            const r = bounds(row)
             const expected = i > 0 ? shell.gap : shell.top
             const gap = Math.round(r.top - prev)
             if (!near(gap, expected)) out.push({ rule: '段組みの余白（5 章）', where: `${i === 0 ? 'ヘッダー' : who(rows[i - 1])} → ${who(row)}`, expected: `${expected}px（${i === 0 ? '--shell-top' : '--shell-gap'}）`, actual: `${gap}px` })
@@ -80,10 +88,10 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
         const boardSpacing = () => {
           const board = document.querySelector('.board')
           if (board && visible(board)) {
-            const b = board.getBoundingClientRect()
-            const m = main.getBoundingClientRect()
+            const b = bounds(board)
+            const m = bounds(main)
             const panel = document.querySelector('.pslot')
-            const right = panel && visible(panel) ? panel.getBoundingClientRect().right : b.right
+            const right = panel && visible(panel) ? bounds(panel).right : b.right
             if (!skipLayout.includes('boardLeft') && !near(b.left - m.left, shell.x)) out.push({ rule: '段組みの余白（5 章）', where: '内容の枠の左', expected: `${shell.x}px（--shell-x）`, actual: `${Math.round(b.left - m.left)}px` })
             // 設定の面は行の幅で止めて左に寄せる（7 章「画面の型」の設定）ので、右は測らない
             if (!skipLayout.includes('boardRight') && !board.classList.contains('settings-board') && !near(m.right - right, shell.x)) out.push({ rule: '段組みの余白（5 章）', where: '内容の枠（詳細パネルを含む）の右', expected: `${shell.x}px（--shell-x）`, actual: `${Math.round(m.right - right)}px` })
@@ -96,10 +104,10 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
         boardSpacing()
         // 5 章: ヘッダーの左端は内容の段と同じ --shell-x。左メニューのつまみがあるときは、つまみから 8px 離す
         const first = [...header.children].find(visible)
-        const m = main.getBoundingClientRect()
+        const m = bounds(main)
         const handle = document.querySelector('.side-handle')
-        const clear = handle && visible(handle) ? Math.max(shell.x, Math.round(handle.getBoundingClientRect().right - m.left) + 8) : shell.x
-        if (first && !near(first.getBoundingClientRect().left - m.left, clear)) out.push({ rule: '段組みの余白（5 章）', where: `ヘッダーの左端（${who(first)}）`, expected: `${clear}px（${clear === shell.x ? '--shell-x' : 'つまみから 8px'}）`, actual: `${Math.round(first.getBoundingClientRect().left - m.left)}px` })
+        const clear = handle && visible(handle) ? Math.max(shell.x, Math.round(bounds(handle).right - m.left) + 8) : shell.x
+        if (first && !near(bounds(first).left - m.left, clear)) out.push({ rule: '段組みの余白（5 章）', where: `ヘッダーの左端（${who(first)}）`, expected: `${clear}px（${clear === shell.x ? '--shell-x' : 'つまみから 8px'}）`, actual: `${Math.round(bounds(first).left - m.left)}px` })
       }
     }
     shellSpacing()
@@ -124,7 +132,7 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
       return false
     }
     const horizontalClip = (el: Element, name: (a: Element) => string, pan = false) => {
-      const r = el.getBoundingClientRect()
+      const r = bounds(el)
       let clip = ''
       let scrolls = false
       for (let a = el.parentElement; a && !clip && !scrolls; a = a.parentElement) {
@@ -132,7 +140,7 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
         if (pan && acceptsPan(el, a)) { scrolls = true; break }
         scrolls = ox === 'auto' || ox === 'scroll'
         if (ox !== 'hidden' && ox !== 'clip') continue
-        const ar = a.getBoundingClientRect()
+        const ar = bounds(a)
         if (r.right > ar.right + 1 || r.left < ar.left - 1) clip = name(a)
       }
       if (!clip && !scrolls && (r.right > innerWidth + 1 || r.left < -1)) clip = '窓'
@@ -142,7 +150,7 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
       // 枠自身は子が窓外にパンされていても独立して測る。
       for (const vp of new Set(pans.map((p) => p.viewport))) {
         if (!visible(vp)) continue
-        const r = vp.getBoundingClientRect()
+        const r = bounds(vp)
         const clip = horizontalClip(vp, who)
         if (clip) out.push({ rule: '横のはみ出し（5 章）', where: parentWho(vp), expected: 'パンの枠が切られない', actual: `${clip} の外へ ${Math.round(r.left)}〜${Math.round(r.right)}px` })
       }
@@ -153,7 +161,7 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
       // 枠に切られた中身（5 章「どの大きさでも崩さない」）。枠は overflow:hidden なので、ページ全体のはみ出しには出ない。スクロールできる枠の中はよい
       for (const el of document.querySelectorAll<HTMLElement>('button, a[href], input, textarea, [role="tab"], h1, h2, h3, th, td, label')) {
         if (el.closest('[inert], [aria-hidden="true"], .fit-measure, .sr-only') || !visible(el)) continue
-        const r = el.getBoundingClientRect()
+        const r = bounds(el)
         if (r.width < 1 || r.height < 1) continue
         const clip = horizontalClip(el, (a) => a.className ? `.${String(a.className).split(' ')[0]}` : a.tagName, true)
         if (clip) out.push({ rule: '横のはみ出し（5 章）', where: parentWho(el), expected: '中身が枠に切られない', actual: `${clip} の外へ ${Math.round(r.left)}〜${Math.round(r.right)}px` })
@@ -172,20 +180,20 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
         const range = document.createRange()
         range.selectNodeContents(digit)
         const glyph = range.getBoundingClientRect().width
-        const box = col.getBoundingClientRect().width
+        const box = bounds(col).width
         if (glyph > box + 0.5) out.push({ rule: '横のはみ出し（5 章）', where: parentWho(col.parentElement || col), expected: '数字の字が桁の枠に収まる', actual: `字 ${glyph.toFixed(1)}px > 桁 ${box.toFixed(1)}px` })
       }
     }
     rollingDigits()
 
     const popoverCut = (el: Element) => {
-      const r = el.getBoundingClientRect()
+      const r = bounds(el)
       let cut = r.top < -1 || r.bottom > innerHeight + 1 || r.left < -1 || r.right > innerWidth + 1 ? '窓' : ''
       for (let a = getComputedStyle(el).position === 'fixed' ? null : el.parentElement; a && !cut; a = a.parentElement) {
         const cs = getComputedStyle(a)
         if (cs.position === 'fixed') break
         if (cs.overflowY === 'visible') continue
-        const ar = a.getBoundingClientRect()
+        const ar = bounds(a)
         if (r.top < ar.top - 1 || r.bottom > ar.bottom + 1) cut = a.className ? `.${String(a.className).split(' ')[0]}` : a.tagName
       }
       return cut
@@ -194,7 +202,7 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
       // 開いたパネルは窓と枠に切られない（縦も）。スクロールして見える場所でも、開いた直後に操作の一部が隠れるので測る
       for (const el of document.querySelectorAll('.popover-body')) {
         if (!visible(el)) continue
-        const r = el.getBoundingClientRect()
+        const r = bounds(el)
         const cut = popoverCut(el)
         if (cut) out.push({ rule: '開いたパネルが切れない（5 章）', where: parentWho(el), expected: '全体が見える', actual: `${cut} に切られる ${Math.round(r.top)}〜${Math.round(r.bottom)}px` })
       }
@@ -207,8 +215,8 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
         const table = el.querySelector('.cal table')
         if (!table || !visible(el)) continue
         const cs = getComputedStyle(el)
-        const expected = table.getBoundingClientRect().width + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth)
-        const actual = el.getBoundingClientRect().width
+        const expected = bounds(table).width + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth)
+        const actual = bounds(el).width
         if (actual > expected + 1) out.push({ rule: 'カレンダーの幅（7 章）', where: parentWho(el), expected: `日付の表と余白 ${Math.round(expected)}px`, actual: `${Math.round(actual)}px` })
       }
     }
@@ -220,8 +228,8 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
         const e = el as HTMLElement
         // KPI の帯は、畳んだ項目（幅 0）の中の読み上げ用の数字が scrollWidth に入るので、見えている項目の右端で測る
         const kpis = el.classList.contains('kpis')
-        const content = kpis ? Math.round(Math.max(0, ...[...el.children].filter((c) => c.getBoundingClientRect().width > 0).map((c) => c.getBoundingClientRect().right)) - el.getBoundingClientRect().left) : e.scrollWidth
-        const box = kpis ? Math.round(el.getBoundingClientRect().width) : e.clientWidth
+        const content = kpis ? Math.round(Math.max(0, ...[...el.children].filter((c) => bounds(c).width > 0).map((c) => bounds(c).right)) - bounds(el).left) : e.scrollWidth
+        const box = kpis ? Math.round(bounds(el).width) : e.clientWidth
         if (content > box + 1) out.push({ rule: '横のはみ出し（5 章）', where: parentWho(el), expected: '中身が枠に収まる（入らなければ落とす・段を足す）', actual: `中身 ${content}px > 枠 ${box}px` })
       }
     }
@@ -232,7 +240,7 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
       for (const el of document.querySelectorAll('.bl-v')) {
         if (!visible(el)) continue
         const lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.5
-        const h = el.getBoundingClientRect().height
+        const h = bounds(el).height
         if (h > lh * 1.5) out.push({ rule: '横のはみ出し（5 章）', where: parentWho(el), expected: '値が 1 行に収まる', actual: `${Math.round(h)}px（${Math.round(h / lh)} 行）` })
       }
     }
@@ -244,9 +252,10 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
       if (openPanel && innerWidth >= SHELL.overlayBelow) {
         if (openPanel.classList.contains('drawer')) out.push({ rule: '詳細パネルを重ねない（5 章）', where: '.drawer', expected: `幅 ${SHELL.overlayBelow}px 以上では横に並べる（.pslot）`, actual: `幅 ${innerWidth}px で重ねている` })
         const board = document.querySelector('.content > .board')
-        const bw = board ? Math.round(board.getBoundingClientRect().width) : 0
+        const bw = board ? Math.round(bounds(board).width) : 0
         if (board && bw < SHELL.minBoard) out.push({ rule: '主役の最小幅（5 章）', where: '.content > .board', expected: `${SHELL.minBoard}px 以上`, actual: `${bw}px` })
-        const sw = Math.round(document.querySelector('.side')?.getBoundingClientRect().width || 0)
+        const sidebar = document.querySelector('.side')
+        const sw = sidebar ? Math.round(bounds(sidebar).width) : 0
         if (innerWidth > SHELL.drawerSideAt && innerWidth < SHELL.sideMinBelow && sw > SHELL.rail) out.push({ rule: '左メニューを畳む（5 章）', where: '.side', expected: `幅 ${SHELL.sideMinBelow}px 未満で詳細パネルを開いたら ${SHELL.rail}px`, actual: `${sw}px` })
       }
     }
@@ -255,7 +264,7 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
     const closedDrawerShadow = () => {
       // 4 章: 閉じた引き出し（画面の外にある左メニュー）に影を付けない
       const side = document.querySelector('.side')
-      if (side && side.getBoundingClientRect().right <= 0 && getComputedStyle(side).boxShadow !== 'none') out.push({ rule: '影（4 章）', where: '閉じた引き出し（.side）', expected: '影なし', actual: getComputedStyle(side).boxShadow })
+      if (side && bounds(side).right <= 0 && getComputedStyle(side).boxShadow !== 'none') out.push({ rule: '影（4 章）', where: '閉じた引き出し（.side）', expected: '影なし', actual: getComputedStyle(side).boxShadow })
     }
     closedDrawerShadow()
 
@@ -264,7 +273,7 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
       for (const bar of document.querySelectorAll(bars)) {
         const controls = [...bar.querySelectorAll('button, input, .notice')].flatMap((el, order) => {
           if (el.closest('.popover-body')) return []
-          const rect = el.getBoundingClientRect()
+          const rect = bounds(el)
           return visibleRect(el, rect) ? [{ el, order, rect }] : []
         })
         // 縦列・横列のどちらでも、枠の平均寸法に比べて広く散っている軸で近い候補だけを調べる。
@@ -327,10 +336,11 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
         } else if (!RADII.some((r) => exact(parseFloat(rad), r)) && parseFloat(rad) < 99) out.push({ rule: '角丸（4 章）', where: parentWho(el), expected: RADII.join('/') + 'px・50%', actual: rad })
       }
     }
+    const visibleBody = [...document.querySelectorAll('body *')].filter(visible)
     const typographyAndRadius = () => {
       // 3・4 章: 文字の大きさ・太さ、角丸。文字の大きさは --text-scale を掛けた目盛り。顔アイコンの頭文字は丸に合わせるので掛けない
-      for (const el of document.querySelectorAll('body *')) {
-        if (!visible(el) || el.closest('svg, canvas, #boot')) continue
+      for (const el of visibleBody) {
+        if (el.closest('svg, canvas, #boot')) continue
         const cs = getComputedStyle(el)
         textStyle(el, cs)
         radiusStyle(el, cs)
@@ -347,7 +357,7 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
       /** 端の子から 1 つだけの子をたどり、正方形で角丸が半分以上のもの */
       const round = (start: Element | null) => {
         for (let el = start; el; el = el.children.length === 1 ? el.children[0] : null) {
-          const r = el.getBoundingClientRect()
+          const r = bounds(el)
           if (r.height >= 12 && Math.abs(r.width - r.height) <= 1 && half(el, r.height)) return el
         }
         return null
@@ -356,9 +366,9 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
         for (let n = el[dir]; n; n = n[dir]) if (n.nodeType === Node.TEXT_NODE && n.textContent?.trim()) return true
         return false
       }
-      for (const pill of document.querySelectorAll('body *')) {
-        if (!visible(pill) || pill.closest('svg, canvas, #boot') || !pill.firstElementChild) continue
-        const p = pill.getBoundingClientRect()
+      for (const pill of visibleBody) {
+        if (!pill.firstElementChild || pill.closest('svg, canvas, #boot')) continue
+        const p = bounds(pill)
         if (p.width <= p.height + 4 || !half(pill, p.height)) continue
         const ends = [
           !textBeside(pill.firstElementChild, 'previousSibling') && pill.firstElementChild,
@@ -367,7 +377,7 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
         for (const end of ends) {
           const dot = end ? round(end) : null
           if (!dot) continue
-          const d = dot.getBoundingClientRect()
+          const d = bounds(dot)
           const side = Math.min(d.left - p.left, p.right - d.right)
           const top = d.top - p.top
           if (Math.abs(side - top) > 1) out.push({ rule: '丸い部品の余白（4 章）', where: `${who(pill)} > ${who(dot)}`, expected: `端の半円と同心（横 ${Math.round(top * 10) / 10}px）`, actual: `横 ${Math.round(side * 10) / 10}px・縦 ${Math.round(top * 10) / 10}px` })
@@ -398,7 +408,7 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
       }
       for (const frame of document.querySelectorAll(frames)) {
         if (!visible(frame)) continue
-        const rect = frame.getBoundingClientRect()
+        const rect = bounds(frame)
         const fcs = getComputedStyle(frame)
         for (const c of CORNERS) {
           const r = parseFloat(fcs[c.prop])
@@ -427,8 +437,8 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
       return !rad.endsWith('%') && r >= 12 && r < 99 && lined(cs)
     }
     const nestedCards = () => {
-      for (const el of document.querySelectorAll('body *')) {
-        if (!visible(el) || (nestOk && el.closest(nestOk)) || !card(el)) continue
+      for (const el of visibleBody) {
+        if ((nestOk && el.closest(nestOk)) || !card(el)) continue
         for (let a = el.parentElement; a; a = a.parentElement) {
           if (!card(a)) continue
           out.push({ rule: '角丸の枠を重ねない（7 章）', where: `${who(a)} の中の ${who(el)}`, expected: '角丸の枠の中は見出し・線・余白で区切る', actual: `角丸 ${parseFloat(getComputedStyle(a).borderTopLeftRadius)}px の枠の中に、角丸 ${parseFloat(getComputedStyle(el).borderTopLeftRadius)}px の枠` })
@@ -457,7 +467,7 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
         const checkContent = (el: Element) => {
           const content = el.matches('button, input, select, textarea, img, svg, canvas, video') || [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())
           if (!content || !visible(el) || (bareOk && el.closest(bareOk))) return
-          const r = el.getBoundingClientRect()
+          const r = bounds(el)
           if (r.width <= 1 || r.height <= 1 || el.parentElement?.closest('svg') || covered(el)) return
           // 枠の外にある一番外側の塊（本体の直下）で 1 回にまとめる
           let top: Element = el
@@ -477,7 +487,7 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
         if (!visible(el)) continue
         const ic = el.querySelector('.kpi-ic')
         if (ic) {
-          const r = ic.getBoundingClientRect()
+          const r = bounds(ic)
           if (Math.abs(r.width - r.height) > 1) out.push({ rule: 'KPI のアイコンの箱（7 章）', where: parentWho(el), expected: '正方形', actual: `${Math.round(r.width)}×${Math.round(r.height)}px` })
         }
         const k = el as HTMLElement
@@ -490,7 +500,7 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
       // 5 章: ボタンの高さ（ヘッダーは 40px、ほかは 34px）
       for (const el of document.querySelectorAll('.btn')) {
         if (!visible(el)) continue
-        const h = Math.round(el.getBoundingClientRect().height)
+        const h = Math.round(bounds(el).height)
         const expected = el.closest('header.top') ? 40 : 34
         if (!near(h, expected)) out.push({ rule: 'ボタンの高さ（5 章）', where: parentWho(el), expected: `${expected}px`, actual: `${h}px` })
       }
@@ -524,7 +534,7 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
         const tl = textLeft(el)
         const first = el.firstElementChild
         if (first && !first.matches('.section-c, .sh-t, .sh-c') && visible(first)) {
-          const fl = first.getBoundingClientRect().left
+          const fl = bounds(first).left
           return tl == null ? fl : Math.min(fl, tl)
         }
         return tl
@@ -542,7 +552,7 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
       }
       const check = (heading: Element, hLeft: number | null, icon: Element | null) => {
         if (hLeft == null || !icon) return
-        const iconLeft = icon.getBoundingClientRect().left
+        const iconLeft = bounds(icon).left
         if (!near(hLeft, iconLeft)) {
           out.push({ rule: 'セクション見出しの左端（5 章）', where: parentWho(heading), expected: `下のアイコンの左端 ${Math.round(iconLeft)}px にそろえる`, actual: `${Math.round(hLeft)}px` })
         }
@@ -571,7 +581,7 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
         const next = anchor.nextElementSibling
         if (!next || !next.matches('.erow:not(.branch)') || !visible(next) || next.closest('.chain')) continue
         const lead = sh.firstElementChild
-        const hLeft = lead && !lead.matches('.sh-t, .sh-c') && visible(lead) ? lead.getBoundingClientRect().left : textLeft(sh.querySelector('.sh-t') || sh)
+        const hLeft = lead && !lead.matches('.sh-t, .sh-c') && visible(lead) ? bounds(lead).left : textLeft(sh.querySelector('.sh-t') || sh)
         check(sh, hLeft, rowLead(next))
       }
     }

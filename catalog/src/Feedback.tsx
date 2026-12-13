@@ -1,4 +1,5 @@
-import { IconArchive, IconTrash } from '@tabler/icons-react'
+import IconArchive from '@tabler/icons-react/dist/esm/icons/IconArchive.mjs'
+import IconTrash from '@tabler/icons-react/dist/esm/icons/IconTrash.mjs'
 import { BellIcon, Button, ConfirmDialog, DangerRow, DangerZone, Dialog, EmptyState, FormField, LinkButton, Notice, NotificationBell, PasswordField, ProgressBar, Prose, Select, Spinner, TextField, toast } from '@ymasaki/ignite'
 import { useState } from 'react'
 import { Case, Cases, Page, Spec } from './kit'

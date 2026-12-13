@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { useRef } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StackTimeline, type StackPeriod } from '../src/ui/StackTimeline';
 import { STACK_AXIS, STACK_TOP, STACK_TOWER_BOTTOM, stackFit, stackLayout, stackMiniDots, stackSegmentAt, stackSegments, stackTowersHeight, stackWidth } from '../src/ui/stackGeometry';
-import { click, domSetup, el, render } from './dom';
+import { click, domSetup, el, render, resize } from './dom';
 
 domSetup();
 
@@ -62,6 +62,17 @@ const people = (n: number, y: number): P[] => Array.from({ length: n }, (_, i) =
 const PERIODS: StackPeriod<P>[] = [2019, 2020, 2021, 2022].map((y, i) => ({ key: String(y), label: `${y}年`, short: String(y), items: people([2, 0, 0, 3][i], y) }));
 
 describe('StackTimeline', () => {
+    // jsdom は canvas を描画しない。縮図はブラウザーで確認する。
+    beforeEach(() => { vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null); });
+    it('枠の寸法だけが変わったときは塔を描き直さない', () => {
+        const draw = vi.fn((p: P) => p.name);
+        render(<StackTimeline label="年表" periods={PERIODS} itemKey={p => p.id} itemLabel={p => p.name} renderItem={draw} />);
+        expect(draw).toHaveBeenCalled();
+        draw.mockClear();
+        Object.defineProperty(el('.stk-scroll'), 'clientWidth', { value: 600 });
+        resize();
+        expect(draw).not.toHaveBeenCalled();
+    });
     it('塔・まとめた空き列・軸を描き、項目と期間を押すと知らせ、選択と目印に印を付ける', () => {
         const onItem = vi.fn();
         const onPeriod = vi.fn();

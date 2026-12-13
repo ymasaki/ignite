@@ -46,12 +46,19 @@ export function overviewKeySeek(key: string, pos: number, view: number, total: n
   else if (key === 'PageDown') next = pos + view * 0.9
   else if (key === 'PageUp') next = pos - view * 0.9
   else if (fwd || back) {
-    if (marks.length) {
+    if (marks.length && back) {
+      next = 0
+      for (let i = marks.length - 1; i >= 0; i--) {
+        if (marks[i] < pos - 1) {
+          next = marks[i]
+          break
+        }
+      }
+    } else if (marks.length) {
       // 進むときは、いま見ている目盛りより後ろへ（本文に余白があり、先頭の目盛りが位置 0 より後ろにあっても、その目盛りに留まらない）
       const ahead = marks.findIndex((m) => m > pos + 1)
       const i = ahead < 0 ? -1 : Math.max(ahead, overviewCurrent(marks, pos, view, total) + 1)
-      const target = fwd ? marks[i] : [...marks].reverse().find((m) => m < pos - 1)
-      next = target ?? (fwd ? max : 0)
+      next = marks[i] ?? max
     } else next = pos + (fwd ? 1 : -1) * Math.max(1, view / 10)
   } else return null
   return clamp(Math.round(next), 0, max)
@@ -76,9 +83,23 @@ export function thinMarks(ratios: readonly number[], band: number, minGap: numbe
  * 残りのスクロールが 1 画面を切ると表示の末尾へ向けて動かす（末尾まで送れば、先頭まで来られない最後の目盛りも選ばれる）
  */
 export function overviewCurrent(marks: readonly number[], pos: number, view: number, total: number): number {
+  return currentIndex(marks, pos, view, total, false)
+}
+
+function currentIndex(marks: readonly number[], pos: number, view: number, total: number, sorted: boolean): number {
   if (!marks.length) return -1
   const max = total - view
   const line = max > 0 ? pos + clamp(view - (max - pos), 0, view) : 0
+  // 測定済みの位置は昇順。同じ位置が複数あれば最後を選ぶ。任意の順の入力では配列順を守る。
+  if (sorted) {
+    let lo = 0, hi = marks.length
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2)
+      if (marks[mid] <= line + 1) lo = mid + 1
+      else hi = mid
+    }
+    return Math.max(0, lo - 1)
+  }
   let cur = 0
   for (let i = 0; i < marks.length; i++) if (marks[i] <= line + 1) cur = i
   return cur
@@ -131,25 +152,27 @@ export function ScrollMap({ target, label, axis = 'x', marks: given, minGap, siz
   const win = useRef<HTMLSpanElement>(null)
   const [measured, setMeasured] = useState<ScrollMark[]>([])
   const [dims, setDims] = useState({ view: 0, total: 0, band: 0, crossFits: true })
-  const [current, setCurrent] = useState(-1)
+  const barBand = useRef<HTMLSpanElement>(null)
+  const ticks = useRef<HTMLDivElement>(null)
+  const active = useRef<{ index: number; bar?: Element; tick?: Element | null }>({ index: -1 })
   const marks = given ?? measured
-  const live = useRef({ marks, dims })
-  live.current = { marks, dims }
+  const ats = marks.map((m) => m.at)
+  const sorted = ats.every((at, i) => i === 0 || at >= ats[i - 1])
   const grab = useRef<{ id: number; offset: number; cross: number } | null>(null)
 
-  // スクロールのたびに描き直さず、窓と読み上げの値だけを書き換える。いま見ている目盛りが変わったときだけ描き直す
-  const apply = () => {
+  // 本文のスクロールでは窓・読み上げ・新旧の強調だけを更新する。目盛りを作り直したら同じ番号でも再反映する。
+  const apply = (rebuilt = false) => {
     const el = target.current
     const node = root.current
     const w = win.current
     if (!el || !node || !w) return
     const { pos, view, total } = sizeOf(el, line)
     const { start, size } = overviewWindow(pos, view, total)
+    const y = both ? sizeOf(el, 'y') : null
     if (line === 'x') {
       w.style.left = `${start * 100}%`
       w.style.width = `${size * 100}%`
-      if (both) {
-        const y = sizeOf(el, 'y')
+      if (y) {
         const cross = overviewWindow(y.pos, y.view, y.total)
         w.style.top = `${cross.start * 100}%`
         w.style.height = `${cross.size * 100}%`
@@ -158,16 +181,23 @@ export function ScrollMap({ target, label, axis = 'x', marks: given, minGap, siz
       w.style.top = `${start * 100}%`
       w.style.height = `${size * 100}%`
     }
-    const ats = live.current.marks.map((m) => m.at)
-    const cur = overviewCurrent(ats, pos, view, total)
-    setCurrent(cur)
+    const cur = currentIndex(ats, pos, view, total, sorted)
+    if (rebuilt || active.current.index !== cur) {
+      active.current.bar?.classList.remove('on')
+      active.current.tick?.classList.remove('on')
+      const bar = barBand.current?.children[barOffsets[cur]]
+      const tick = named.has(cur) ? ticks.current?.querySelector(`[data-mark-index="${cur}"]`) : null
+      bar?.classList.add('on')
+      tick?.classList.add('on')
+      active.current = { index: cur, bar, tick }
+    }
     const max = Math.max(0, total - view)
     const pct = max > 0 ? Math.round((clamp(pos, 0, max) / max) * 100) : 0
     node.setAttribute('aria-valuenow', String(pct))
-    node.setAttribute('aria-valuetext', cur >= 0 ? live.current.marks[cur].label : `${pct}%`)
+    node.setAttribute('aria-valuetext', cur >= 0 ? marks[cur].label : `${pct}%`)
   }
   const applyRef = useRef(apply)
-  applyRef.current = apply
+  useLayoutEffect(() => { applyRef.current = apply })
 
   useEffect(() => {
     const el = target.current
@@ -237,7 +267,7 @@ export function ScrollMap({ target, label, axis = 'x', marks: given, minGap, siz
   }, [target])
 
   // 目盛りや大きさが変わったら、窓と読み上げの値を合わせ直す
-  useLayoutEffect(() => applyRef.current(), [marks, dims])
+  useLayoutEffect(() => applyRef.current(true), [marks, dims, minGap, line, both])
 
   const fits = dims.total <= dims.view + 1 && dims.crossFits
   // cross は縦横のときの縦の位置（省略すると縦は動かさない）
@@ -316,7 +346,7 @@ export function ScrollMap({ target, label, axis = 'x', marks: given, minGap, siz
       return
     }
     const { pos, view, total } = sizeOf(el, line)
-    const next = overviewKeySeek(e.key, pos, view, total, marks.map((m) => m.at))
+    const next = overviewKeySeek(e.key, pos, view, total, ats)
     if (next === null) return
     e.preventDefault()
     scrollTo(next)
@@ -324,12 +354,25 @@ export function ScrollMap({ target, label, axis = 'x', marks: given, minGap, siz
 
   // 量の棒: 目盛りから次の目盛り（最後は末尾）までの幅に、value の最大値に対する高さで描く
   const total = Math.max(1, dims.total)
-  const ratios = marks.map((m) => clamp(m.at / total, 0, 1))
+  const ratios = ats.map((at) => clamp(at / total, 0, 1))
   const maxValue = marks.reduce((most, m) => Math.max(most, m.value ?? 0), 0)
-  const bars = maxValue > 0
-    ? marks.map((m, i) => ({ i, from: ratios[i], to: i + 1 < marks.length ? ratios[i + 1] : 1, h: clamp((m.value ?? 0) / maxValue, 0, 1) })).filter((b) => b.h > 0 && b.to > b.from)
-    : []
-  const named = new Set(thinMarks(ratios, dims.band, minGap ?? (line === 'x' ? 64 : 28)))
+  // 中間のオブジェクトをスクロール中も抱えないよう、描く棒を直接作る。
+  const bars: ReactNode[] = []
+  const barOffsets: number[] = []
+  if (maxValue > 0) {
+    for (let i = 0; i < marks.length; i++) {
+      const from = ratios[i], to = ratios[i + 1] ?? 1
+      const h = clamp((marks[i].value ?? 0) / maxValue, 0, 1)
+      if (h > 0 && to > from) {
+        barOffsets[i] = bars.length
+        bars.push(<i key={i} style={line === 'x'
+          ? { left: `${from * 100}%`, width: `${(to - from) * 100}%`, height: `${h * 100}%` }
+          : { top: `${from * 100}%`, height: `${(to - from) * 100}%`, width: `${h * 100}%` }} />)
+      }
+    }
+  }
+  const names = thinMarks(ratios, dims.band, minGap ?? (line === 'x' ? 64 : 28))
+  const named = new Set(names)
   // 名前のない目盛りも短い線で示す（4px より詰まるときは線も省く）
   const ruled = dims.band > 0 && marks.length > 1 && dims.band / marks.length >= 4
   // 名前は割合の分だけ自分の幅をずらす（先頭は左寄せ・末尾は右寄せで、端の名前が帯からはみ出さない）
@@ -355,29 +398,17 @@ export function ScrollMap({ target, label, axis = 'x', marks: given, minGap, siz
       onKeyDown={onKeyDown}
     >
       <div ref={area} className="sov-area" style={size ? (line === 'x' ? { height: size } : { width: size }) : undefined}>
-        {bars.length > 0 && (
-          <span className="sov-bars" aria-hidden="true">
-            {bars.map((b) => (
-              <i
-                key={b.i}
-                className={b.i === current ? 'on' : undefined}
-                style={line === 'x'
-                  ? { left: `${b.from * 100}%`, width: `${(b.to - b.from) * 100}%`, height: `${b.h * 100}%` }
-                  : { top: `${b.from * 100}%`, height: `${(b.to - b.from) * 100}%`, width: `${b.h * 100}%` }}
-              />
-            ))}
-          </span>
-        )}
+        {bars.length > 0 && <span ref={barBand} className="sov-bars" aria-hidden="true">{bars}</span>}
         {children && <div className="sov-art" aria-hidden="true">{children}</div>}
         <span ref={win} className="sov-win" aria-hidden="true" />
       </div>
       {marks.length > 0 && (
-        <div className="sov-ticks" aria-hidden="true">
+        <div ref={ticks} className="sov-ticks" aria-hidden="true">
           {/* 縦の帯: 名前は絶対配置で列の幅に数えられないので、見えない写しを積んで列をいちばん長い名前の幅にする（本文に重ねない） */}
           {line === 'y' && <span className="sov-sizer">{marks.map((m, i) => <span key={i}>{m.label}</span>)}</span>}
           {ruled && marks.map((_, i) => !named.has(i) && <i key={`r${i}`} className="sov-rule" style={place(ratios[i])} />)}
-          {marks.map((m, i) => named.has(i) && (
-            <span key={i} className={`sov-tick${i === current ? ' on' : ''}`} data-mark-index={i} style={place(ratios[i])}>{m.label}</span>
+          {names.map((i) => (
+            <span key={i} className="sov-tick" data-mark-index={i} style={place(ratios[i])}>{marks[i].label}</span>
           ))}
         </div>
       )}

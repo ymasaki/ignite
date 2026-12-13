@@ -1,5 +1,6 @@
 // Ignite の入口（@ymasaki/ignite）。業務のデータや語を持たない部品だけを置く（DESIGN.md）。
 // アプリはこの上に自分の層（部品・テーマ）を重ねる（アプリの部品の入口がこれを再エクスポートして足す）。
+// Node でもこの入口から全アイコンが読み込まれないよう、各部品は Tabler の個別ファイルから値を読み込む。
 export { announce, focusFirstInvalid, keepFocus, useReturnFocus, useScrollFocus } from './ui/A11y'
 export { Button, ExternalLink, IconButton, LinkButton } from './ui/Button'
 export { BellIcon, NotificationBell, notificationBadgeText, notificationLabel, type BellIconProps, type NotificationBellProps } from './ui/NotificationBell'

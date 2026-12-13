@@ -1,5 +1,5 @@
 // 読み上げとフォーカスの共通の仕組み（DESIGN.md 12 章「アクセシビリティ」）。見た目は変えず、読み上げソフト・キーボードにだけ効く。
-import { useEffect, useRef, type RefObject } from 'react'
+import { useEffect, type RefObject } from 'react'
 
 import { afterLayout } from './frame'
 
@@ -14,7 +14,8 @@ export function focusFirstInvalid(root: ParentNode = document) {
   ;(radio ?? el)?.focus()
 }
 
-let region: HTMLElement | null = null
+// 読み上げ先を置いたダイアログが外れた後、その中身全体を保持しない。
+let region: WeakRef<HTMLElement> | undefined
 let timer = 0
 
 /**
@@ -32,15 +33,16 @@ export function announce(text: string, { assertive = false }: { assertive?: bool
       timer = window.setTimeout(() => attempt(false), 60)
       return
     }
-    if (!region || !region.isConnected) {
-      region = document.createElement('div')
-      region.className = 'sr-only'
-      region.setAttribute('aria-live', 'polite')
-      region.setAttribute('aria-atomic', 'true')
+    let el = region?.deref()
+    if (!el?.isConnected) {
+      el = document.createElement('div')
+      el.className = 'sr-only'
+      el.setAttribute('aria-live', 'polite')
+      el.setAttribute('aria-atomic', 'true')
+      region = new WeakRef(el)
     }
     // 開いている Dialog の外は読み上げの対象外になるので、知らせる場所を Dialog の中へ移す
     const host = document.querySelector('dialog[open]') ?? document.body
-    const el = region
     if (prepared && el.parentElement === host) {
       el.textContent = text
       return
@@ -98,12 +100,11 @@ export function useScrollFocus<T extends HTMLElement>(ref: RefObject<T | null>, 
  * active のあいだに開いた元を覚え、active が外れたら、元がまだ画面にあれば返す。なければ fallback（CSS セレクター）の最初の要素へ
  */
 export function useReturnFocus(active: boolean, fallback?: string) {
-  const from = useRef<HTMLElement | null>(null)
   useEffect(() => {
     if (!active) return
-    from.current = document.activeElement as HTMLElement | null
+    // 戻す処理の後も、既に外れたボタンとその親を覚え続けない。
+    const back = document.activeElement as HTMLElement | null
     return () => {
-      const back = from.current
       // 閉じた部品が外れたあとで返す（同じ描画の中では、まだ閉じる途中の部品にフォーカスがあることがある）
       requestAnimationFrame(() => {
         if (document.activeElement && document.activeElement !== document.body) return

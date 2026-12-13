@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { PAGES } from '../catalog/src/nav'
 import { validateCode, validateLogin } from '../src/ui/Auth'
 import { filterOptions, parseNumber, stepNumber } from '../src/ui/Form'
 import { addDays, addMonths, clampDate, monthGrid } from '../src/ui/calendar'
@@ -30,6 +31,12 @@ describe('部品の一覧（AGENTS.md「部品を足す・変えるときは一�
   it.each(parts.filter((p) => !(p in NOT_IN_CATALOG)))('%s はカタログにある', (p) => expect(catalog).toMatch(new RegExp(`\\b${p}\\b`)))
 })
 
+it('性能計測の既定対象はカタログの全ページと設定を一度ずつ含む', () => {
+  const list = read('scripts/perf/catalog.mjs').match(/const PAGES = \[(.*)\]/)![1]
+  const keys = [...list.matchAll(/'([^']+)'/g)].map(m => m[1])
+  expect(keys.sort()).toEqual([...PAGES.map(p => p.key), 'settings'].sort())
+})
+
 describe('コードの字句分け', () => {
   const kinds = (code: string, lang: Parameters<typeof codeLines>[1]) => codeLines(code, lang).flat().filter((t) => t.kind).map((t) => [t.kind, t.text])
   it('字句をつなげると元のコードに戻る（改行は行で表す）', () => {
@@ -44,6 +51,12 @@ describe('コードの字句分け', () => {
   })
   it('文字列やコメントの中の語はキーワードにしない', () => {
     expect(kinds('"return" // if', 'ts')).toEqual([['string', '"return"'], ['comment', '// if']])
+  })
+  it('全角と半角が交互に続く長い1行も、引数の個数に制限されない', () => {
+    const [line] = codeLines('あa'.repeat(70000))
+    expect(line).toHaveLength(140000)
+    expect(line[0]).toEqual({ text: 'あ', wide: true })
+    expect(line.at(-1)).toEqual({ text: 'a' })
   })
   it('言語ごとの字句', () => {
     expect(kinds('{"a": "b", "c": 1, "d": null}', 'json')).toEqual([['keyword', '"a"'], ['string', '"b"'], ['keyword', '"c"'], ['number', '1'], ['keyword', '"d"'], ['keyword', 'null']])

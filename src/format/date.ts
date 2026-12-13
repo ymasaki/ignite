@@ -26,8 +26,16 @@ function parts(v: string | Date, cache = targetMinute): Parts | null {
   const min = Math.floor(t / 60000)
   if (cache.min === min && cache.p) return cache.p
   fmt ??= new Intl.DateTimeFormat('en-US', { timeZone: TZ, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' })
-  const o = Object.fromEntries(fmt.formatToParts(date).map((p) => [p.type, p.value]))
-  const p = { y: Number(o.year), m: Number(o.month), d: Number(o.day), h: Number(o.hour), min: Number(o.minute) }
+  const p = { y: NaN, m: NaN, d: NaN, h: NaN, min: NaN }
+  for (const { type, value } of fmt.formatToParts(date)) {
+    switch (type) {
+      case 'year': p.y = Number(value); break
+      case 'month': p.m = Number(value); break
+      case 'day': p.d = Number(value); break
+      case 'hour': p.h = Number(value); break
+      case 'minute': p.min = Number(value); break
+    }
+  }
   cache.min = min
   cache.p = p
   return p

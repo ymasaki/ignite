@@ -36,7 +36,8 @@ test('CodeBlock: 全角は半角 2 桁にそろい、コピーは元のコード
   const grid = page.locator('figure.cb', { hasText: '桁の確認' })
   const rights = await grid.locator('.cb-ln').evaluateAll((ls) => ls.map((l) => {
     const r = document.createRange()
-    r.selectNodeContents(l.querySelector('span:last-child')!)
+    // 装飾のない末尾も含めて、行の文字が占める範囲を測る。
+    r.selectNodeContents(l)
     return r.getBoundingClientRect().right
   }))
   for (const r of rights) expect(Math.abs(r - rights[0])).toBeLessThan(0.5)
@@ -1025,6 +1026,24 @@ test('SideNav: 畳んだ左メニューのアイコンにホバーすると、�
   }
 })
 
+test('部品の検索は検索欄のない画面を経由しても下書きを保ち、決定後は空になる', async ({ page }) => {
+  await open(page, 'overview')
+  const search = page.getByRole('combobox', { name: '部品を探す' })
+  await search.fill('Pagination')
+  await search.press('Escape')
+  await page.evaluate(() => {
+    history.pushState(null, '', '?nav=header')
+    dispatchEvent(new PopStateEvent('popstate'))
+  })
+  await expect(search).toHaveCount(0)
+  await page.goBack()
+  await expect(search).toHaveValue('Pagination')
+  await search.focus()
+  await search.press('Enter')
+  await expect(page.locator('[data-spec="pagination"]')).toBeInViewport()
+  await expect(search).toHaveValue('')
+})
+
 test('部品の検索: 選ぶとそのページの標本へ移り、目次で別の標本へ移れる', async ({ page }) => {
   await open(page, 'overview')
   await page.getByRole('combobox', { name: '部品を探す' }).fill('Pagination')
@@ -1871,10 +1890,12 @@ test('レーダー: 点・面・項目名のホバーとフォーカスで該当
   await expect.poll(() => axes.nth(0).evaluate((el) => getComputedStyle(el).transitionProperty)).toBe('none')
 })
 
-test('グラフ共通: 散布図は点の近くでも一番近い点の値を出し、離れると閉じる', async ({ page }) => {
+for (const flip of [false, true]) test(`グラフ共通: 散布図${flip ? '（左右反転）' : ''}は点の近くでも一番近い点の値を出し、離れると閉じる`, async ({ page }) => {
   await open(page, 'charts')
   const fig = page.locator('[data-spec="scatter"] .plot').first()
   await fig.scrollIntoViewIfNeeded()
+  // 反転しても外枠の位置と幅・高さは同じ。画面上の点の位置は変わる。
+  if (flip) await fig.evaluate(el => { el.style.transform = 'scaleX(-1)' })
   const tip = page.getByRole('tooltip')
   // 点の縁から 12px 外の位置と、そこで一番近い点（縁からの距離）を求める
   const near = await fig.evaluate(el => {
@@ -1892,6 +1913,24 @@ test('グラフ共通: 散布図は点の近くでも一番近い点の値を出
   await expect(tip).toHaveText(near!.text!)
   await expect(tip).toBeVisible()
   await expect(fig.locator('.xy-pt[data-chart-on]')).toHaveCount(1)
+  if (!flip) {
+    // 等倍なら近い点だけを実測する。座標の変換を取得できる実際のブラウザーで数える。
+    const { reads, count } = await fig.evaluate((el, { x, y }) => {
+      const points = el.querySelectorAll('.xy-pt')
+      const rect = Element.prototype.getBoundingClientRect
+      let reads = 0
+      try {
+        Element.prototype.getBoundingClientRect = function () {
+          if (this.classList.contains('xy-pt')) reads++
+          return rect.call(this)
+        }
+        el.querySelector('svg')!.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: y }))
+      } finally { Element.prototype.getBoundingClientRect = rect }
+      return { reads, count: points.length }
+    }, near!)
+    expect(reads).toBeGreaterThan(0)
+    expect(reads).toBeLessThan(count)
+  }
   // どの点からも 32px より遠い場所では出さない
   const far = await fig.evaluate(el => {
     const svg = el.querySelector('svg')!.getBoundingClientRect()
@@ -2114,6 +2153,30 @@ test('Canvas: ドラッグで動き、ドラッグのあとのクリックは中
   await page.mouse.wheel(0, 100)
   await page.keyboard.up('Control')
   await expect.poll(() => stage.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).a)).toBeLessThan(1)
+})
+
+test('縮図は狭い間は節を持たず、広げると開閉後の位置と数に戻る', async ({ page }) => {
+  await open(page, 'maps')
+  // open の初期幅では枠が 600px を下回るので、広げた後の縮図から始める。
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const canvas = page.getByRole('region', { name: 'カタログの目録' })
+  const map = canvas.locator('.canvas-map')
+  await expect(map).toBeVisible()
+  const rects = canvas.locator('.canvas-map .n')
+  const nodes = canvas.locator('[data-node]')
+  const count = await nodes.count()
+  expect(count).toBeGreaterThan(0)
+  await expect(rects).toHaveCount(count)
+  await page.setViewportSize({ width: 400, height: 850 })
+  await expect(map).toBeHidden()
+  await expect(rects).toHaveCount(0)
+  await canvas.getByRole('button', { name: 'コード、標本 7 件の下を開く', exact: true }).evaluate(e => (e as HTMLElement).click())
+  await expect.poll(() => nodes.count()).toBeGreaterThan(count)
+  await expect(rects).toHaveCount(0)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(rects).toHaveCount(await nodes.count())
+  await expect(canvas.locator('.canvas-map .edge')).toHaveAttribute('d', /^M/)
+  await expect(canvas.locator('.canvas-map .vpr')).toBeVisible()
 })
 
 test('TreeChart: 開閉のボタンで縦に積んだ子を出し入れし、Tab で外の節へ移ると見える位置へ動く', async ({ page }) => {
@@ -2859,6 +2922,12 @@ test('ScrollBar: デスクトップ（非タッチ環境）では独自のスク
 test('WaveText: 太さは変わらず、動きを減らす設定では装飾を止めて落ち着く', async ({ page }) => {
   await open(page, 'motion')
   const wave = page.locator('[data-spec="wave"] .wave-t').first()
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.setViewportSize({ width: 1100, height: 560 })
+  await expect(wave).not.toBeInViewport()
+  await expect(wave).toHaveCSS('animation-play-state', 'paused')
+  await wave.scrollIntoViewIfNeeded()
+  await expect(wave).toHaveCSS('animation-play-state', 'running')
   for (const ms of [100, 450, 750, 1200]) {
     const state = await wave.evaluate((el, t) => {
       for (const a of el.getAnimations()) { a.pause(); a.currentTime = t }
@@ -3097,6 +3166,26 @@ test('ScrollMap: 本文のスクロールと帯の窓・目盛り・キーが互
   expect(tickLeft).toBeGreaterThanOrEqual(bodyRight)
   await eraBody.evaluate((el) => { el.scrollTop = el.scrollHeight })
   await expect(era).toHaveAttribute('aria-valuetext', '2020年代')
+})
+
+test('概要と年表の繰り返す動きは画面外だけで休止し、戻すと再開する', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await open(page, 'overview')
+  const logo = page.locator('.cat-logo-heat')
+  await expect(logo).toHaveCSS('animation-play-state', 'running')
+  await page.locator('.cat').evaluate(el => { el.scrollTop = el.scrollHeight })
+  await expect(logo).toHaveCSS('animation-play-state', 'paused')
+  await page.locator('.cat').evaluate(el => { el.scrollTop = 0 })
+  await expect(logo).toHaveCSS('animation-play-state', 'running')
+
+  await open(page, 'maps')
+  const me = page.locator('.stk-item.me').first()
+  const pulse = () => me.evaluate(el => getComputedStyle(el, '::after').animationPlayState)
+  await expect.poll(pulse).toBe('paused')
+  await me.scrollIntoViewIfNeeded()
+  await expect.poll(pulse).toBe('running')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect.poll(() => me.evaluate(el => getComputedStyle(el, '::after').animationName)).toBe('none')
 })
 
 test('StackTimeline: 末尾から開き、空き期間をまとめ、軸を下に固定し、縦横のミニマップ・顔・軸の期間で操作できる', async ({ page }) => {

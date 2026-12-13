@@ -1,7 +1,7 @@
 // 線でつないだツリー（TreeChart）と、その節（TreeCard・TreePill）。Canvas の中に置くと、節の位置合わせ・ミニマップが働く。
 // 見た目は styles/components/tree.css
 
-import { IconChevronDown } from '@tabler/icons-react'
+import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
 import { useState, type ReactNode } from 'react'
 
 import { useCanvas } from './Canvas'

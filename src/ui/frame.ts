@@ -25,3 +25,17 @@ const flush = () => {
 export function measureThenWrite(read: () => (() => void) | void) {
   if (reads.push(read) === 1) queueMicrotask(flush)
 }
+
+/** 画面やスクロール枠から外れたときに装飾を休めるための ref。動きを繰り返す要素だけに付ける。 */
+export function watchMotion(el: HTMLElement | null) {
+  if (!el || typeof IntersectionObserver !== 'function') return
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) el.toggleAttribute('data-offscreen', !entry.isIntersecting)
+  })
+  observer.observe(el)
+  return () => {
+    observer.disconnect()
+    observer.takeRecords()
+    el.removeAttribute('data-offscreen')
+  }
+}

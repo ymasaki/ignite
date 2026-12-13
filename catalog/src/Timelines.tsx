@@ -1,6 +1,16 @@
 // 年表の見本 3 つ。横: Chronicle（年に比例した帯と出来事）と横の ScrollMap / 縦: 年代ごとのカードと縦の ScrollMap /
 // 積み上げ: StackTimeline（年ごとに顔を下から積む。下に縦横の ScrollMap）。ScrollMap は ScrollOverview の新しい名前。
-import { IconCloud, IconCpu, IconDeviceDesktop, IconDeviceMobile, IconMail, IconNetwork, IconPackage, IconServer, IconSparkles, IconUsers, IconWorld } from '@tabler/icons-react'
+import IconCloud from '@tabler/icons-react/dist/esm/icons/IconCloud.mjs'
+import IconCpu from '@tabler/icons-react/dist/esm/icons/IconCpu.mjs'
+import IconDeviceDesktop from '@tabler/icons-react/dist/esm/icons/IconDeviceDesktop.mjs'
+import IconDeviceMobile from '@tabler/icons-react/dist/esm/icons/IconDeviceMobile.mjs'
+import IconMail from '@tabler/icons-react/dist/esm/icons/IconMail.mjs'
+import IconNetwork from '@tabler/icons-react/dist/esm/icons/IconNetwork.mjs'
+import IconPackage from '@tabler/icons-react/dist/esm/icons/IconPackage.mjs'
+import IconServer from '@tabler/icons-react/dist/esm/icons/IconServer.mjs'
+import IconSparkles from '@tabler/icons-react/dist/esm/icons/IconSparkles.mjs'
+import IconUsers from '@tabler/icons-react/dist/esm/icons/IconUsers.mjs'
+import IconWorld from '@tabler/icons-react/dist/esm/icons/IconWorld.mjs'
 import { Avatar, type AvatarTone, Chronicle, ChronicleMap, type ChronicleEra, type ChronicleEvent, type ChronicleSpan, IconBox, ScrollMap, Segmented, type StackPeriod, type StackSegment, stackSegmentAt, type StackStart, StackTimeline, stackWidth } from '@ymasaki/ignite'
 import { type ReactNode, useRef, useState } from 'react'
 
