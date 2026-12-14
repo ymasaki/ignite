@@ -63,7 +63,7 @@ GitHubでは `v<版>` のdraftを作り、不足する3添付（tgz・`SHA256SUM
 
 | 配布物 | 同梱する外部コード | 表記 |
 |---|---|---|
-| パッケージ（tgz） | `@tabler/icons-react` の使用するアイコン。React・Playwright・axe は外部依存。アイコンは型とアプリでの利用のため、従来通り利用者側にも入れる | `scripts/build.mjs` が `dist/THIRD_PARTY_LICENSES.txt` を作る |
+| パッケージ（tgz） | `@tabler/icons-react` の使用するアイコン。React・Playwright・axe は外部依存。`@tabler/icons-react` はアプリでも使えるよう従来どおり必須の peer に指定する | `scripts/build.mjs` が `dist/THIRD_PARTY_LICENSES.txt` を作る |
 | カタログ（ステージング・GitHub Pages） | `react`・`react-dom`・`scheduler`・`@tabler/icons-react` と、Vite・Rolldown が差し込む補助コード | `catalog/vite.config.ts` が毎回 `THIRD_PARTY_LICENSES.txt` を出し、`index.html` の `<link rel="license">` から指す |
 
 開発依存（ビルド・型・テスト・解析の道具）は配布物に入らないので表記の対象外です。台帳で Apache-2.0・LGPL・MPL に分類される TypeScript・Playwright・ESLint 系・`eslint-plugin-sonarjs`・`axe-core`・`lightningcss` などもこれに当たります。`@axe-core/playwright`（MPL-2.0）は任意の peer で、利用者が入れたものを使い、配布物には含めません。

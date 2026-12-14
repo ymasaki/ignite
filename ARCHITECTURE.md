@@ -37,7 +37,7 @@ Ignite 自身を変更するときの案内。デザインの規約は [DESIGN.m
 
 `dist/` とともに `DESIGN.md`・`CHANGELOG.md`・`docs/`・`templates/` を配る。README は npm が同梱する。AGENTS・CLAUDE・この文書は開発リポジトリ用で、配布対象に加えない。生成した `dist/`・`catalog-dist/`・検査結果・`releases/` は Git に追加しない。
 
-部品とカタログのアイコンは `@tabler/icons-react/dist/esm/icons/*.mjs` から個別に読み込む。全アイコンを Node の起動時に読み込むことを避ける。配布する型はパッケージの公開型だけに依存し、ESM と CommonJS 変換後のサーバー描画を `scripts/smoke.mjs` で照合する。開発時は個別ファイルに型を提供する Tabler 3.52.0 以降を使う。
+部品とカタログのアイコンは `@tabler/icons-react/dist/esm/icons/*.mjs` から個別に読み込む。全アイコンを Node の起動時に読み込むことを避ける。`scripts/smoke.mjs` は配布する型にアイコンの個別パスがないことと、ESM と CommonJS 変換後のサーバー描画が一致することを確認する。開発時は個別ファイルに型を提供する Tabler 3.52.0 以降を使う。
 
 カタログの変更履歴は設定の詳細を開くときに読み込む。Vite が生成した履歴用の JavaScript も配信用ファイルに含める。負荷条件ごとの計測と比較手順は[性能計測と改善履歴](docs/performance.md)を参照する。
 
