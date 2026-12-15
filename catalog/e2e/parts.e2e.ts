@@ -2598,14 +2598,16 @@ test('Button の shortcut: キーで押し、押している間はキャップ�
   await page.keyboard.up('N')
   await page.keyboard.up('Shift')
   await expect(make.locator('.keycap.down')).toHaveCount(0)
-  await expect(page.getByText('新しい項目を作りました')).toBeVisible()
+  // 知らせは読み上げ用の領域にも同じ文が入るので、見える知らせの中で探す
+  const toasts = page.getByRole('region', { name: '知らせ' })
+  await expect(toasts.getByText('新しい項目を作りました')).toBeVisible()
   // 1 文字の「E」は、入力欄で打っているあいだは押さない
   await page.getByRole('textbox', { name: '件名' }).focus()
   await page.keyboard.press('e')
-  await expect(page.getByText('編集を開きました')).toHaveCount(0)
+  await expect(toasts.getByText('編集を開きました')).toHaveCount(0)
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await page.keyboard.press('e')
-  await expect(page.getByText('編集を開きました')).toBeVisible()
+  await expect(toasts.getByText('編集を開きました')).toBeVisible()
 })
 
 test('送信のボタン: 送っているあいだは幅を保ったまま待ちの印になり、終わると文字に戻る', async ({ page }) => {
