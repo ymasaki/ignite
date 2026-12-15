@@ -21,6 +21,81 @@
     "setup": "bash scripts/setup.sh",
     "test": "IGNITE_PROGRESS_PREFIX=devboard-progress: IGNITE_AUDIT_IGNORE_ENV=DEVBOARD_* bash scripts/test.sh"
   },
+  "farm": {
+    "steps": {
+      "typecheck": {
+        "run": "bash scripts/farm-run.sh typecheck",
+        "needs": [
+          "node"
+        ],
+        "auto": true
+      },
+      "unit-test": {
+        "run": "bash scripts/farm-run.sh unit-test \"$@\"",
+        "needs": [
+          "node",
+          "git"
+        ],
+        "auto": true,
+        "args": [
+          {
+            "flag": "--testNamePattern",
+            "kind": "filter",
+            "repeatable": false
+          },
+          {
+            "flag": "-t",
+            "kind": "filter",
+            "repeatable": false
+          },
+          {
+            "flag": "--exclude",
+            "kind": "filter",
+            "repeatable": true
+          }
+        ]
+      },
+      "build": {
+        "run": "bash scripts/farm-run.sh build",
+        "needs": [
+          "node"
+        ]
+      },
+      "catalog-test": {
+        "run": "bash scripts/farm-run.sh catalog-test \"$@\"",
+        "needs": [
+          "node"
+        ],
+        "browser": true,
+        "args": [
+          {
+            "flag": "--grep",
+            "kind": "filter",
+            "repeatable": false
+          },
+          {
+            "flag": "--grep-invert",
+            "kind": "filter",
+            "repeatable": false
+          }
+        ]
+      },
+      "smoke-test": {
+        "run": "bash scripts/farm-run.sh smoke-test \"$@\"",
+        "needs": [
+          "node"
+        ],
+        "browser": true,
+        "args": [
+          {
+            "flag": "--skip-audit",
+            "kind": "none",
+            "repeatable": false
+          }
+        ]
+      }
+    }
+  },
   "production": {
     "version": "package.json",
     "url": "https://ymasaki.github.io/ignite/",

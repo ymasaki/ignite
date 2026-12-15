@@ -1,13 +1,17 @@
 // 全worktreeで同じロックを使う。残骸・他者のサーバーは削除も流用もしない。
 import { mkdir, readFile, writeFile, rm } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
+import os from 'node:os'
+import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { openAuditCache } from './audit-cache.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
+const farmJob = process.env.DEVBOARD_FARM_JOB === '1'
 // ポートは毎回空きを選ぶが、旧版の監査とも順番を取り合えるよう、ロックの名前は以前のまま使う。
-const lock = '/tmp/ignite-catalog-audit-5198.lock'
+// 受け手 Mac の隔離ジョブでは /tmp への直接書き込みが制限されるため、ジョブ用の TMPDIR 配下に置く。
+const lock = farmJob ? path.join(os.tmpdir(), 'ignite-catalog-audit-5198.lock') : '/tmp/ignite-catalog-audit-5198.lock'
 const children = []
 let owned = false
 let cache
@@ -106,7 +110,7 @@ async function stop(child) {
   if (alive(group)) throw new Error(`所有プロセス群 ${child.pid} の停止を確認できません。ロックを残します: ${lock}`)
 }
 try {
-  cache = await openAuditCache(root, process.argv.slice(2), () => interrupted)
+  cache = farmJob ? null : await openAuditCache(root, process.argv.slice(2), () => interrupted)
   if (cache?.hit) {
     process.exitCode = 0
   } else {
