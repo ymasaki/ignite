@@ -4,6 +4,12 @@
 
 採用アプリは `npx ignite upgrade ./vendor/次の版.tgz`（[採用手順](docs/adopting.md#更新を取り込む)）でこの内容を確かめて取り込む。形式は [docs/releasing.md](docs/releasing.md)。
 
+## 1.47.3（2026-12-21）
+
+### 変更
+
+- 開発と検証に使う間接の外部パッケージを更新した（tinyexec 1.6.0、tldts と tldts-core 7.6.10）。配布物の中身・公開 API・部品の見た目・`peerDependencies`・最低対応の Node.js は変えておらず、採用アプリの対応は要らない。
+
 ## 1.47.2（2026-12-19）
 
 ### 変更
