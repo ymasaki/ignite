@@ -44,11 +44,6 @@
             "repeatable": false
           },
           {
-            "flag": "-t",
-            "kind": "filter",
-            "repeatable": false
-          },
-          {
             "flag": "--exclude",
             "kind": "filter",
             "repeatable": true

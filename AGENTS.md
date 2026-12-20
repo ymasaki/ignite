@@ -29,7 +29,7 @@
 `bash scripts/test.sh`（型・単体テスト・ビルド・`ignite check`・カタログの監査・配布から更新までの通し確認）。
 
 - 検査は全件を基本とし、同じ保存済み入力・環境で成功したカタログ監査だけ24時間まで再利用する（条件は `docs/catalog-audit.md`）。`IGNITE_AUDIT_FRESH=1 bash scripts/test.sh` で必ず測り直す。工程別の秒数・終了値と監査のロック待ち秒数を出す。単体テストは最大2 workerとし、並列タスク間の負荷を抑える。
-- 重い型検査・テストは `devboard.json` の `farm.steps`（`typecheck`・`unit-test`・`build`・`catalog-test`・`smoke-test`）に登録しており、基準ブランチ取り込み後は `devboard-farm run <工程名>` で空いている別の Mac で回せる。絞り込み例: `devboard-farm run unit-test -- -t DatePicker`、`devboard-farm run catalog-test -- --grep DatePicker`。`scripts/test.sh` は `DEVBOARD_FARM_CHECKS=1` と `DEVBOARD_RESOURCE_FARM` があるときだけ重い工程を自動で送る（実行基盤テスト `harness`・ローカル `dist/` を使う工程はこの Mac に残す）。
+- 重い型検査・テストは `devboard.json` の `farm.steps`（`typecheck`・`unit-test`・`build`・`catalog-test`・`smoke-test`）に登録しており、基準ブランチ取り込み後は `devboard-farm run <工程名>` で空いている別の Mac で回せる。絞り込み例: `devboard-farm run unit-test -- --testNamePattern DatePicker`、`devboard-farm run catalog-test -- --grep DatePicker`。`scripts/test.sh` は `DEVBOARD_FARM_CHECKS=1` と `DEVBOARD_RESOURCE_FARM` があるときだけ重い工程を自動で送る（実行基盤テスト `harness`・ローカル `dist/` を使う工程はこの Mac に残す）。
 - 検査中は同じworktreeを編集せず、同じworktreeで検査を重ねない。別の作業は別タスクのworktreeで行う。
 - 認識していない変更には触れない。ステージするのは変更したファイルの明示指定だけとし、`git add .` / `git add -A` は使わない。stashはworktree間で共有されるため、名前のないstash / popはしない。
 
