@@ -161,7 +161,7 @@ export function ScrollMap({ target, label, axis = 'x', marks: given, minGap, siz
   const grab = useRef<{ id: number; offset: number; cross: number } | null>(null)
 
   // 本文のスクロールでは窓・読み上げ・新旧の強調だけを更新する。目盛りを作り直したら同じ番号でも再反映する。
-  // 測った値をその場で読み、書き込みを返す。すぐ書くときは apply、ほかの部品と一緒に描かれたときは applySoon を使う。
+  // 測った値をその場で読み、書き込みを返す。すぐ書くときは apply、ほかの部品と一緒に描かれたときは measureThenWrite に渡す。
   const read = (rebuilt = false) => {
     const el = target.current
     const node = root.current

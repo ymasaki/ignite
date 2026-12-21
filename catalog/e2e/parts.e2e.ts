@@ -2277,6 +2277,21 @@ test('Expandable: 開く途中に中の要素の動きが終わっても、高�
   await expect.poll(() => page.locator('#fx .expand-body').evaluate((el) => el.style.maxHeight)).toBe('none')
 })
 
+test('Expandable: 初めから開いた Accordion の中でも、最初から畳んだ高さで描き、枠の高さを動かさない', async ({ page }) => {
+  await page.addInitScript(() => {
+    const moves: string[] = []
+    Object.assign(window, { moves })
+    document.addEventListener('transitionrun', (e) => { if (e.propertyName === 'height' && (e.target as Element).matches('#fx .collapse')) moves.push(e.propertyName) }, true)
+  })
+  await mount(page, 'nestedExpand')
+  await expect(page.getByRole('button', { name: '続きを読む' })).toBeVisible()
+  // 遅れて届く大きさの通知と、高さの動き（0.28 秒）が終わるまで待つ
+  await page.waitForTimeout(500)
+  expect(await page.evaluate(() => (window as unknown as { moves: string[] }).moves)).toEqual([])
+  const [outer, inner] = await page.locator('#fx .collapse').evaluate((el) => [el.getBoundingClientRect().height, el.firstElementChild!.getBoundingClientRect().height])
+  expect(Math.abs(outer - inner)).toBeLessThan(1)
+})
+
 test('SearchSuggest: 選んでいた候補が減っても、Enter で残りの候補を選べる', async ({ page }) => {
   await mount(page, 'suggest')
   const box = page.getByRole('combobox', { name: '検索' })

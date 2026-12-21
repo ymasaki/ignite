@@ -1,6 +1,6 @@
 // 操作テスト専用の見本。カタログの実例では作れない条件（あとから増える件数・フォームの中の欄など）を、
 // 監査サーバー（Vite）が配るこのファイルをテストがページへ読み込んで描く。カタログの画面とビルドには入らない。
-import { Avatar, AvatarStack, EntityRow, Expandable, FormField, NumberField, Pagination, PasswordField, SearchSuggest, Select, TextArea, TextField } from '@ymasaki/ignite'
+import { Accordion, Avatar, AvatarStack, EntityRow, Expandable, FormField, NumberField, Pagination, PasswordField, SearchSuggest, Select, TextArea, TextField } from '@ymasaki/ignite'
 import { useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -57,6 +57,15 @@ function ExpandFx() {
   )
 }
 
+/** 初めから開いたまとまりの中の、畳んだ長い本文 */
+function NestedExpandFx() {
+  return (
+    <div style={{ width: 320 }}>
+      <Accordion defaultOpen={['a']} items={[{ key: 'a', title: '見出し', children: <Expandable lines={2}><p>{'開閉する本文の見本。'.repeat(40)}</p></Expandable> }]} />
+    </div>
+  )
+}
+
 /** 絞り込みを外に任せる検索（候補の数が外から変わる） */
 function SuggestFx() {
   const n = Number(useFx('3'))
@@ -91,7 +100,7 @@ function AvatarRowFx() {
   } />
 }
 
-const FIXTURES: Record<string, () => ReactNode> = { pagination: PaginationFx, number: NumberFx, select: SelectFx, expand: ExpandFx, suggest: SuggestFx, disabledFloating: DisabledFloatingFx, avatarRow: AvatarRowFx }
+const FIXTURES: Record<string, () => ReactNode> = { pagination: PaginationFx, number: NumberFx, select: SelectFx, expand: ExpandFx, nestedExpand: NestedExpandFx, suggest: SuggestFx, disabledFloating: DisabledFloatingFx, avatarRow: AvatarRowFx }
 
 /** カタログの画面を隠し、見本だけを描く */
 export function mount(name: string) {

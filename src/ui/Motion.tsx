@@ -80,9 +80,9 @@ export function Expandable({ lines = 6, more = '続きを読む', less = '折り
       setOver(o)
       return () => { if (!open) el.style.maxHeight = o ? `${max}px` : '' }
     }
-    // 測るのと over の反映はその場で行い（ボタンを画面に出る前に描く）、高さはほかの部品も測り終えてから書く
-    const write = measure()
-    measureThenWrite(() => write)
+    // 測るのと over の反映はその場で行い（ボタンを画面に出る前に描く）、高さは描画の末尾でまとめて書く。
+    // 書き込みは返さず、測る順番の中で済ませる。子は親より先に並ぶので、外側の Collapse は畳んだあとの高さを測る
+    measureThenWrite(measure())
     const ro = new ResizeObserver(() => measure()())
     ro.observe(el)
     return () => ro.disconnect()
