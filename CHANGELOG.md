@@ -8,7 +8,7 @@
 
 ### 変更
 
-- 開発と検証に使う間接の外部パッケージを更新した（tinyexec 1.6.0、tldts と tldts-core 7.6.10）。配布物の中身・公開 API・部品の見た目・`peerDependencies`・最低対応の Node.js は変えておらず、採用アプリの対応は要らない。
+- 開発と検証に使う間接の外部パッケージを更新した（tinyexec 1.6.0、tldts と tldts-core 7.6.10、lru-cache 11.6.4）。配布物の中身・公開 API・部品の見た目・`peerDependencies`・最低対応の Node.js は変えておらず、採用アプリの対応は要らない。
 
 ### 修正
 
