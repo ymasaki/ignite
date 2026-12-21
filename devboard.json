@@ -39,7 +39,7 @@
         "auto": true,
         "args": [
           {
-            "flag": "--testNamePattern",
+            "flag": "--test-name-pattern",
             "kind": "filter",
             "repeatable": false
           },
