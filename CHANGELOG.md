@@ -4,6 +4,13 @@
 
 採用アプリは `npx ignite upgrade ./vendor/次の版.tgz`（[採用手順](docs/adopting.md#更新を取り込む)）でこの内容を確かめて取り込む。形式は [docs/releasing.md](docs/releasing.md)。
 
+## 1.48.0（2026-12-22）
+
+### 変更
+
+- 同じ部品を多数並べた画面で、開くときのレイアウトの計算を減らした。`Segmented`・`Tabs`・`Pagination`・`Expandable`・`CollapseInline`・`Panel`・`ScrollMap` は個数に比例しなくなり、`Canvas`・`StackTimeline` は1個あたり約5回から約1回になった。見た目・動き・公開 API は変えておらず、採用アプリの対応は要らない。
+- `DataTable` は、行の選択や並べ替えの印が変わったときに、変わった行だけを描き直す。`rows` の各行を描画のたびに作り直さず同じ配列のまま渡すと効く。渡した行の配列をその場で書き換えて描き直しているアプリでは変更が表に出ないので、変えた行は新しい配列にして渡す（React の props の扱いと同じ）。
+
 ## 1.47.3（2026-12-21）
 
 ### 変更

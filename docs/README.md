@@ -34,6 +34,7 @@
 | [docs/design/screens.md](design/screens.md) | 新しい画面の型を選ぶ・足すとき、グラフの種類を選ぶとき |
 | [docs/design/states.md](design/states.md) | 読み込み中・空・エラー・知らせ・ホバー・押している間の見せ方を決める・直すとき |
 | [docs/extensions.md](extensions.md) | 採用アプリ固有のテーマ・部品・監査を足すとき、Ignite とアプリの所有範囲を確かめるとき |
+| [docs/performance-history.md](performance-history.md) | 1.47.0 以前の性能改善の数値・試して見送った案を確かめるとき（今の手順と残る候補は performance.md） |
 | [docs/performance.md](performance.md) | 性能の定期点検で変更前後を比較する・負荷と残った制約を確認するとき |
 | [docs/releasing.md](releasing.md) | 版を決める・変更履歴を書く・ステージングやプロダクションへ出すとき |
 <!-- /索引 -->
