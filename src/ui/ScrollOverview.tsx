@@ -5,7 +5,7 @@
 
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 
-import { afterLayout } from './frame'
+import { afterLayout, measureThenWrite } from './frame'
 
 /** 目盛り。at は本文の先頭からの位置（px。横は左端、縦は上端から）。value を渡すと帯に量の棒を描く */
 export interface ScrollMark {
@@ -161,14 +161,18 @@ export function ScrollMap({ target, label, axis = 'x', marks: given, minGap, siz
   const grab = useRef<{ id: number; offset: number; cross: number } | null>(null)
 
   // 本文のスクロールでは窓・読み上げ・新旧の強調だけを更新する。目盛りを作り直したら同じ番号でも再反映する。
-  const apply = (rebuilt = false) => {
+  // 測った値をその場で読み、書き込みを返す。すぐ書くときは apply、ほかの部品と一緒に描かれたときは applySoon を使う。
+  const read = (rebuilt = false) => {
     const el = target.current
     const node = root.current
     const w = win.current
     if (!el || !node || !w) return
     const { pos, view, total } = sizeOf(el, line)
-    const { start, size } = overviewWindow(pos, view, total)
     const y = both ? sizeOf(el, 'y') : null
+    return () => write(node, w, pos, view, total, y, rebuilt)
+  }
+  const write = (node: HTMLElement, w: HTMLElement, pos: number, view: number, total: number, y: ReturnType<typeof sizeOf> | null, rebuilt: boolean) => {
+    const { start, size } = overviewWindow(pos, view, total)
     if (line === 'x') {
       w.style.left = `${start * 100}%`
       w.style.width = `${size * 100}%`
@@ -196,8 +200,9 @@ export function ScrollMap({ target, label, axis = 'x', marks: given, minGap, siz
     node.setAttribute('aria-valuenow', String(pct))
     node.setAttribute('aria-valuetext', cur >= 0 ? marks[cur].label : `${pct}%`)
   }
-  const applyRef = useRef(apply)
-  useLayoutEffect(() => { applyRef.current = apply })
+  const readRef = useRef(read)
+  useLayoutEffect(() => { readRef.current = read })
+  const apply = () => readRef.current()?.()
 
   useEffect(() => {
     const el = target.current
@@ -214,21 +219,23 @@ export function ScrollMap({ target, label, axis = 'x', marks: given, minGap, siz
         const next = readMarks(el, line)
         setMeasured((prev) => (sameMarks(prev, next) ? prev : next))
       }
-      applyRef.current()
+      return readRef.current()
     }
+    const place = () => measure()?.()
     const onScroll = () => {
       if (frame) return
       frame = requestAnimationFrame(() => {
         frame = 0
-        applyRef.current()
+        readRef.current()?.()
       })
     }
-    measure()
+    const first = measure()
+    measureThenWrite(() => first)
     el.addEventListener('scroll', onScroll, { passive: true })
     let cancelLayout = () => {}
     const later = () => {
       cancelLayout()
-      cancelLayout = afterLayout(measure)
+      cancelLayout = afterLayout(place)
     }
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(later) : null
     let child = el.firstElementChild
@@ -262,12 +269,16 @@ export function ScrollMap({ target, label, axis = 'x', marks: given, minGap, siz
   useEffect(() => {
     const el = target.current
     if (!el) return
-    el.setAttribute('data-scroll-overview', '')
-    return () => el.removeAttribute('data-scroll-overview')
+    let on = true
+    measureThenWrite(() => () => { if (on) el.setAttribute('data-scroll-overview', '') })
+    return () => {
+      on = false
+      el.removeAttribute('data-scroll-overview')
+    }
   }, [target])
 
   // 目盛りや大きさが変わったら、窓と読み上げの値を合わせ直す
-  useLayoutEffect(() => applyRef.current(true), [marks, dims, minGap, line, both])
+  useLayoutEffect(() => measureThenWrite(() => readRef.current(true)), [marks, dims, minGap, line, both])
 
   const fits = dims.total <= dims.view + 1 && dims.crossFits
   // cross は縦横のときの縦の位置（省略すると縦は動かさない）
@@ -278,7 +289,7 @@ export function ScrollMap({ target, label, axis = 'x', marks: given, minGap, siz
     else el.scrollTop = pos
     if (both && cross !== undefined) el.scrollTop = cross
     // jsdom や、すでに端にいて scroll が起きないときも窓を合わせる
-    applyRef.current()
+    apply()
   }
   const ratioAt = (e: { clientX: number; clientY: number }, along: Line = line) => {
     const r = area.current?.getBoundingClientRect()
@@ -342,7 +353,7 @@ export function ScrollMap({ target, label, axis = 'x', marks: given, minGap, siz
       if (next === null) return
       e.preventDefault()
       el.scrollTop = next
-      applyRef.current()
+      apply()
       return
     }
     const { pos, view, total } = sizeOf(el, line)

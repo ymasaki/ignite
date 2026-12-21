@@ -2,17 +2,12 @@
 // 使い方: node scripts/perf/parts.mjs [--cases rolling,tree] [--runs 3] [--out 結果.json] [--src 別の作業ツリー]
 // 回数（レイアウト・スタイルの計算・描き直し）と要素数は負荷に左右されにくい。時間は同じ端末で前後を比べる目安にする。
 import { chromium } from '@playwright/test'
-import react from '@vitejs/plugin-react'
-import { createServer } from 'node:http'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { build } from 'vite'
+import { buildParts, cost, median, openMetrics, serve, wait } from './browser.mjs'
 
 const here = import.meta.dirname
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' }
-const wait = (ms) => new Promise((done) => setTimeout(done, ms))
-const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]
 
 function args() {
   const out = { runs: 3, cases: null, src: path.resolve(here, '../..') }
@@ -27,47 +22,6 @@ function args() {
   }
   return out
 }
-
-/** 見本を、測る対象の作業ツリー（--src）の部品でビルドする。見本そのものはいつもこの作業ツリーのものを使う */
-async function buildParts(src, outDir) {
-  await build({
-    root: path.join(here, 'parts'),
-    configFile: false,
-    logLevel: 'error',
-    plugins: [react()],
-    resolve: {
-      alias: [
-        { find: '@ymasaki/ignite/styles.css', replacement: path.join(src, 'src/styles/index.css') },
-        { find: '@ymasaki/ignite', replacement: path.join(src, 'src/index.ts') },
-      ],
-    },
-    build: { outDir, emptyOutDir: true },
-  })
-}
-
-async function serve(dist) {
-  const server = createServer(async (req, res) => {
-    const name = decodeURIComponent(new URL(req.url, 'http://x').pathname)
-    const file = path.join(dist, path.normalize(name))
-    const target = file.startsWith(dist) && path.extname(file) ? file : path.join(dist, 'index.html')
-    try {
-      res.writeHead(200, { 'content-type': TYPES[path.extname(target)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(await readFile(target))
-    } catch {
-      res.writeHead(404).end()
-    }
-  })
-  await new Promise((done) => server.listen(0, '127.0.0.1', done))
-  return { url: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((done) => server.close(done)) }
-}
-
-const cost = (a, b) => ({
-  layouts: b.LayoutCount - a.LayoutCount,
-  styles: b.RecalcStyleCount - a.RecalcStyleCount,
-  scriptMs: (b.ScriptDuration - a.ScriptDuration) * 1000,
-  layoutMs: (b.LayoutDuration - a.LayoutDuration) * 1000,
-  styleMs: (b.RecalcStyleDuration - a.RecalcStyleDuration) * 1000,
-  taskMs: (b.TaskDuration - a.TaskDuration) * 1000,
-})
 
 const step = (page, times, pause = 120) => async () => {
   for (let i = 0; i < times; i++) {
@@ -224,6 +178,25 @@ const ACTIONS = {
     },
     値の変更: step(page, 3, 300),
   }),
+  pick: (page) => ({
+    行の選択: async () => {
+      for (let i = 0; i < 10; i++) {
+        await page.locator('tbody tr').nth(i).locator('.sel-cell input').evaluate(e => e.click())
+        await wait(60)
+      }
+      await page.waitForFunction(() => document.querySelectorAll('tr.sel').length === 10)
+    },
+  }),
+  keys: (page) => ({
+    修飾キー: async () => {
+      for (let i = 0; i < 10; i++) {
+        await page.keyboard.down('Shift')
+        await page.waitForFunction(() => document.querySelector('.btn'))
+        await page.keyboard.up('Shift')
+        await wait(40)
+      }
+    },
+  }),
   live: (page) => ({ 読み上げ: () => releasePanel(page, 'live') }),
   toast: (page) => ({ 復帰: () => releasePanel(page, 'toast') }),
   series: (page) => ({ 幅の変更: widths(page, [1300, 1200, 1100, 1000, 1100, 1440]) }),
@@ -323,12 +296,7 @@ async function measureCase(browser, base, name) {
       return clone.apply(this, args)
     }
   })
-  const cdp = await context.newCDPSession(page)
-  await cdp.send('Performance.enable')
-  const read = async (gc = false) => {
-    if (gc) for (let i = 0; i < 3; i++) await cdp.send('HeapProfiler.collectGarbage')
-    return Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]))
-  }
+  const { read } = await openMetrics(context, page)
   await page.goto(`${base}/?case=${name}`, { waitUntil: 'load' })
   await wait(1200)
   const loaded = await read()

@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 
-import { afterLayout } from './frame'
+import { afterLayout, measureThenWrite } from './frame'
 
 export interface ScrollBarMetrics {
   visible: boolean
@@ -131,7 +131,7 @@ export function ScrollBar({ target, inset = 10, topInset = inset, always = false
       }
     }
 
-    const place = () => {
+    const measure = () => {
       const tr = el.getBoundingClientRect()
       const host = rail.offsetParent as HTMLElement | null
       const isRoot = !host || host === document.body || host === document.documentElement
@@ -145,22 +145,24 @@ export function ScrollBar({ target, inset = 10, topInset = inset, always = false
       const sh = el.scrollHeight
       const pos = el.scrollTop
       const trackH = Math.max(0, Math.round(ch - topInset - inset))
+      return () => {
+        if (top !== state.top || left !== state.left) {
+          state.top = top
+          state.left = left
+          rail.style.transform = `translate(${left}px, ${top}px)`
+        }
+        if (trackH !== state.height) {
+          state.height = trackH
+          rail.style.height = `${trackH}px`
+        }
 
-      if (top !== state.top || left !== state.left) {
-        state.top = top
-        state.left = left
-        rail.style.transform = `translate(${left}px, ${top}px)`
+        state.scrollHeight = sh
+        state.clientHeight = ch
+        state.trackH = trackH
+        applyMetrics(scrollBarMetrics(sh, ch, pos, trackH))
       }
-      if (trackH !== state.height) {
-        state.height = trackH
-        rail.style.height = `${trackH}px`
-      }
-
-      state.scrollHeight = sh
-      state.clientHeight = ch
-      state.trackH = trackH
-      applyMetrics(scrollBarMetrics(sh, ch, pos, trackH))
     }
+    const place = () => measure()()
 
     const onScroll = () => {
       if (el.scrollHeight !== state.scrollHeight || el.clientHeight !== state.clientHeight) {
@@ -171,7 +173,8 @@ export function ScrollBar({ target, inset = 10, topInset = inset, always = false
       syncIdle()
     }
 
-    place()
+    // 同じ描画で置かれるほかの部品（詳細パネルの見出しなど）と、測る・書くをそろえる
+    measureThenWrite(measure)
     el.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', place)
 

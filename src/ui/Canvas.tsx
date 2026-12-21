@@ -130,10 +130,9 @@ export function Canvas({
       const { s, ox, oy } = map.current
       const r = area ?? vp.getBoundingClientRect()
       const { tx, ty, k } = pos ?? liveT()
-      v.setAttribute('x', String(ox + (-tx / k) * s))
-      v.setAttribute('y', String(oy + (-ty / k) * s))
-      v.setAttribute('width', String(Math.max(4, (r.width / k) * s)))
-      v.setAttribute('height', String(Math.max(4, (r.height / k) * s)))
+      const next = { x: ox + (-tx / k) * s, y: oy + (-ty / k) * s, width: Math.max(4, (r.width / k) * s), height: Math.max(4, (r.height / k) * s) }
+      // SVG の属性は同じ値でも書くとレイアウトをやり直すので、変わったものだけ書く
+      for (const [name, value] of Object.entries(next)) if (v.getAttribute(name) !== String(value)) v.setAttribute(name, String(value))
     }
     const clampToContent = () => {
       const vp = vpRef.current
@@ -211,8 +210,10 @@ export function Canvas({
       }
       stopGlide()
       const r = vp.getBoundingClientRect()
+      // 位置を測る前に倍率を 1 に戻す。すでに 1 なら書かずに測る（開いたときに、書いてから測ってレイアウトをやり直さない）
+      const plain = t.current.k === 1 && !s.classList.contains('anim')
       t.current = { k: 1, tx: 0, ty: 0 }
-      apply(false) // 位置を測る前に倍率を 1 に戻す
+      if (!plain) apply(false)
       const top = s.querySelector('[data-node]')
       const e = top ? localRect(top) : { x: 0, y: 0, w: s.offsetWidth, h: 0 }
       t.current = { k: 1, tx: r.width / 2 - (e.x + e.w / 2), ty: top ? 24 - e.y : 0 }
@@ -295,8 +296,8 @@ export function Canvas({
       glide.current = g
       g.frame = requestAnimationFrame(step)
     }
-    /** ミニマップの中身を測り直す（data-node の箱・data-parent の線・data-on の強調） */
-    const measure = () => {
+    /** ミニマップの中身を測り直す（data-node の箱・data-parent の線・data-on の強調）。このあとすぐ位置を決めるときは、枠を描かない（draw: false） */
+    const measure = (draw = true) => {
       const s = stageRef.current
       const svg = mapVpRef.current?.ownerSVGElement
       if (!s || !svg) return
@@ -345,7 +346,7 @@ export function Canvas({
         map.current = { rects, edges, s: sc, ox, oy }
         setMap.current(map.current)
       }
-      drawMapVp()
+      if (draw) drawMapVp()
     }
     const api: CanvasApi = {
       zoomStep: (dir: 1 | -1) => {
@@ -370,6 +371,14 @@ export function Canvas({
   }, [])
   useImperativeHandle(apiRef, () => api, [api])
 
+  // 表示を切り替えたときも今の内容を測る。非表示の間は座標を持ち続けない。
+  // 縮図は変形によらない位置を使うので、最初の位置を書く前に測る（あとで測ると、レイアウトをもう一度計算する）。
+  const placed = useRef(false)
+  useLayoutEffect(() => {
+    if (minimap) inner.measure(placed.current)
+    else map.current = EMPTY_MAP
+  }, [minimap, inner])
+
   // 最初の位置。表示領域の大きさが決まるのを待つ
   useLayoutEffect(() => {
     let n = 0
@@ -381,18 +390,13 @@ export function Canvas({
         return
       }
       api.home()
+      placed.current = true
       if (n) inner.measure()
     }
     tryHome()
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-
-  // 表示を切り替えたときも今の内容を測る。非表示の間は座標を持ち続けない。
-  useLayoutEffect(() => {
-    if (minimap) inner.measure()
-    else map.current = EMPTY_MAP
-  }, [minimap, inner])
 
   // 大きさの変化（表示領域: 詳細パネルの開閉・窓の幅、中身: 開閉・画像の読み込み）と、中身の入れ替わり・強調の変化
   useEffect(() => {
@@ -415,7 +419,7 @@ export function Canvas({
     // 中身の入れ替わり・強調の変化は、描いたあとに 1 回だけ測る
     const mo = new MutationObserver(() => {
       cancel()
-      cancel = afterLayout(inner.measure)
+      cancel = afterLayout(() => inner.measure())
     })
     if (minimap) mo.observe(stage, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-node', 'data-parent', 'data-edge', 'data-on'] })
     const svg = mapVpRef.current?.ownerSVGElement
@@ -546,14 +550,12 @@ export function Canvas({
         inner.apply(false)
       }
     }
-    const resize = () => inner.drawMapVp()
     vp.addEventListener('pointerdown', down)
     vp.addEventListener('pointermove', move)
     vp.addEventListener('pointerup', up)
     vp.addEventListener('pointercancel', up)
     vp.addEventListener('click', click, true)
     vp.addEventListener('wheel', wheel, { passive: false })
-    window.addEventListener('resize', resize)
     return () => {
       vp.removeEventListener('pointerdown', down)
       vp.removeEventListener('pointermove', move)
@@ -561,7 +563,6 @@ export function Canvas({
       vp.removeEventListener('pointercancel', up)
       vp.removeEventListener('click', click, true)
       vp.removeEventListener('wheel', wheel)
-      window.removeEventListener('resize', resize)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

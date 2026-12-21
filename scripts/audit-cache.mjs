@@ -25,6 +25,22 @@ async function fileHash(file, buffer = Buffer.allocUnsafe(BLOCK_SIZE)) {
     }
   } finally { await handle.close() }
 }
+// 同じ実行の中では、読んだあとに一切変わっていないファイルを読み直さない（1 回の監査で入力を 3 回照合し、node_modules は約 3 万件あるため）。
+// 中身・権限・差し替えのどれでも ctime か inode が必ず変わる。記録はこのプロセスの中だけで、最初の照合は必ず全バイトを読む。
+// 時刻の粒度が粗いファイルシステムで直後の変更を見落とさないよう、読み始める直前（2 秒以内）に変わったファイルは記録しない。
+const known = new Map()
+const SETTLED_MS = 2000
+const identity = stat => [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(':')
+async function knownHash(file, stat, buffer) {
+  const id = identity(stat)
+  const hit = known.get(file)
+  if (hit?.id === id) return hit.hash
+  const started = Date.now()
+  const hash = await fileHash(file, buffer)
+  if (started - Number(stat.ctimeNs / 1000000n) > SETTLED_MS) known.set(file, { id, hash })
+  else known.delete(file)
+  return hash
+}
 // skip は根の直下で照合から外す名前（監査が読まない中間物）。
 export async function treeFiles(root, links = false, skip = []) {
   if ((await fs.lstat(root)).isSymbolicLink()) throw new Error('入力の根にリンクは使えません')
@@ -36,7 +52,7 @@ export async function treeFiles(root, links = false, skip = []) {
     // メタデータの待ち時間も4件まで重ねる。順序・リンクの扱い・エラー時の終了待ちは保つ。
     for (let i = 0; i < names.length; i += PARALLEL) {
       const batch = names.slice(i, i + PARALLEL).map(name => path.join(dir, name))
-      const info = await Promise.allSettled(batch.map(file => fs.lstat(file)))
+      const info = await Promise.allSettled(batch.map(file => fs.lstat(file, { bigint: true })))
       for (const [index, result] of info.entries()) {
         if (result.status === 'rejected') throw result.reason
         const stat = result.value
@@ -47,8 +63,8 @@ export async function treeFiles(root, links = false, skip = []) {
           files.push([relative, 'link', (await fs.readlink(file)).replaceAll(base, '<ROOT>')])
         } else if (stat.isDirectory()) await walk(file)
         else if (stat.isFile()) {
-          inputs.push([files.length, file])
-          files.push([relative, stat.mode & 0o777, null])
+          inputs.push([files.length, file, stat])
+          files.push([relative, Number(stat.mode) & 0o777, null])
         }
         else throw new Error('通常ファイル以外の入力')
       }
@@ -60,8 +76,8 @@ export async function treeFiles(root, links = false, skip = []) {
   const workers = Array.from({ length: Math.min(PARALLEL, inputs.length) }, async () => {
     const buffer = Buffer.allocUnsafe(BLOCK_SIZE)
     while (next < inputs.length) {
-      const [index, file] = inputs[next++]
-      files[index][2] = await fileHash(file, buffer)
+      const [index, file, stat] = inputs[next++]
+      files[index][2] = await knownHash(file, stat, buffer)
     }
   })
   // 失敗しても他の読み取りが終わるまで待ち、部分的な結果を返さない。
@@ -161,7 +177,7 @@ export async function auditRuntime(root) {
   const fonts = JSON.parse(execFileSync('/usr/sbin/system_profiler', ['SPFontsDataType', '-json'], { encoding: 'utf8', timeout: 30000, maxBuffer: 20 * 1024 * 1024 })).SPFontsDataType
   if (!Array.isArray(fonts) || !fonts.length || fonts.some(font => !path.isAbsolute(font.path))) throw new Error('書体を照合できません')
   const fontFiles = []
-  for (const file of [...new Set(fonts.map(font => font.path))].sort()) fontFiles.push([file, await fileHash(file)])
+  for (const file of [...new Set(fonts.map(font => font.path))].sort()) fontFiles.push([file, await knownHash(file, await fs.stat(file, { bigint: true }))])
   return { host: [process.version, await fileHash(process.execPath), os.release(), os.version(), os.arch(), os.hostname()], dependencies, browsers, fonts, fontFiles }
 }
 export async function auditInput(root, env = process.env, inspectRuntime = auditRuntime) {

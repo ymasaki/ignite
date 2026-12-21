@@ -5,7 +5,7 @@
 import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
 import IconChevronUp from '@tabler/icons-react/dist/esm/icons/IconChevronUp.mjs'
 import IconSelector from '@tabler/icons-react/dist/esm/icons/IconSelector.mjs'
-import { useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from 'react'
+import { memo, useCallback, useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from 'react'
 
 import { useScrollFocus } from './A11y'
 import { Checkbox } from './Form'
@@ -34,6 +34,30 @@ function syncStuck(row: HTMLTableRowElement, st: StuckRow, old: StuckRow | undef
   if (force || !old || old.top !== st.top) row.style.setProperty('--stuck-top', `${st.top}px`)
   if (force || !old || old.z !== st.z) row.style.setProperty('--stuck-z', String(st.z))
 }
+
+// 行の中身（row）・選択・階層が同じなら描き直さない。表に渡す rows の各行を作り直さないアプリでは、選択や並べ替えの印の更新が行数に比例しなくなる。
+const Row = /* @__PURE__ */ memo(function Row({ row, index, rowKey: key, depth: d, selecting, on, onToggle }: { row: TableCell[]; index: number; rowKey?: string; depth?: number; selecting: boolean; on: boolean; onToggle: (key: string) => void }) {
+  const name = typeof row[0]?.content === 'string' ? row[0].content : `${index + 1}行目`
+  const style = d != null ? ({ '--depth': d } as CSSProperties) : undefined
+  const canPick = selecting && key != null
+  const cls = [canPick ? 'pick' : '', on ? 'sel' : ''].filter(Boolean).join(' ')
+  const onClick = (e: MouseEvent<HTMLTableRowElement>) => {
+    if (e.defaultPrevented || e.button) return
+    const target = e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement
+    // ポータル（Dialog など）からの React バブルは DOM 上この行の外なので無視する
+    if (!target || !e.currentTarget.contains(target)) return
+    const hit = target.closest(ROW_INTERACTIVE)
+    if (hit && e.currentTarget.contains(hit)) return
+    // 行内の文字をドラッグで選んだ直後のクリックでは切り替えない
+    const sel = window.getSelection()
+    if (sel && !sel.isCollapsed && sel.toString().length > 0 && (e.currentTarget.contains(sel.anchorNode) || e.currentTarget.contains(sel.focusNode))) return
+    onToggle(key!)
+  }
+  return <tr className={cls || undefined} style={style} onClick={canPick ? onClick : undefined}>
+    {selecting && <td className="sel-cell"><Checkbox hideLabel label={`${name}を選ぶ`} checked={on} onChange={() => onToggle(key!)} /></td>}
+    {row.map((cell, j) => j === 0 ? <th key={j} scope="row">{cell.content}{d != null && <span className="sr-only">（第{d + 1}階層）</span>}</th> : <td key={j} className={cell.ratio == null ? '' : `heat-${Math.min(4, Math.max(0, Math.ceil(cell.ratio * 4)))}`}><span className="num">{cell.content}</span></td>)}
+  </tr>
+})
 
 /** 階層の表で、見出しの下に積む行をスクロールに同期して DOM へ直接反映する（再描画待ちの 1 フレーム遅れを防ぐ）。depthKey が空なら積まない */
 function useStuckRows(ref: RefObject<HTMLDivElement | null>, depthKey: string) {
@@ -133,18 +157,10 @@ export function DataTable({ label, columns, rows, dense = false, sort, onSort, r
   const picked = new Set(selected)
   const allOn = !!rowKeys?.length && rowKeys.every((k) => picked.has(k))
   const toggle = (key: string) => onSelect?.(picked.has(key) ? selected!.filter((k) => k !== key) : [...selected!, key])
-  const onRowClick = (e: MouseEvent<HTMLTableRowElement>, key: string) => {
-    if (e.defaultPrevented || e.button) return
-    const target = e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement
-    // ポータル（Dialog など）からの React バブルは DOM 上この行の外なので無視する
-    if (!target || !e.currentTarget.contains(target)) return
-    const hit = target.closest(ROW_INTERACTIVE)
-    if (hit && e.currentTarget.contains(hit)) return
-    // 行内の文字をドラッグで選んだ直後のクリックでは切り替えない
-    const sel = window.getSelection()
-    if (sel && !sel.isCollapsed && sel.toString().length > 0 && (e.currentTarget.contains(sel.anchorNode) || e.currentTarget.contains(sel.focusNode))) return
-    toggle(key)
-  }
+  // 行へは中身の変わらない関数を渡す（選んだ 1 行のために全部の行を描き直さない）
+  const latest = useRef(toggle)
+  useLayoutEffect(() => { latest.current = toggle })
+  const onToggle = useCallback((key: string) => latest.current(key), [])
   const span = columns.length + (selecting ? 1 : 0)
   const stack = stickyHead && !loading && !!depths && depths.length === rows.length
   useStuckRows(ref, stack ? depths.join(',') : '')
@@ -162,15 +178,7 @@ export function DataTable({ label, columns, rows, dense = false, sort, onSort, r
         : !rows.length && empty ? <tr><td colSpan={span} className="table-note">{empty}</td></tr>
         : rows.map((row, i) => {
           const key = rowKeys?.[i]
-          const name = typeof row[0]?.content === 'string' ? row[0].content : `${i + 1}行目`
-          const d = depths?.[i]
-          const style = d != null ? ({ '--depth': d } as CSSProperties) : undefined
-          const canPick = selecting && key != null
-          const cls = [canPick ? 'pick' : '', key != null && picked.has(key) ? 'sel' : ''].filter(Boolean).join(' ')
-          return <tr key={key ?? i} className={cls || undefined} style={style} onClick={canPick ? (e) => onRowClick(e, key) : undefined}>
-            {selecting && <td className="sel-cell"><Checkbox hideLabel label={`${name}を選ぶ`} checked={picked.has(key!)} onChange={() => toggle(key!)} /></td>}
-            {row.map((cell, j) => j === 0 ? <th key={j} scope="row">{cell.content}{d != null && <span className="sr-only">（第{d + 1}階層）</span>}</th> : <td key={j} className={cell.ratio == null ? '' : `heat-${Math.min(4, Math.max(0, Math.ceil(cell.ratio * 4)))}`}><span className="num">{cell.content}</span></td>)}
-          </tr>
+          return <Row key={key ?? i} row={row} index={i} rowKey={key} depth={depths?.[i]} selecting={selecting} on={key != null && picked.has(key)} onToggle={onToggle} />
         })}
     </tbody>
   </table></div>

@@ -3,15 +3,14 @@
 // --dist を省くと、この作業ツリーのカタログを一時ディレクトリへビルドして測る。
 // 同じ端末・同じ引数で前後を測って比べる（時間は端末と負荷で変わるので、合否には使わない。回数・要素数は負荷に左右されにくい）。
 import { chromium } from '@playwright/test'
-import { createServer } from 'node:http'
 import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { gzipSync } from 'node:zlib'
 import path from 'node:path'
 import { build } from 'vite'
+import { cost, median, openMetrics, serve, wait } from './browser.mjs'
 
 const PAGES = ['overview', 'setup', 'color', 'type', 'shape', 'motion', 'actions', 'forms', 'navigate', 'marks', 'data', 'feedback', 'charts', 'maps', 'code', 'list', 'pinned', 'header', 'dashboard', 'login', 'responsive', 'settings']
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2' }
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 const WIDTHS = [1180, 900, 700, 420, 900, 1440]
 const CPU_RATE = 4
@@ -33,23 +32,6 @@ function args() {
   return out
 }
 
-/** ビルド済みカタログだけを配る（ほかのパスは index.html） */
-async function serve(dist) {
-  const server = createServer(async (req, res) => {
-    const name = decodeURIComponent(new URL(req.url, 'http://x').pathname)
-    const file = path.join(dist, path.normalize(name))
-    const target = file.startsWith(dist) && path.extname(file) ? file : path.join(dist, 'index.html')
-    try {
-      const body = await readFile(target)
-      res.writeHead(200, { 'content-type': TYPES[path.extname(target)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(body)
-    } catch {
-      res.writeHead(404).end()
-    }
-  })
-  await new Promise((done) => server.listen(0, '127.0.0.1', done))
-  return { url: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((done) => server.close(done)) }
-}
-
 async function assetSizes(dist) {
   const dir = path.join(dist, 'assets')
   const sizes = { js: 0, jsGzip: 0, css: 0, cssGzip: 0 }
@@ -63,33 +45,15 @@ async function assetSizes(dist) {
   return sizes
 }
 
-const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]
-const wait = (ms) => new Promise((done) => setTimeout(done, ms))
-
 async function open(browser, url) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', reducedMotion: 'no-preference' })
   const page = await context.newPage()
   await page.route((u) => u.hostname !== '127.0.0.1', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL }))
-  const cdp = await context.newCDPSession(page)
-  await cdp.send('Performance.enable')
+  const { cdp, read } = await openMetrics(context, page)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU_RATE })
-  const read = async (gc = false) => {
-    if (gc) for (let i = 0; i < 3; i++) await cdp.send('HeapProfiler.collectGarbage')
-    const { metrics } = await cdp.send('Performance.getMetrics')
-    return Object.fromEntries(metrics.map((m) => [m.name, m.value]))
-  }
   await page.goto(url, { waitUntil: 'load' })
   return { context, page, read }
 }
-
-const cost = (a, b) => ({
-  scriptMs: (b.ScriptDuration - a.ScriptDuration) * 1000,
-  layoutMs: (b.LayoutDuration - a.LayoutDuration) * 1000,
-  styleMs: (b.RecalcStyleDuration - a.RecalcStyleDuration) * 1000,
-  taskMs: (b.TaskDuration - a.TaskDuration) * 1000,
-  layouts: b.LayoutCount - a.LayoutCount,
-  styles: b.RecalcStyleCount - a.RecalcStyleCount,
-})
 
 /** 1 ページを開いて、初回の描画・何もしない間・幅の変更・色の切り替えの負荷と、保持するメモリを測る */
 async function measurePage(browser, base, nav) {

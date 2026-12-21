@@ -53,6 +53,7 @@
     "check:design": "node dist/cli.js check",
     "audit:design": "node scripts/audit-design.mjs",
     "smoke": "node scripts/smoke.mjs",
+    "perf:many": "node scripts/perf/many.mjs",
     "perf:catalog": "node scripts/perf/catalog.mjs",
     "perf:parts": "node scripts/perf/parts.mjs",
     "health:analysis": "node scripts/health/run.mjs analysis",

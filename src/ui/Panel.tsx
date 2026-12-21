@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { IconButton } from './Button'
 import { CopyText } from './CopyText'
+import { measureThenWrite } from './frame'
 import { ScrollBar } from './ScrollBar'
 
 // 固定ヘッダーの高さ（styles/components/panel.css の .pstick-bar と合わせる）
@@ -27,7 +28,8 @@ function useStuck<T extends HTMLElement>() {
     if (!el || !sc) return
     // スクロールしていないときは出さない（補足のない見出しは名前が上に詰まり、スクロールしなくても固定ヘッダーの高さより上に来るため）
     const check = () => setStuck(sc.scrollTop > 0 && el.getBoundingClientRect().bottom < sc.getBoundingClientRect().top + STICK_H)
-    check()
+    // 同じ描画で置かれるスクロールバーと、測る・書くをそろえる
+    measureThenWrite(check)
     sc.addEventListener('scroll', check, { passive: true })
     return () => sc.removeEventListener('scroll', check)
   }, [])

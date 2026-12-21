@@ -117,17 +117,19 @@ function StackMiniMap({ segs, markAt, contentW, contentH, towersH, offset }: { s
     const c = canvas.current
     const ctx = c?.getContext?.('2d')
     if (!c || !ctx || !box.w || !box.h || !contentW || !contentH) return
+    // canvas の大きさを変えるとレイアウトがやり直しになるので、色は先に読む
+    const css = getComputedStyle(c)
+    const [line, ink, pri] = ['--line-2', '--ink-3', '--pri'].map((name) => css.getPropertyValue(name))
     const dpr = window.devicePixelRatio || 1
     c.width = Math.round(box.w * dpr)
     c.height = Math.round(box.h * dpr)
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.clearRect(0, 0, box.w, box.h)
-    const css = getComputedStyle(c)
     const kx = box.w / contentW
     const X = (x: number) => (offset + x) * kx
     // 軸の線（0 件をまとめた列は破線）。軸の帯の上端の高さに引く
     const axisY = Math.round(box.h * (1 - STACK_AXIS / contentH)) - 0.5
-    ctx.strokeStyle = css.getPropertyValue('--line-2')
+    ctx.strokeStyle = line
     ctx.lineWidth = 1
     for (const g of segs) {
       ctx.setLineDash(g.kind === 'empty' ? [2, 2] : [])
@@ -142,12 +144,12 @@ function StackMiniMap({ segs, markAt, contentW, contentH, towersH, offset }: { s
       ctx.moveTo(d.x + r + grow, d.y)
       ctx.arc(d.x, d.y, r + grow, 0, Math.PI * 2)
     }
-    ctx.fillStyle = css.getPropertyValue('--ink-3')
+    ctx.fillStyle = ink
     ctx.beginPath()
     dots.forEach((d, i) => { if (i !== markAt) dot(d) })
     ctx.fill()
     if (dots[markAt]) {
-      ctx.fillStyle = css.getPropertyValue('--pri')
+      ctx.fillStyle = pri
       ctx.beginPath()
       dot(dots[markAt], 1)
       ctx.fill()
@@ -220,25 +222,37 @@ export function StackTimeline<T>({ label, periods, itemKey, itemLabel, renderIte
     return () => ro?.disconnect()
   }, [box])
 
-  // 期間が変わったら（開いたとき・単位を切り替えたとき）、大きさを合わせ直し、開いたときの位置へ送る
-  useLayoutEffect(() => {
+  // 開いたときの位置へ送る（いま描いている列の並びで決める）
+  const toStart = () => {
     const el = box.current
-    const next = stackFit(counts.reduce((most, n) => Math.max(most, n), 0), el?.clientHeight ?? 0, { size, sizes, cols })
-    pending.current = next
-    setFit(next)
-    // 大きさの範囲を変えたときも合わせ直す。sizes は配列なので値で比べる
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [periods, size, sizes[0], sizes[1], cols])
-  useLayoutEffect(() => {
-    const el = box.current
-    if (!el || pending.current !== fit) return
-    pending.current = null
+    if (!el) return
     const s = startRef.current
     const view = el.clientWidth
     el.scrollLeft = s === 'start' ? 0 : s === 'end' ? el.scrollWidth : s(segs, view)
     el.scrollTop = el.scrollHeight
     anchor.current = { h: el.clientHeight, bottom: 0 }
     setDims({ cw: el.clientWidth, sh: el.scrollHeight })
+  }
+  // 期間が変わったら（開いたとき・単位を切り替えたとき）、大きさを合わせ直し、開いたときの位置へ送る
+  useLayoutEffect(() => {
+    const el = box.current
+    const next = stackFit(counts.reduce((most, n) => Math.max(most, n), 0), el?.clientHeight ?? 0, { size, sizes, cols })
+    // 今の大きさのままでよければ、列を並べ直さずに送る
+    if (next.size === fit.size && next.cols === fit.cols) {
+      pending.current = null
+      toStart()
+      return
+    }
+    pending.current = next
+    setFit(next)
+    // 大きさの範囲を変えたときも合わせ直す。sizes は配列なので値で比べる
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [periods, size, sizes[0], sizes[1], cols])
+  useLayoutEffect(() => {
+    if (pending.current !== fit) return
+    pending.current = null
+    toStart()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fit, segs, box])
 
   const onLayoutRef = useRef(onLayout)

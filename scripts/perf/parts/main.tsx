@@ -1,6 +1,6 @@
 // 部品を数百個並べた負荷の見本。scripts/perf/parts.mjs が ?case= で 1 つずつ開いて測る。カタログと配布物には入らない。
 import '@ymasaki/ignite/styles.css'
-import { Combobox, DatePicker, useReturnFocus, Menu, Select, announce, toast, Toaster, AppShell, AvatarStack, CodeBlock, ScrollMap, StackTimeline, Canvas, Collapse, ColumnChart, DataTable, Kpi, KpiBand, LineChart, RollingNumber, SideNav, Skeleton, ScatterChart, TreeCard, TreeChart, WaveText, type TreeItem } from '@ymasaki/ignite'
+import { Button, Combobox, DatePicker, useReturnFocus, Menu, Select, announce, toast, Toaster, AppShell, AvatarStack, CodeBlock, ScrollMap, StackTimeline, Canvas, Collapse, ColumnChart, DataTable, Kpi, KpiBand, LineChart, RollingNumber, SideNav, Skeleton, ScatterChart, TreeCard, TreeChart, WaveText, type TreeItem } from '@ymasaki/ignite'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -248,6 +248,18 @@ function Day() {
   return <DatePicker label="日付" value={value} today="2026-01-04" onChange={setValue} />
 }
 
+// 1 行を選ぶたびに、行の数だけ描き直すかを見る。中身の行は画面の外から渡す固定の値。
+const PICK_KEYS = range(1000).map(String)
+const PICK_ROWS = PICK_KEYS.map(k => [{ content: '名前 ' + k }, { content: '担当' }, { content: Number(k) % 7 }, { content: '11/30' }])
+function Pick() {
+  const [picked, setPicked] = useState<string[]>([])
+  return <div style={{ height: 600 }}><DataTable label="選ぶ表" stickyHead columns={['名前', '担当', '件数', '期限']} rows={PICK_ROWS} rowKeys={PICK_KEYS} selected={picked} onSelect={setPicked} /></div>
+}
+
+// 修飾キーを押すたびに、ショートカット付きのボタンが描き直す量を見る。
+function Keys() {
+  return <div>{range(200).map(i => <Button key={i} shortcut="mod+s" onClick={() => {}}>{`保存 ${i}`}</Button>)}</div>
+}
 
 const CASES: Record<string, () => ReactNode> = {
   day: Day, small: () => <Combo count={40} />, combo: () => <Combo count={1000} />,
@@ -257,8 +269,13 @@ const CASES: Record<string, () => ReactNode> = {
   live: Release, toast: Release, series: Series, faces: Faces, marks: Marks,
   code: CodeSample, columns: Columns, scatter: Scatter, timeline: Timeline,
   kpi: () => <Band count={2} />, kpi8: () => <Band count={8} />,
+  pick: Pick, keys: Keys,
   rolling: Rolling, tree: Tree, collapse: Collapses, table: Table, mutating: Mutating,
   charts: Charts, skeleton: Skeletons, wave: Waves, shell: Shell,
 }
-const Case = CASES[new URLSearchParams(location.search).get('case') ?? '']
-createRoot(document.getElementById('root')!).render(Case ? <Case /> : <p>?case= に {Object.keys(CASES).join(' / ')} を指定します</p>)
+const params = new URLSearchParams(location.search)
+const Case = CASES[params.get('case') ?? '']
+const many = params.get('many')
+const root = createRoot(document.getElementById('root')!)
+if (many) void import('./many').then(({ Many }) => root.render(<Many name={many} />))
+else root.render(Case ? <Case /> : <p>?case= に {Object.keys(CASES).join(' / ')} を指定します</p>)

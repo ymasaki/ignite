@@ -62,6 +62,8 @@ export function domSetup() {
     });
 }
 export function render(node: ReactNode) { act(() => { root ??= createRoot(host); root.render(node); }); }
+// 同じ描画の末尾にまとめた書き込み（frame.ts の measureThenWrite）まで進める。画面に出る前の状態にあたる。
+export async function settle() { await act(async () => { await Promise.resolve(); }); }
 export function unmount() { act(() => root?.unmount()); root = undefined; }
 export function el<T extends Element = HTMLElement>(selector: string): T { const value = document.querySelector<T>(selector); expect(value, selector).not.toBeNull(); return value!; }
 export function event(target: EventTarget, type: string, props: Record<string, unknown> = {}) {

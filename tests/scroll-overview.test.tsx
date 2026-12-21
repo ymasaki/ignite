@@ -2,7 +2,7 @@
 import { useRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { overviewCurrent, overviewKeySeek, overviewSeek, overviewWindow, ScrollMap, ScrollOverview, thinMarks, type ScrollMark } from '../src/ui/ScrollOverview';
-import { domSetup, el, event, frame, key, render, resize } from './dom';
+import { domSetup, el, event, frame, key, render, resize, settle } from './dom';
 
 domSetup();
 
@@ -126,7 +126,7 @@ describe('ScrollOverview', () => {
         expect(document.querySelector('.sov-tick.on')?.textContent).toBe('2002');
     });
 
-    it('棒・名前を省くときも元の番号を使い、位置が同じままの再測定・名前の変更も反映する', () => {
+    it('棒・名前を省くときも元の番号を使い、位置が同じままの再測定・名前の変更も反映する', async () => {
         const marks = [{ at: 0, label: 'A' }, { at: 300, label: 'B', value: 1 }, { at: 700, label: 'C', value: 2 }];
         render(<Timeline marks={marks} />);
         giveBand(100);
@@ -137,8 +137,10 @@ describe('ScrollOverview', () => {
         expect(el('.sov-bars > i.on').style.left).toBe('30%');
         expect(document.querySelector('.sov-tick.on')).toBeNull();
         giveBand();
+        await settle();
         expect(el('.sov-tick.on').textContent).toBe('B');
         render(<Timeline marks={[marks[0], { ...marks[1], value: 0, label: '更新' }, marks[2]]} />);
+        await settle();
         expect(el('.area').scrollLeft).toBe(300);
         expect(el('.sov-tick.on').textContent).toBe('更新');
         expect(el('.scroll-overview').getAttribute('aria-valuetext')).toBe('更新');
@@ -209,7 +211,7 @@ describe('ScrollOverview', () => {
         expect([...sizer.children].map((c) => c.textContent)).toEqual(['1960年代', '1970年代', '2020年代']);
     });
 
-    it('つないだ枠に data-scroll-overview を付けて OS のスクロールバーを隠し、外すと戻す', () => {
+    it('つないだ枠に data-scroll-overview を付けて OS のスクロールバーを隠し、外すと戻す', async () => {
         const marks: ScrollMark[] = [{ at: 0, label: '2000' }];
         function Toggle({ on }: { on: boolean }) {
             const ref = useRef<HTMLDivElement>(null);
@@ -221,6 +223,7 @@ describe('ScrollOverview', () => {
             );
         }
         render(<Toggle on />);
+        await settle();
         expect(el('.area').hasAttribute('data-scroll-overview')).toBe(true);
         render(<Toggle on={false} />);
         expect(el('.area').hasAttribute('data-scroll-overview')).toBe(false);
@@ -282,7 +285,7 @@ describe('ScrollOverview', () => {
         expect([area.scrollLeft, area.scrollTop]).toEqual([300, 110]);
     });
 
-    it('全体が表示に収まるときは操作を止め、Tab で止まらない', () => {
+    it('全体が表示に収まるときは操作を止め、Tab で止まらない', async () => {
         function Short() {
             const ref = useRef<HTMLDivElement>(null);
             return (
@@ -296,6 +299,7 @@ describe('ScrollOverview', () => {
             );
         }
         render(<Short />);
+        await settle();
         const ov = el('.scroll-overview');
         expect(ov.getAttribute('aria-disabled')).toBe('true');
         expect(ov.tabIndex).toBe(-1);

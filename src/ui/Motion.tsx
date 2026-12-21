@@ -75,12 +75,15 @@ export function Expandable({ lines = 6, more = '続きを読む', less = '折り
     const el = ref.current
     if (!el) return
     const measure = () => {
-      const o = el.scrollHeight > limit() + 4
+      const max = limit()
+      const o = el.scrollHeight > max + 4
       setOver(o)
-      if (!open) el.style.maxHeight = o ? `${limit()}px` : ''
+      return () => { if (!open) el.style.maxHeight = o ? `${max}px` : '' }
     }
-    measure()
-    const ro = new ResizeObserver(measure)
+    // 測るのと over の反映はその場で行い（ボタンを画面に出る前に描く）、高さはほかの部品も測り終えてから書く
+    const write = measure()
+    measureThenWrite(() => write)
+    const ro = new ResizeObserver(() => measure()())
     ro.observe(el)
     return () => ro.disconnect()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -200,10 +203,13 @@ export function CollapseInline({ open, gap, children }: { open: boolean; gap?: s
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    const measure = () => el.style.setProperty('--collapse-w', `${el.scrollWidth}px`)
-    measure()
+    const measure = () => {
+      const width = `${el.scrollWidth}px`
+      return () => el.style.setProperty('--collapse-w', width)
+    }
+    measureThenWrite(measure)
     // 並びの幅で中身が出入りする（FitBar など）ので、置き場所の幅が変わったら測り直す
-    const ro = new ResizeObserver(measure)
+    const ro = new ResizeObserver(() => measure()())
     if (el.parentElement) ro.observe(el.parentElement)
     return () => ro.disconnect()
   }, [])

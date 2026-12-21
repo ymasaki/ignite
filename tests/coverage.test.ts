@@ -37,6 +37,16 @@ it('性能計測の既定対象はカタログの全ページと設定を一度�
   expect(keys.sort()).toEqual([...PAGES.map(p => p.key), 'settings'].sort())
 })
 
+it('多数並べたときの費用を測る見本に、画面に並べて使う部品がすべてある', () => {
+  // 画面に 1 つだけ置くもの（枠・画面の型・窓・全体の置き場）と、中身を包むだけで自分では測らないもの
+  const ALONE = new Set(['AppShell', 'Brand', 'SideAccount', 'SideIconButton', 'SideStatus', 'Drawer', 'Dialog', 'ConfirmDialog', 'Toaster', 'AuthScreen', 'ListScreen', 'DashboardScreen', 'SettingsScreen', 'ScreenBar', 'Board', 'SettingsButton', 'ThemeSettings', 'AssistSettings', 'ReleasePanel', 'ChronicleMap',
+    'ExternalLink', 'LinkButton', 'Code', 'EmptyState', 'ChartCard', 'ChartGrid', 'SettingBody', 'SettingGroup', 'SettingKey'])
+  // PanelHeader・ScrollBar は Panel、ScrollMap・ScrollOverview（旧名）は Marks の見本で測る
+  const many = read('scripts/perf/parts/many.tsx').replace(/^import .*$/gm, '')
+  const missing = parts.filter((p) => !ALONE.has(p) && !['ScrollBar', 'ScrollOverview'].includes(p) && !new RegExp(`<${p}\\b`).test(many))
+  expect(missing).toEqual([])
+})
+
 describe('コードの字句分け', () => {
   const kinds = (code: string, lang: Parameters<typeof codeLines>[1]) => codeLines(code, lang).flat().filter((t) => t.kind).map((t) => [t.kind, t.text])
   it('字句をつなげると元のコードに戻る（改行は行で表す）', () => {

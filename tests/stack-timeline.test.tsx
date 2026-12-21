@@ -3,7 +3,7 @@ import { useRef } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StackTimeline, type StackPeriod } from '../src/ui/StackTimeline';
 import { STACK_AXIS, STACK_TOP, STACK_TOWER_BOTTOM, stackFit, stackLayout, stackMiniDots, stackSegmentAt, stackSegments, stackTowersHeight, stackWidth } from '../src/ui/stackGeometry';
-import { click, domSetup, el, render, resize } from './dom';
+import { click, domSetup, el, render, resize, settle } from './dom';
 
 domSetup();
 
@@ -73,7 +73,7 @@ describe('StackTimeline', () => {
         resize();
         expect(draw).not.toHaveBeenCalled();
     });
-    it('塔・まとめた空き列・軸を描き、項目と期間を押すと知らせ、選択と目印に印を付ける', () => {
+    it('塔・まとめた空き列・軸を描き、項目と期間を押すと知らせ、選択と目印に印を付ける', async () => {
         const onItem = vi.fn();
         const onPeriod = vi.fn();
         const segs = vi.fn();
@@ -82,6 +82,7 @@ describe('StackTimeline', () => {
             return <StackTimeline label="メンバーの年表" unit="名" periods={PERIODS} itemKey={(p) => p.id} itemLabel={(p) => `${p.name}・参加`} renderItem={(p) => <b>{p.name[0]}</b>} onItem={onItem} onPeriod={onPeriod} active="2022-1" mark="2019-0" scrollRef={ref} onLayout={segs} />;
         }
         render(<View />);
+        await settle();
         expect(el('.stk-scroll').getAttribute('aria-label')).toBe('メンバーの年表');
         expect(el('.stk-scroll').hasAttribute('data-scroll-overview')).toBe(true);
         expect([...document.querySelectorAll('.stk-tower')].map((t) => t.getAttribute('aria-label'))).toEqual(['2019年 2名', '2022年 3名']);

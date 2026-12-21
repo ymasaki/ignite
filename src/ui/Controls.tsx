@@ -8,6 +8,7 @@ import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { shortcutsOn } from '../assist'
 import { useField, useLabelClick } from './Field'
+import { measureThenWrite } from './frame'
 import { RollingNumber, reducedMotion } from './Motion'
 
 /**
@@ -26,21 +27,24 @@ export function useThumb<E extends HTMLElement = HTMLDivElement>(value: string) 
     const th = thumb.current
     if (!box || !th) return
     let sliding = false
-    const place = () => {
+    // 測り切ってから書く（1 つ書くごとに次を測ると、そのたびにレイアウトを計算し直す）
+    const measure = () => {
       const on = box.querySelector<HTMLElement>('[aria-pressed="true"], [aria-selected="true"], [aria-current="page"]')
-      th.style.opacity = on ? '1' : '0'
-      if (!on || !box.clientWidth) return
-      th.style.left = `${(on.offsetLeft / box.clientWidth) * 100}%`
-      th.style.width = `${(on.offsetWidth / box.clientWidth) * 100}%`
-      th.style.top = `${on.offsetTop}px`
-      th.style.height = `${on.offsetHeight}px`
+      const width = box.clientWidth
+      const at = on && width ? { left: `${(on.offsetLeft / width) * 100}%`, width: `${(on.offsetWidth / width) * 100}%`, top: `${on.offsetTop}px`, height: `${on.offsetHeight}px` } : null
+      return () => {
+        th.style.opacity = on ? '1' : '0'
+        if (at) Object.assign(th.style, at)
+      }
     }
+    const place = () => measure()()
     const start = () => (sliding = true)
     const end = () => {
       sliding = false
       place()
     }
-    place()
+    // 切り替えやタブが並ぶ画面でも、まとめて測ってから書く
+    measureThenWrite(measure)
     th.addEventListener('transitionrun', start)
     th.addEventListener('transitionend', end)
     th.addEventListener('transitioncancel', end)

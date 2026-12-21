@@ -2,7 +2,7 @@
 import { useRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { ScrollBar, scrollBarMetrics, scrollTopFromDrag } from '../src/ui/ScrollBar';
-import { advance, domSetup, el, event, render, resize, unmount } from './dom';
+import { advance, domSetup, el, event, render, resize, unmount, settle } from './dom';
 
 domSetup();
 
@@ -89,7 +89,7 @@ describe('ScrollBar', () => {
         expect(el('.area').hasAttribute('data-scroll-rail')).toBe(false);
     });
 
-    it('タッチ環境ではみ出すと表示され、スクロールとつまみドラッグに追従する', () => {
+    it('タッチ環境ではみ出すと表示され、スクロールとつまみドラッグに追従する', async () => {
         setCoarse(true);
         let areaNode: HTMLDivElement | null = null;
         function Box({ h = 2000 }: { h?: number }) {
@@ -111,6 +111,7 @@ describe('ScrollBar', () => {
             );
         }
         render(<Box />);
+        await settle();
         const area = el('.area');
         const rail = el('.scroll-rail');
         const thumb = el('.scroll-thumb');
