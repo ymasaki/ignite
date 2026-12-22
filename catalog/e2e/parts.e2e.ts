@@ -2215,46 +2215,51 @@ const setFx = async (page: import('@playwright/test').Page, v: string) => {
   await page.evaluate((x) => window.fx!(x), v)
 }
 
-test('まとまりの余白: どの部品を先頭に置いても、見出しの線から中身までと左端がそろう', async ({ page }) => {
+test('SettingGroup・Section の余白: どの部品を先頭に置いても、見出しの線から中身までと左端がそろう', async ({ page }) => {
   await open(page, 'overview')
   await page.addScriptTag({ type: 'module', content: `import { mountSectionParts } from '/e2e/sectionParts.tsx'; mountSectionParts()` })
   await page.waitForSelector('[data-part=SettingRow]')
-  // 書体と、部品が測ってから決める大きさが落ち着くまで測り直す
-  await expect(async () => {
-  const rows = await page.evaluate(() => [...document.querySelectorAll('[data-part]:not([data-part=SettingRow])')].map((w) => {
-    const line = w.querySelector('.section-h, .setting-h')!
-    let top = Infinity
-    let left = Infinity
-    // 目に見えるもの（文字・地・枠・絵）だけの上端と左端。背景だけの余白は数えない
-    const walk = (el: Element) => {
-      const cs = getComputedStyle(el)
-      if (cs.visibility === 'hidden' || cs.opacity === '0') return
-      const add = (r: DOMRect) => { if (r.width >= 2 && r.height >= 2) { top = Math.min(top, r.top); left = Math.min(left, r.left) } }
-      if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' || cs.backgroundImage !== 'none' || getComputedStyle(el, '::before').backgroundImage !== 'none' || (parseFloat(cs.borderTopWidth) && cs.borderTopStyle !== 'none') || el.tagName === 'svg') add(el.getBoundingClientRect())
-      if (el.tagName === 'svg') return
-      for (const n of el.childNodes) {
-        if (n instanceof Element) walk(n)
-        else if (n.textContent?.trim()) {
-          // 字の枠の高さは書体（端末）で変わるので、行の高さの枠に直して比べる（行の中央は字の枠の中央と同じ）
-          const range = document.createRange()
-          range.selectNodeContents(n)
-          const r = range.getClientRects()[0]
-          const lh = parseFloat(cs.lineHeight) || r.height
-          const lineTop = r.top + r.height / 2 - lh / 2
-          const y = cs.display === 'inline' ? lineTop : Math.max(lineTop, el.getBoundingClientRect().top)
-          add(new DOMRect(r.left, y, r.width, lh))
+  // 端末によって使われる書体が違うので、字の枠の高さが違う書体に替えても同じ結果になることも見る
+  for (const font of ['', 'Times New Roman', 'Hiragino Mincho ProN', 'Arial Unicode MS']) {
+    if (font) await page.addStyleTag({ content: `#fx *{font-family:'${font}'!important}` })
+    // 書体と、部品が測ってから決める大きさが落ち着くまで測り直す
+    await expect(async () => {
+      const rows = await page.evaluate(() => [...document.querySelectorAll('[data-part]:not([data-part=SettingRow])')].map((w) => {
+        const line = w.querySelector('.section-h, .setting-h')!
+        let top = Infinity
+        let left = Infinity
+        // 目に見えるもの（文字・地・枠・絵）だけの上端と左端。背景だけの余白は数えない
+        const walk = (el: Element) => {
+          const cs = getComputedStyle(el)
+          if (cs.visibility === 'hidden' || cs.opacity === '0') return
+          const add = (r: DOMRect) => { if (r.width >= 2 && r.height >= 2) { top = Math.min(top, r.top); left = Math.min(left, r.left) } }
+          if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' || cs.backgroundImage !== 'none' || getComputedStyle(el, '::before').backgroundImage !== 'none' || (parseFloat(cs.borderTopWidth) && cs.borderTopStyle !== 'none') || el.tagName === 'svg') add(el.getBoundingClientRect())
+          if (el.tagName === 'svg') return
+          for (const n of el.childNodes) {
+            if (n instanceof Element) walk(n)
+            else if (n.textContent?.trim()) {
+              // 字の枠の高さは書体（端末）で変わるので、行の高さの枠に直して比べる（行の中央は字の枠の中央と同じ）
+              const range = document.createRange()
+              range.selectNodeContents(n)
+              const r = range.getClientRects()[0]
+              if (!r) continue
+              const lh = parseFloat(cs.lineHeight) || r.height
+              const lineTop = r.top + r.height / 2 - lh / 2
+              const y = cs.display === 'inline' ? lineTop : Math.max(lineTop, el.getBoundingClientRect().top)
+              add(new DOMRect(r.left, y, r.width, lh))
+            }
+          }
         }
-      }
-    }
-    for (let el = line.nextElementSibling; el; el = el.nextElementSibling) walk(el)
-    const l = line.getBoundingClientRect()
-    return { name: `${(w as HTMLElement).dataset.frame} ${(w as HTMLElement).dataset.part}`, top: top - l.bottom, left: left - l.left }
-  }))
-  expect(rows.length).toBeGreaterThan(100)
-  // 上は 12px。文の中に並ぶ部品（LinkButton・Tag など）は、行の中の位置の分（〜3px）だけ下がる。Spinner は回る円の外接、Pagination は中央ぞろえなので左端を見ない
-  const off = rows.filter((r) => !(r.top >= 11 && r.top <= 15.5) || (!/Pagination|Spinner/.test(r.name) && Math.abs(r.left) > 1))
-  expect(off.filter((r) => !(/Spinner/.test(r.name) && r.top > 9))).toEqual([])
-  }).toPass({ timeout: 10000 })
+        for (let el = line.nextElementSibling; el; el = el.nextElementSibling) walk(el)
+        const l = line.getBoundingClientRect()
+        return { name: `${(w as HTMLElement).dataset.frame} ${(w as HTMLElement).dataset.part}`, top: top - l.bottom, left: left - l.left }
+      }))
+      expect(rows.length).toBeGreaterThan(100)
+      // 上は 12px。文の中に並ぶ部品（LinkButton・Tag など）は、行の中の位置の分（〜3px）だけ下がる。Spinner は回る円の外接、Pagination は中央ぞろえなので左端を見ない
+      const off = rows.filter((r) => !(r.top >= 11 && r.top <= 15.5) || (!/Pagination|Spinner/.test(r.name) && Math.abs(r.left) > 1))
+      expect(off.filter((r) => !(/Spinner/.test(r.name) && r.top > 9))).toEqual([])
+    }).toPass({ timeout: 10000 })
+  }
 })
 
 test('AvatarStack: 内容で幅が決まる一覧の末尾でも全員を表示して選べる', async ({ page }) => {
