@@ -2215,6 +2215,39 @@ const setFx = async (page: import('@playwright/test').Page, v: string) => {
   await page.evaluate((x) => window.fx!(x), v)
 }
 
+test('まとまりの余白: どの部品を先頭に置いても、見出しの線から中身までと左端がそろう', async ({ page }) => {
+  await open(page, 'overview')
+  await page.addScriptTag({ type: 'module', content: `import { mountSectionParts } from '/e2e/sectionParts.tsx'; mountSectionParts()` })
+  await page.waitForSelector('[data-part=SettingRow]')
+  // 書体と、部品が測ってから決める大きさが落ち着くまで測り直す
+  await expect(async () => {
+  const rows = await page.evaluate(() => [...document.querySelectorAll('[data-part]:not([data-part=SettingRow])')].map((w) => {
+    const line = w.querySelector('.section-h, .setting-h')!
+    let top = Infinity
+    let left = Infinity
+    // 目に見えるもの（文字・地・枠・絵）だけの上端と左端。背景だけの余白は数えない
+    const walk = (el: Element) => {
+      const cs = getComputedStyle(el)
+      if (cs.visibility === 'hidden' || cs.opacity === '0') return
+      const add = (r: DOMRect) => { if (r.width >= 2 && r.height >= 2) { top = Math.min(top, r.top); left = Math.min(left, r.left) } }
+      if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' || cs.backgroundImage !== 'none' || (parseFloat(cs.borderTopWidth) && cs.borderTopStyle !== 'none') || el.tagName === 'svg') add(el.getBoundingClientRect())
+      if (el.tagName === 'svg') return
+      for (const n of el.childNodes) {
+        if (n instanceof Element) walk(n)
+        else if (n.textContent?.trim()) { const r = document.createRange(); r.selectNodeContents(n); add(r.getBoundingClientRect()) }
+      }
+    }
+    for (let el = line.nextElementSibling; el; el = el.nextElementSibling) walk(el)
+    const l = line.getBoundingClientRect()
+    return { name: `${(w as HTMLElement).dataset.frame} ${(w as HTMLElement).dataset.part}`, top: top - l.bottom, left: left - l.left }
+  }))
+  expect(rows.length).toBeGreaterThan(100)
+  // 上は 12px。文字は行の高さの分（〜3px）だけ下がる。Spinner は回る円の外接、Pagination は中央ぞろえなので左端を見ない
+  const off = rows.filter((r) => !(r.top >= 11 && r.top <= 15.5) || (!/Pagination|Spinner/.test(r.name) && Math.abs(r.left) > 1))
+  expect(off.filter((r) => !(/Spinner/.test(r.name) && r.top > 9))).toEqual([])
+  }).toPass({ timeout: 10000 })
+})
+
 test('AvatarStack: 内容で幅が決まる一覧の末尾でも全員を表示して選べる', async ({ page }) => {
   await mount(page, 'avatarRow')
   const row = page.locator('#fx .er-trail')

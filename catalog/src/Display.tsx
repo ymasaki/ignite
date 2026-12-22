@@ -2,7 +2,7 @@ import IconBuilding from '@tabler/icons-react/dist/esm/icons/IconBuilding.mjs'
 import IconFolder from '@tabler/icons-react/dist/esm/icons/IconFolder.mjs'
 import IconSearch from '@tabler/icons-react/dist/esm/icons/IconSearch.mjs'
 import IconStar from '@tabler/icons-react/dist/esm/icons/IconStar.mjs'
-import { Avatar, AvatarGroup, AvatarStack, Badge, Button, Chip, DataTable, EntityRow, fitSlots, Highlight, IconBox, KeyValues, MarkPicker, Prose, ScreenBar, Section, Segmented, SIDE_ICON_SIZE, SideAccount, SideIconButton, SideStatus, SubHeading, Tag, useFitCount, type TableSort } from '@ymasaki/ignite'
+import { Avatar, AvatarGroup, AvatarStack, Badge, Button, Chip, DataTable, EmptyState, EntityRow, fitSlots, Highlight, IconBox, KeyValues, MarkPicker, Prose, ScreenBar, Section, Segmented, SIDE_ICON_SIZE, SideAccount, SideIconButton, SideStatus, SubHeading, Tag, useFitCount, type TableSort } from '@ymasaki/ignite'
 import { useState } from 'react'
 import { PROJECTS } from './data'
 import { Case, Cases, Page, Spec } from './kit'
@@ -95,6 +95,7 @@ export function DataPage({ target }: { target?: string | null }) {
       <Spec page={p} id="kv">
         <div className="cat-sheet">
           <Section title="概要"><KeyValues rows={[['担当', '佐藤 葵'], ['状態', '進行中'], ['タスク', '42 件', { num: true }]]} /></Section>
+          <Section title="確認する人"><EmptyState>まだ誰もいません</EmptyState></Section>
           <SubHeading count={2}>メモ</SubHeading>
           <Prose>デザインを更新し、表示速度を改善する</Prose>
         </div>

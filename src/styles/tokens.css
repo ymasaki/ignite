@@ -83,6 +83,7 @@
   --control-h:40px;
   /* 部品の中の余白の目盛り（DESIGN.md 5 章。4 の倍数） */
   --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px;
+  --section-gap:var(--space-3); /* まとまり（Section・SettingGroup）の見出しの線から中身まで。余白は枠が持ち、部品は外側の余白を持たない（DESIGN.md 5 章） */
 
   /* 重なり順（DESIGN.md 4 章「重なり」）。下から順に。Dialog はブラウザの最前面に出るのでここに持たない */
   --z-scrim:65; --z-drawer:70; --z-popover:85; --z-toast:110; --z-tip:120; --z-skip:200;

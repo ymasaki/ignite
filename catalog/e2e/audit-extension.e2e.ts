@@ -206,6 +206,24 @@ test('セクション見出しの左端が下のアイコンにそろってい�
   ])
 })
 
+test('まとまりの見出しの線から中身までの余白が違う違反を検出し、そろう構成は通す', async ({ page }) => {
+  await page.setContent(`<style>
+    :root{--section-gap:12px} body{margin:0;font-size:16px} h2,h3,p{margin:0;font:inherit}
+    .section-h{margin-bottom:12px} .setting-body{padding-top:12px} .pad{padding-top:8px} .card{padding:16px;border:1px solid black}
+  </style>
+    <section class="section"><div class="section-h"><h3>方針</h3></div><p class="empty good">なし</p></section>
+    <section class="section"><div class="section-h"><h3>方針</h3></div><div class="pad"><p class="empty bad-wrap">なし</p></div></section>
+    <section class="section"><div class="section-h"><h3>方針</h3></div><div class="card"><p class="prose in-card">本文</p></div></section>
+    <section class="setting-group"><div class="setting-h"><h2>人</h2></div><div class="setting-body"><div><p class="empty good">なし</p></div></div></section>
+    <section class="setting-group"><div class="setting-h"><h2>人</h2></div><p class="prose bad-direct">本文</p></section>
+    <section class="setting-group"><div class="setting-h"><h2>人</h2></div><div class="setting-row">行</div></section>`)
+  const gaps = (await measure(page, args)).filter((f) => f.rule === 'まとまりの余白（5 章）')
+  expect(gaps.map((f) => [f.where, f.actual])).toEqual([
+    ['div.pad > p.empty.bad-wrap', '20px'],
+    ['section.setting-group > p.prose.bad-direct', '0px'],
+  ])
+})
+
 test('操作の重なりは寸法の読み取りを抑え、DOM順・1pxの境界・包含を保つ', async ({ page }) => {
   await page.setContent(`<style>.bar{position:relative}button,.notice{position:absolute;top:0;width:20px;height:20px;padding:0;border:0}</style>
     <div class="bar"><button class="right" style="left:18px"></button><button class="left" style="left:0"></button><button class="middle" style="left:9px"></button>

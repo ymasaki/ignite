@@ -587,6 +587,27 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
     }
     sectionHeadingAlignment()
 
+    const sectionGap = () => {
+      // 5 章: 見出しの線から中身までは --section-gap。部品や、部品を包んだ入れ物が余白を足すと、まとまりごとに中身の始まりがずれる
+      const LEAF = '.empty:not(.inset), .prose, .kv, .form-field, .radios, .notice, .field, .btn, .seg, .tabs, .subhead'
+      for (const head of document.querySelectorAll('.section > .section-h, .setting-group > .setting-h')) {
+        if (!visible(head) || head.closest('[inert]')) continue
+        const gap = parseFloat(getComputedStyle(head).getPropertyValue('--section-gap'))
+        if (!gap) continue
+        let el: Element | null = head.nextElementSibling
+        // 先頭の子をたどる。自分の枠・地を持つ入れ物（カードなど）の中と、行の高さで間を持つ SettingRow は測らない
+        while (el && !el.matches(LEAF)) {
+          const cs = getComputedStyle(el)
+          if (el.matches('.setting-row') || parseFloat(cs.borderTopWidth) > 0 || cs.backgroundColor !== 'rgba(0, 0, 0, 0)') { el = null; break }
+          el = [...el.children].find(visible) || null
+        }
+        if (!el || !visible(el)) continue
+        const actual = bounds(el).top - bounds(head).bottom
+        if (!near(actual, gap)) out.push({ rule: 'まとまりの余白（5 章）', where: parentWho(el), expected: `見出しの線から ${gap}px`, actual: `${Math.round(actual)}px` })
+      }
+    }
+    sectionGap()
+
     return out
   }, args)
 }

@@ -2,13 +2,21 @@
 
 /* まとまりの見出し（詳細パネルの区切りなど）。下の薄い主要色の線がまとまりの頭の印（小見出し .subhead には線を引かない） */
 .section + .section{margin-top:4px}
-.section-h{display:flex;align-items:center;justify-content:space-between;margin:18px 0 8px;padding-bottom:6px;border-bottom:2px solid var(--pri-soft-2);font-size:var(--fs-14);font-weight:700}
+.section-h{display:flex;align-items:center;justify-content:space-between;margin:18px 0 var(--section-gap);padding-bottom:6px;border-bottom:2px solid var(--pri-soft-2);font-size:var(--fs-14);font-weight:700}
 .section-t{margin:0;font:inherit}
 .section-c{margin-left:6px;font-size:var(--fs-12);font-weight:400;color:var(--ink-3)}
 /* まとまりの中の行（EntityRow）は、ホバー・選択の背景だけ左右へ 8px 広げ、先頭のアイコン・顔を見出し（.section-h）の左端にそろえる */
 .section .erow:not(.lg){width:calc(100% + 16px);margin-inline:-8px}
 .section :is(.suggest,.expand-body) .erow:not(.lg){width:100%;margin-inline:0}
 .section > .chain{padding-left:0}
+/* 線から中身までは --section-gap だけにする。上下に自分の余白を持つ部品（行のホバーの地 7px・小見出しの前の間 10px）は、まとまりの端に来たときにその分を引く。
+   中身を 1 つ包んだとき（タブの中身・AnimatedList など）も同じ */
+:is(.section-h,.setting-h) + .erow:not(.lg),.setting-body > .erow:not(.lg):first-child,:is(.section-h + *,.setting-h + :not(.setting-row,.setting-body),.setting-body > :first-child) > .erow:not(.lg):first-child{margin-top:-7px}
+.section > .erow:not(.lg):last-child,.setting-group > .erow:not(.lg):last-child,.setting-body > .erow:not(.lg):last-child{margin-bottom:-7px}
+:is(.section-h,.setting-h) + .subhead,.setting-body > .subhead:first-child,:is(.section-h + *,.setting-h + *,.setting-body > :first-child) > .subhead:first-child{padding-top:0}
+/* 空の 1 行は外側の余白を持たない。間を空けない枠（Section の直下）で前後に中身があるときだけ離す */
+.section > .empty:not(:last-child){margin-bottom:8px}
+.section > :not(.section-h) + .empty{margin-top:8px}
 
 /* 一覧の中の小見出し。既定はまとまりの左端にそろえ、.inset は余白 8px の行（.erow）のアイコンの左端にそろえる */
 .subhead{display:flex;align-items:center;gap:6px;padding:10px 0 4px var(--subhead-pl,0px);font-size:var(--fs-12);font-weight:700;color:var(--ink-2)} /* 左の余白は置き場所で変えられる（--subhead-pl） */
@@ -53,9 +61,11 @@
 .notice.ok{background:var(--ok-soft);color:var(--ok-ink)}
 .notice.info{background:var(--panel-2);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line)}
 
-/* 空の状態。.empty は一覧の中の 1 行、.empty-state は画面いっぱいの案内 */
-.empty{margin:0;padding:8px 2px;font-size:var(--fs-13);color:var(--ink-3)}
+/* 空の状態。.empty は一覧の中の 1 行（外側の余白は置いた枠が持つ）、.empty-state は画面いっぱいの案内 */
+.empty{margin:0;font-size:var(--fs-13);color:var(--ink-3)}
 .empty.inset{padding:16px 12px}
+.lscreen-body > .empty{padding:16px var(--bar-x)}
+.pb > .empty:first-child{margin-top:8px}
 .empty-state{display:grid;flex:1;align-content:center;justify-items:center;gap:8px;padding:48px 24px;text-align:center;color:var(--ink-3)}
 .empty-state b{font-size:var(--fs-16);color:var(--ink)}
 .empty-state p{max-width:380px;margin:0;font-size:var(--fs-13);line-height:1.7}

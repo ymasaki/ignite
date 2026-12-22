@@ -4,6 +4,27 @@
 
 採用アプリは `npx ignite upgrade ./vendor/次の版.tgz`（[採用手順](docs/adopting.md#更新を取り込む)）でこの内容を確かめて取り込む。形式は [docs/releasing.md](docs/releasing.md)。
 
+## 1.49.0（2026-12-22）
+
+### 追加
+
+- トークン `--section-gap`（12px）。まとまりの見出しの線から中身までの余白で、`Section` と `SettingGroup` が共通で使う。
+- 監査に「まとまりの余白（5 章）」を足した。`Section`・`SettingGroup` の先頭の中身が、見出しの線から `--section-gap` の位置で始まっていないと指摘する。中身を包んだ入れ物に上の余白があると当たるので、その余白を外す。
+
+### 変更
+
+- 見出しの線から中身までの余白を 12px にそろえた。これまでは `Section` が 8px、`SettingBody` が 12px、`SettingGroup` に直接置いた中身が 0px だった。`SettingGroup` に直接置いた中身は、下にも `SettingBody` と同じ 8px が付く。
+- `EntityRow` の背景のための余白（上下 7px）と `SubHeading` の前の間（10px）を、まとまりの先頭では数えないようにした。`EntityRow` は末尾でも数えない。`SettingGroup` に直接置いた `EntityRow` も、先頭のアイコンが見出しの左端にそろう。
+
+### 修正
+
+- `EmptyState`（`title` なし）だけ中身の始まりが 8px 低く、左端が 2px ずれていたのを直した。
+- `SettingBody` の直下に置いた `LinkButton`・`Tag`・`Chip`・`CopyText` が、枠の幅へ引き伸ばされていたのを、中身の幅で左にそろえた。
+
+### 破壊的変更
+
+- `EmptyState`（`title` なし・`inset` なし）の余白（上下 8px・左右 2px）をなくした。`Section`・`SettingBody`・`PanelBody`・`ListScreen` の中や、`gap` のある入れ物の中では直すところはない。余白のない枠に直接置いている場合は `inset` を渡すか、入れ物に余白を付ける。
+
 ## 1.48.0（2026-12-22）
 
 ### 変更
