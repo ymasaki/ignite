@@ -2234,7 +2234,16 @@ test('まとまりの余白: どの部品を先頭に置いても、見出しの
       if (el.tagName === 'svg') return
       for (const n of el.childNodes) {
         if (n instanceof Element) walk(n)
-        else if (n.textContent?.trim()) { const r = document.createRange(); r.selectNodeContents(n); add(r.getBoundingClientRect()) }
+        else if (n.textContent?.trim()) {
+          // 字の枠の高さは書体（端末）で変わるので、行の高さの枠に直して比べる（行の中央は字の枠の中央と同じ）
+          const range = document.createRange()
+          range.selectNodeContents(n)
+          const r = range.getClientRects()[0]
+          const lh = parseFloat(cs.lineHeight) || r.height
+          const lineTop = r.top + r.height / 2 - lh / 2
+          const y = cs.display === 'inline' ? lineTop : Math.max(lineTop, el.getBoundingClientRect().top)
+          add(new DOMRect(r.left, y, r.width, lh))
+        }
       }
     }
     for (let el = line.nextElementSibling; el; el = el.nextElementSibling) walk(el)
@@ -2242,7 +2251,7 @@ test('まとまりの余白: どの部品を先頭に置いても、見出しの
     return { name: `${(w as HTMLElement).dataset.frame} ${(w as HTMLElement).dataset.part}`, top: top - l.bottom, left: left - l.left }
   }))
   expect(rows.length).toBeGreaterThan(100)
-  // 上は 12px。文字は行の高さの分（〜3px）だけ下がる。Spinner は回る円の外接、Pagination は中央ぞろえなので左端を見ない
+  // 上は 12px。文の中に並ぶ部品（LinkButton・Tag など）は、行の中の位置の分（〜3px）だけ下がる。Spinner は回る円の外接、Pagination は中央ぞろえなので左端を見ない
   const off = rows.filter((r) => !(r.top >= 11 && r.top <= 15.5) || (!/Pagination|Spinner/.test(r.name) && Math.abs(r.left) > 1))
   expect(off.filter((r) => !(/Spinner/.test(r.name) && r.top > 9))).toEqual([])
   }).toPass({ timeout: 10000 })
