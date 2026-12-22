@@ -96,7 +96,7 @@ export function Prose({ children }: { children: ReactNode }) {
 
 /**
  * まとまりの見出しと中身（詳細パネルの区切り、横に並べたまとまり）。見出しは 14px・太字で、下に薄い青の線を引く。
- * count は件数（灰色）、action は右端の操作
+ * count は件数（灰色）、action は見出しのすぐ横に置く操作（このまとまりへの追加など。通常の Button を渡すと、大きさは自動で 28px になる）
  */
 export function Section({ title, count, action, level = 3, children }: { title: ReactNode; count?: ReactNode; action?: ReactNode; level?: 2 | 3; children: ReactNode }) {
   const Heading = `h${level}` as const

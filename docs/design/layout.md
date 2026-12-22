@@ -36,6 +36,6 @@
   - `EmptyState`（`title` なし）は余白 0。前後との間は、置いた枠の `gap` で決める（`Section` の直下では前後に中身があるときだけ 8px）。
   - 例外は `SettingRow`。行の高さ（56px 以上）で間を持つので、線のすぐ下から始める。
   - 新しい部品に外側の余白（`margin`、地や枠のない `padding`）を持たせない。部品を足したら `catalog/e2e/sectionParts.tsx` に 1 行足すと、全部品の始まりと左端を比べるテストに入る。採用アプリの画面は監査の「まとまりの余白」が 1px を超えるずれを拾う。
-- 操作できる部品の高さ：ボタン 34px（ヘッダーの入力欄・ボタンは `--control-h` 40px）、一覧の行 36px 前後。
+- 操作できる部品の高さ：ボタン 34px（ヘッダーの入力欄・ボタンは `--control-h` 40px、見出しの横のボタンは 28px）、一覧の行 36px 前後。
 - アイコンは Tabler（`@tabler/icons-react`）。大きさ 14〜18px（空の状態の案内だけ 22px）、線の太さ 1.7〜1.8。
 - **セクション見出しは、選択やホバーの背景の外端ではなくアイコン・中身の左端にそろえる**（2026-11-29）。背景だけを持つ行（`.nav button`・`.erow`・`.setting-row.press`）は、見出しから見て背景が外へ出る形にする。左メニューの `.nav-h`（`.nav button` の左余白 12px に合わせてアイコン左端の 24px）と下の欄（`.side-status`・`.side-foot` の左余白 24px）、検索候補の `SubHeading inset`（8px）はアイコンの左端にそろえる。`Section`・`SettingGroup`（`SettingBody`）の中の `EntityRow` は背景だけを左右へ 8px 広げて先頭のアイコンを見出しの左端にそろえ、監査（`audit/measure.ts`）が 1px を超えるずれを拾う。

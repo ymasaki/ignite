@@ -2,8 +2,13 @@
 
 /* まとまりの見出し（詳細パネルの区切りなど）。下の薄い主要色の線がまとまりの頭の印（小見出し .subhead には線を引かない） */
 .section + .section{margin-top:4px}
-.section-h{display:flex;align-items:center;justify-content:space-between;margin:18px 0 var(--section-gap);padding-bottom:6px;border-bottom:2px solid var(--pri-soft-2);font-size:var(--fs-14);font-weight:700}
-.section-t{margin:0;font:inherit}
+/* 操作（action）は見出しのすぐ横に置く。右端に離すと、広い画面で何の操作かわかりにくい */
+.section-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:18px 0 var(--section-gap);padding-bottom:6px;border-bottom:2px solid var(--pri-soft-2);font-size:var(--fs-14);font-weight:700}
+.section-t{min-width:0;margin:0;font:inherit}
+/* 見出しの横のボタン（Section・SettingGroup の action）。標準の 34px は見出しより大きく見えるので 28px に詰め、見出しの太字を受け継がない */
+:is(.section-h,.setting-h) > .btn,:is(.section-h,.setting-h) > .popover > .btn{gap:4px;height:28px;padding:0 10px;border-radius:8px;font-size:var(--fs-12)}
+:is(.section-h,.setting-h) > .btn:not(.danger),:is(.section-h,.setting-h) > .popover > .btn:not(.danger){font-weight:400}
+:is(.section-h,.setting-h) > .btn > svg{width:14px;height:14px}
 .section-c{margin-left:6px;font-size:var(--fs-12);font-weight:400;color:var(--ink-3)}
 /* まとまりの中の行（EntityRow）は、ホバー・選択の背景だけ左右へ 8px 広げ、先頭のアイコン・顔を見出し（.section-h）の左端にそろえる */
 .section .erow:not(.lg){width:calc(100% + 16px);margin-inline:-8px}

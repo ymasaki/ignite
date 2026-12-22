@@ -16,6 +16,7 @@ defineIgniteAudit({
   nestOk: ['.cat-box', '.cat-phone', '.cat-demo-frame', '.cat-canvas', '.kpis'],
   // 1 章の例外: ログインの型は、アプリでは AppShell の外（測らない場所）に置く。カタログは見本として本体の中に出すので、面の下の補足（見本の形の切り替え）を除く
   bareOk: ['.auth-foot'],
+  exceptions: [{ match: /^主ボタンは 1 つまで 画面 .*（登録する・送信する.*）$/, why: '7 章の例外: ボタンの見本の画面は、主ボタンの使い方を並べて見せる' }],
   screens: [
     { name: '概要', path: '/' },
     { name: 'セットアップ', path: '/?nav=setup' },

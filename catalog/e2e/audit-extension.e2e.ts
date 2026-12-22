@@ -156,6 +156,23 @@ test('本体の中で角丸の枠の外に置いた中身を拾い、枠・帯�
   expect(bare(await measure(page, { ...args, bareOk: '.sample' }))).toEqual(['h2.bare の中の h2.bare', 'div.loose の中の button'])
 })
 
+test('主ボタンの置き場所と数の違反を拾い、枠線のボタン・見えないもの・窓ごとに 1 つは拾わない', async ({ page }) => {
+  const run = async (html: string) => {
+    await page.setContent(`<style>body{margin:0;font-size:16px}</style><div class="mainwrap">${html}</div>`)
+    const found = await measure(page, args)
+    // 見出しの横の通常のボタンは 28px が決まりの高さ
+    expect(found.filter((f) => f.rule.startsWith('ボタンの高さ') && f.where === 'div.section-h > button.btn')).toEqual([])
+    return found.filter((f) => f.rule.startsWith('主ボタン')).map((f) => [f.where, f.actual])
+  }
+  const ok = '<button class="btn">開く</button><button class="btn pri" style="display:none">隠れた追加</button>'
+  const heading = '<div class="section-h"><h3 class="section-t">共有した人</h3><button class="btn" style="height:28px">人を追加</button></div>'
+  expect(await run(`<header class="top">${ok}</header><main class="shell-main"><div class="lscreen-bar"><button class="btn">作る</button></div>${heading}<button class="btn pri">保存する</button></main><div class="dialog"><button class="btn pri">変更する</button></div>`)).toEqual([])
+  expect(await run('<header class="top"><button class="btn pri">人を追加</button></header>')).toEqual([['header.top > button.btn.pri', 'ヘッダーに主ボタン「人を追加」']])
+  expect(await run('<div class="section-h"><button class="btn pri">人を招待</button></div>')).toEqual([['div.section-h > button.btn.pri', '見出しの横に主ボタン「人を招待」']])
+  expect(await run('<div class="lscreen-bar"><button class="btn pri">案件を作る</button></div>')).toEqual([['div.lscreen-bar > button.btn.pri', '一覧の帯に主ボタン「案件を作る」']])
+  expect(await run('<main class="shell-main"><button class="btn pri">保存する</button><button class="btn pri">送信する</button></main>')).toEqual([['画面', '2 個（保存する・送信する）']])
+})
+
 test('回る数字の桁が字を切るのを拾い、収まる桁・消えていく桁は拾わない', async ({ page }) => {
   // 桁 1 つ分の帯。cut は字より狭い窓（以前の 1ch が古い書体のまま残った状態）、fit は帯の幅に任せた窓
   const strip = (d: number) => `<span class="roll-strip" style="transform: translateY(-${d * 10}%)"></span>${d}`

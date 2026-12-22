@@ -1182,7 +1182,7 @@ test('PanelHeader: 任意のボタンを置け、タブは見出しの 16px 下�
   expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true)
   await expect(stick.getByRole('button', { name: '編集する' })).toHaveAttribute('data-tip', '編集する')
   await stick.getByRole('button', { name: '編集する' }).click()
-  await expect(page.getByText('編集を開きました')).toBeVisible()
+  await expect(page.locator('.toast-t', { hasText: '編集を開きました' })).toBeVisible()
 })
 
 for (const { width, host } of [{ width: 1280, host: '.panel' }, { width: 760, host: '.drawer' }]) {

@@ -46,7 +46,7 @@ export function SettingsScreen({ children, footer }: { children: ReactNode; foot
   )
 }
 
-/** 設定のまとまり（見出しと行）。action は見出しの右の操作 */
+/** 設定のまとまり（見出しと行）。action は見出しのすぐ横の操作（通常の Button。大きさは自動で 28px になる） */
 export function SettingGroup({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="setting-group" aria-label={title}>

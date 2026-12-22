@@ -496,16 +496,41 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
     }
     kpiBounds()
 
+    // 見出しの横のボタン（Section・SettingGroup の action。layout.css と同じ範囲）
+    const HEADING_BTN = ':is(.section-h, .setting-h) > .btn, :is(.section-h, .setting-h) > .popover > .btn'
     const buttonHeight = () => {
-      // 5 章: ボタンの高さ（ヘッダーは 40px、ほかは 34px）
+      // 5 章: ボタンの高さ（ヘッダーは 40px、見出しの横は 28px、ほかは 34px）
       for (const el of document.querySelectorAll('.btn')) {
         if (!visible(el)) continue
         const h = Math.round(bounds(el).height)
-        const expected = el.closest('header.top') ? 40 : 34
+        const expected = el.closest('header.top') ? 40 : el.matches(HEADING_BTN) ? 28 : 34
         if (!near(h, expected)) out.push({ rule: 'ボタンの高さ（5 章）', where: parentWho(el), expected: `${expected}px`, actual: `${h}px` })
       }
     }
     buttonHeight()
+
+    const primaryPlacement = () => {
+      // 7 章「塗ったボタンと枠線のボタン」: 塗ったボタン（主ボタン）は押すと決まる操作だけ。始める・開く操作が並ぶ場所では枠線にする
+      const label = (el: Element) => (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 20)
+      const places: [string, string][] = [['ヘッダー', 'header.top .btn'], ['見出しの横', HEADING_BTN], ['一覧の帯', '.lscreen-bar .btn']]
+      for (const [place, sel] of places) {
+        for (const el of document.querySelectorAll(sel)) {
+          if (!el.matches('.pri') || !visible(el) || el.closest('.popover-body')) continue
+          out.push({ rule: '主ボタンの置き場所（7 章）', where: parentWho(el), expected: `${place}は通常のボタン（枠線）。追加は対象の見出しの横か一覧の帯の先頭`, actual: `${place}に主ボタン「${label(el)}」` })
+        }
+      }
+      // 1 つの画面・窓・詳細パネルに主ボタンは 1 つまで
+      const byScope = new Map<Element, Element[]>()
+      for (const el of document.querySelectorAll('.btn.pri')) {
+        if (!visible(el)) continue
+        const scope = el.closest('.dialog, .popover-body, .drawer, .pslot') ?? document.body
+        byScope.set(scope, [...(byScope.get(scope) ?? []), el])
+      }
+      for (const [scope, buttons] of byScope) {
+        if (buttons.length > 1) out.push({ rule: '主ボタンは 1 つまで（7 章）', where: scope === document.body ? '画面' : who(scope), expected: '1 個以下。ほかは通常のボタン（枠線）', actual: `${buttons.length} 個（${buttons.map(label).join('・')}）` })
+      }
+    }
+    primaryPlacement()
 
     const buttonLabels = () => {
       // 1 章: アイコンだけのボタンは aria-label と data-tip。記号だけで動作が明らかなボタンは data-no-tip で意図して外せる。ブラウザ標準の title は使わない

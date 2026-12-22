@@ -7,6 +7,7 @@ import IconItalic from '@tabler/icons-react/dist/esm/icons/IconItalic.mjs'
 import IconLink from '@tabler/icons-react/dist/esm/icons/IconLink.mjs'
 import IconList from '@tabler/icons-react/dist/esm/icons/IconList.mjs'
 import IconPencil from '@tabler/icons-react/dist/esm/icons/IconPencil.mjs'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
 import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
 import IconRefresh from '@tabler/icons-react/dist/esm/icons/IconRefresh.mjs'
 import IconSearch from '@tabler/icons-react/dist/esm/icons/IconSearch.mjs'
@@ -91,7 +92,7 @@ export function ActionsPage({ target }: { target?: string | null }) {
     <Page page={p} target={target}>
       <Spec page={p} id="button">
         <Cases>
-          <Case label="主"><Button variant="primary" icon={<IconPlus {...I} />}>追加する</Button></Case>
+          <Case label="主"><Button variant="primary" icon={<IconCheck {...I} />}>登録する</Button></Case>
           <Case label="通常"><Button icon={<IconDownload {...I} />}>書き出す</Button></Case>
           <Case label="危険"><Button variant="danger" icon={<IconTrash {...I} />}>削除する</Button></Case>
           <Case label="押し込み"><Button active icon={<IconFilter {...I} />}>絞り込み中</Button></Case>

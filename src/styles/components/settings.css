@@ -8,7 +8,7 @@
 /* 面の下端に固定する段（まとめて保存する画面の「保存」と知らせ）。行と同じ幅で、上に線を引く */
 .settings-foot{display:flex;flex:none;align-items:center;justify-content:flex-end;gap:12px;max-width:768px;padding:12px 24px;border-top:1px solid var(--line);font-size:var(--fs-12);color:var(--ink-3)}
 /* まとまりの見出し。まとまりの切れ目がわかるように、間を広く取り（上の gap）、見出しを一段大きくして下に主要色の薄い線を引く（Section の見出しと同じ線） */
-.setting-h{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;border-bottom:2px solid var(--pri-soft-2)}
+.setting-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-height:44px;border-bottom:2px solid var(--pri-soft-2)}
 .setting-h h2{margin:0;font-size:var(--fs-16);font-weight:700}
 .setting-h + .setting-row,.setting-h + .setting-body{border-top:0}
 /* SettingRow・SettingBody を使わずに直接置いた中身も、上下の余白を SettingBody にそろえる（行・枠だけを包んだ入れ物は、中の行・枠が余白を持つので除く） */
