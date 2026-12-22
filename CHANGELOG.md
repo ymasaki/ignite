@@ -14,7 +14,7 @@
 ### 変更
 
 - 見出しの線から中身までの余白を 12px にそろえた。これまでは `Section` が 8px、`SettingBody` が 12px、`SettingGroup` に直接置いた中身が 0px だった。`SettingGroup` に直接置いた中身は、下にも `SettingBody` と同じ 8px が付く。
-- `EntityRow` の背景のための余白（上下 7px）と `SubHeading` の前の間（10px）を、まとまりの先頭では数えないようにした。`EntityRow` は末尾でも数えない。`SettingGroup` に直接置いた `EntityRow` も、先頭のアイコンが見出しの左端にそろう。
+- `EntityRow` の背景のための余白（上下 7px）と `SubHeading` の前の間（10px）、`Skeleton` の上の余白（20px）を、まとまりの先頭では数えないようにした。`EntityRow` は末尾でも数えない。`SettingGroup` に直接置いた `EntityRow` も、先頭のアイコンが見出しの左端にそろう。
 
 ### 修正
 

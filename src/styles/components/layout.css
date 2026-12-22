@@ -9,11 +9,11 @@
 .section .erow:not(.lg){width:calc(100% + 16px);margin-inline:-8px}
 .section :is(.suggest,.expand-body) .erow:not(.lg){width:100%;margin-inline:0}
 .section > .chain{padding-left:0}
-/* 線から中身までは --section-gap だけにする。上下に自分の余白を持つ部品（行のホバーの地 7px・小見出しの前の間 10px）は、まとまりの端に来たときにその分を引く。
+/* 線から中身までは --section-gap だけにする。上下に自分の余白を持つ部品（行のホバーの地 7px・小見出しの前の間 10px・読み込み中の形の上 20px）は、まとまりの端に来たときにその分を引く。
    中身を 1 つ包んだとき（タブの中身・AnimatedList など）も同じ */
 :is(.section-h,.setting-h) + .erow:not(.lg),.setting-body > .erow:not(.lg):first-child,:is(.section-h + *,.setting-h + :not(.setting-row,.setting-body),.setting-body > :first-child) > .erow:not(.lg):first-child{margin-top:-7px}
 .section > .erow:not(.lg):last-child,.setting-group > .erow:not(.lg):last-child,.setting-body > .erow:not(.lg):last-child{margin-bottom:-7px}
-:is(.section-h,.setting-h) + .subhead,.setting-body > .subhead:first-child,:is(.section-h + *,.setting-h + *,.setting-body > :first-child) > .subhead:first-child{padding-top:0}
+:is(.section-h,.setting-h) + :is(.subhead,.skel),.setting-body > :is(.subhead,.skel):first-child,:is(.section-h + *,.setting-h + *,.setting-body > :first-child) > :is(.subhead,.skel):first-child{padding-top:0}
 /* 空の 1 行は外側の余白を持たない。間を空けない枠（Section の直下）で前後に中身があるときだけ離す */
 .section > .empty:not(:last-child){margin-bottom:8px}
 .section > :not(.section-h) + .empty{margin-top:8px}

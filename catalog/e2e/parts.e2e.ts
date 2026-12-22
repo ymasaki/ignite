@@ -2230,7 +2230,7 @@ test('まとまりの余白: どの部品を先頭に置いても、見出しの
       const cs = getComputedStyle(el)
       if (cs.visibility === 'hidden' || cs.opacity === '0') return
       const add = (r: DOMRect) => { if (r.width >= 2 && r.height >= 2) { top = Math.min(top, r.top); left = Math.min(left, r.left) } }
-      if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' || cs.backgroundImage !== 'none' || (parseFloat(cs.borderTopWidth) && cs.borderTopStyle !== 'none') || el.tagName === 'svg') add(el.getBoundingClientRect())
+      if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' || cs.backgroundImage !== 'none' || getComputedStyle(el, '::before').backgroundImage !== 'none' || (parseFloat(cs.borderTopWidth) && cs.borderTopStyle !== 'none') || el.tagName === 'svg') add(el.getBoundingClientRect())
       if (el.tagName === 'svg') return
       for (const n of el.childNodes) {
         if (n instanceof Element) walk(n)
