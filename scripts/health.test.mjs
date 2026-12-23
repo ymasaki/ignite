@@ -78,7 +78,7 @@ test('10 行以上のコピーを両方のファイルへ載せる', async () =>
   })
 })
 
-test('未 import の本体をカバレッジの母数に含め、テスト失敗は計測失敗にする', async () => {
+test('単体テストの設定を引き継ぎ、未 import の本体をカバレッジの母数に含め、テスト失敗は計測失敗にする', async () => {
   await temporary(async (dir) => {
     fs.mkdirSync(path.join(dir, 'src'))
     fs.mkdirSync(path.join(dir, 'tests'))
@@ -86,8 +86,17 @@ test('未 import の本体をカバレッジの母数に含め、テスト失敗
     fs.writeFileSync(path.join(dir, 'package.json'), '{"type":"module"}')
     fs.writeFileSync(path.join(dir, 'src/used.ts'), 'export function used() {\n  return 1\n}\n')
     fs.writeFileSync(path.join(dir, 'src/unused.ts'), 'export function unused() {\n  return 2\n}\n')
+    // resolve（正規表現）・plugins（関数）・test の値のどれが計測へ渡らなくても、見本のテストが失敗する。
+    fs.writeFileSync(path.join(dir, 'vitest.config.mjs'), `import path from 'node:path'
+export default {
+  resolve: { alias: [{ find: /^@sample\\/used$/, replacement: path.resolve(import.meta.dirname, 'src/used.ts') }] },
+  plugins: [{ name: 'sample', resolveId: id => id === 'virtual:sample' ? id : undefined, load: id => id === 'virtual:sample' ? 'export default 1' : undefined }],
+  test: { pool: 'vmForks', env: { SAMPLE_FROM_CONFIG: '1' } },
+}
+`)
     const testFile = path.join(dir, 'tests/example.test.ts')
-    const passing = 'import { expect, it } from "vitest"; import { used } from "../src/used"; it("動く", () => { expect(used()).toBe(1) });'
+    const passing = `import { expect, it } from "vitest"; import { used } from "@sample/used"; import sample from "virtual:sample";
+it("動く", () => { expect(used()).toBe(1); expect(sample).toBe(1); expect(process.env.SAMPLE_FROM_CONFIG).toBe("1") });`
     fs.writeFileSync(testFile, passing)
     execFileSync('git', ['init', '-q', dir])
     execFileSync('git', ['add', 'src', 'tests'], { cwd: dir })
@@ -97,7 +106,7 @@ test('未 import の本体をカバレッジの母数に含め、テスト失敗
     assert.equal(unused.lines.covered, 0)
     assert.ok(result.coveredLines > 0)
     assert.ok(result.executableLines > result.coveredLines)
-    fs.writeFileSync(testFile, passing.replace('toBe(1)', 'toBe(999)'))
+    fs.writeFileSync(testFile, passing.replace('used()).toBe(1)', 'used()).toBe(999)'))
     await assert.rejects(measureCoverage(dir), /テストが失敗/)
   })
 })

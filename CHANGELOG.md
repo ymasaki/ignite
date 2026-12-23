@@ -11,6 +11,10 @@
 - 同梱するアイコン `@tabler/icons-react` を 3.61.0 に更新した。`ReleasePanel`（バージョン履歴）の見出しの時計のアイコンが、反時計回りの矢印と針の形の新しい絵柄に変わる。ほかの部品の見た目・公開 API・`peerDependencies`・最低対応の Node.js は変えておらず、採用アプリの対応は要らない。
 - 開発と検証に使う外部パッケージを更新した（Vite 8.4.5、`@vitejs/plugin-react` 6.4.0、`@typescript-eslint/parser` 8.77.0 と、間接の依存）。
 
+### 修正
+
+- Ignite 自身の開発用の行カバレッジ計測（`npm run health:coverage`）が毎回失敗していたのを直した。単体テストと同じ `vitest.config.mjs` を読み込んで全項目を引き継ぐ。部品・CSS・命令の動きは変わらない。
+
 ## 1.50.0（2026-12-22）
 
 ### 破壊的変更
