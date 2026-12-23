@@ -4,6 +4,13 @@
 
 採用アプリは `npx ignite upgrade ./vendor/次の版.tgz`（[採用手順](docs/adopting.md#更新を取り込む)）でこの内容を確かめて取り込む。形式は [docs/releasing.md](docs/releasing.md)。
 
+## 1.50.1（2026-12-23）
+
+### 変更
+
+- 同梱するアイコン `@tabler/icons-react` を 3.61.0 に更新した。`ReleasePanel`（バージョン履歴）の見出しの時計のアイコンが、反時計回りの矢印と針の形の新しい絵柄に変わる。ほかの部品の見た目・公開 API・`peerDependencies`・最低対応の Node.js は変えておらず、採用アプリの対応は要らない。
+- 開発と検証に使う外部パッケージを更新した（Vite 8.4.5、`@vitejs/plugin-react` 6.4.0、`@typescript-eslint/parser` 8.77.0 と、間接の依存）。
+
 ## 1.50.0（2026-12-22）
 
 ### 破壊的変更

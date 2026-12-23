@@ -1,6 +1,6 @@
 {
   "name": "@ymasaki/ignite",
-  "version": "1.50.0",
+  "version": "1.50.1",
   "description": "Web・デスクトップのアプリで同じ見た目と使い勝手をそろえるデザインシステム",
   "type": "module",
   "license": "UNLICENSED",
@@ -78,12 +78,12 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",
     "@playwright/test": "^1.66.1",
-    "@tabler/icons-react": "^3.60.0",
+    "@tabler/icons-react": "^3.61.0",
     "@types/node": "26.6.12",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
-    "@typescript-eslint/parser": "8.76.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@typescript-eslint/parser": "8.77.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "@vitest/coverage-v8": "5.1.2",
     "esbuild": "0.28.2",
     "eslint": "10.17.0",
@@ -94,7 +94,7 @@
     "react-dom": "^19.2.6",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "typescript-native": "npm:typescript@7.1.2",
-    "vite": "^8.4.4",
+    "vite": "^8.4.5",
     "vitest": "5.1.2"
   }
 }

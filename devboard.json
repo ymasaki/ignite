@@ -133,36 +133,36 @@
         "versions": [
           "7.29.20"
         ],
-        "reason": "2026-12-19確認。更新先 8.1.8 を親の依存範囲で解決できない。magicast@0.5.5 → @babel/types ^7.29.7 → @babel/types@7.29.20 → @babel/helper-string-parser ^7.29.20。解決済みの制約は @babel/types@7.29.20 (^7.29.20)。https://registry.npmjs.org/magicast/0.5.5",
+        "reason": "2026-12-23確認。更新先 8.1.8 を親の依存範囲で解決できない。magicast@0.5.5 → @babel/types ^7.29.7 → @babel/types@7.29.20 → @babel/helper-string-parser ^7.29.20。解決済みの制約は @babel/types@7.29.20 (^7.29.20)。https://registry.npmjs.org/magicast/0.5.5 magicast 0.6.0 も @babel/parser ^7.29.21・@babel/types ^7.29.20 のままで、@vitest/coverage-v8@5.1.2 は magicast ^0.5.5 を指定する。https://registry.npmjs.org/magicast/0.6.0 https://registry.npmjs.org/%40vitest%2Fcoverage-v8/5.1.2",
         "parent": "npm|magicast|registry.npmjs.org",
-        "parentVersion": "0.5.5"
+        "parentVersion": "0.6.0"
       },
       {
         "id": "npm|@babel/helper-validator-identifier|registry.npmjs.org",
         "versions": [
           "7.29.20"
         ],
-        "reason": "2026-12-19確認。更新先 8.1.8 を親の依存範囲で解決できない。magicast@0.5.5 → @babel/types ^7.29.7 → @babel/types@7.29.20 → @babel/helper-validator-identifier ^7.29.20。解決済みの制約は @babel/types@7.29.20 (^7.29.20)。https://registry.npmjs.org/magicast/0.5.5",
+        "reason": "2026-12-23確認。更新先 8.1.8 を親の依存範囲で解決できない。magicast@0.5.5 → @babel/types ^7.29.7 → @babel/types@7.29.20 → @babel/helper-validator-identifier ^7.29.20。解決済みの制約は @babel/types@7.29.20 (^7.29.20)。https://registry.npmjs.org/magicast/0.5.5 magicast 0.6.0 も @babel/parser ^7.29.21・@babel/types ^7.29.20 のままで、@vitest/coverage-v8@5.1.2 は magicast ^0.5.5 を指定する。https://registry.npmjs.org/magicast/0.6.0 https://registry.npmjs.org/%40vitest%2Fcoverage-v8/5.1.2",
         "parent": "npm|magicast|registry.npmjs.org",
-        "parentVersion": "0.5.5"
+        "parentVersion": "0.6.0"
       },
       {
         "id": "npm|@babel/parser|registry.npmjs.org",
         "versions": [
           "7.29.21"
         ],
-        "reason": "2026-12-19確認。更新先 8.1.9 を親の依存範囲で解決できない。magicast@0.5.5 → @babel/parser ^7.29.7。解決済みの制約は magicast@0.5.5 (^7.29.7)。https://registry.npmjs.org/magicast/0.5.5",
+        "reason": "2026-12-23確認。更新先 8.1.9 を親の依存範囲で解決できない。magicast@0.5.5 → @babel/parser ^7.29.7。解決済みの制約は magicast@0.5.5 (^7.29.7)。https://registry.npmjs.org/magicast/0.5.5 magicast 0.6.0 も @babel/parser ^7.29.21・@babel/types ^7.29.20 のままで、@vitest/coverage-v8@5.1.2 は magicast ^0.5.5 を指定する。https://registry.npmjs.org/magicast/0.6.0 https://registry.npmjs.org/%40vitest%2Fcoverage-v8/5.1.2",
         "parent": "npm|magicast|registry.npmjs.org",
-        "parentVersion": "0.5.5"
+        "parentVersion": "0.6.0"
       },
       {
         "id": "npm|@babel/types|registry.npmjs.org",
         "versions": [
           "7.29.20"
         ],
-        "reason": "2026-12-19確認。更新先 8.1.8 を親の依存範囲で解決できない。magicast@0.5.5 → @babel/types ^7.29.7。解決済みの制約は @babel/parser@7.29.21 (^7.29.20)、magicast@0.5.5 (^7.29.7)。https://registry.npmjs.org/magicast/0.5.5",
+        "reason": "2026-12-23確認。更新先 8.1.8 を親の依存範囲で解決できない。magicast@0.5.5 → @babel/types ^7.29.7。解決済みの制約は @babel/parser@7.29.21 (^7.29.20)、magicast@0.5.5 (^7.29.7)。https://registry.npmjs.org/magicast/0.5.5 magicast 0.6.0 も @babel/parser ^7.29.21・@babel/types ^7.29.20 のままで、@vitest/coverage-v8@5.1.2 は magicast ^0.5.5 を指定する。https://registry.npmjs.org/magicast/0.6.0 https://registry.npmjs.org/%40vitest%2Fcoverage-v8/5.1.2",
         "parent": "npm|magicast|registry.npmjs.org",
-        "parentVersion": "0.5.5"
+        "parentVersion": "0.6.0"
       },
       {
         "id": "npm|eslint-visitor-keys|registry.npmjs.org",
@@ -225,9 +225,9 @@
           "6.0.3",
           "7.1.2"
         ],
-        "reason": "2026-12-19確認。更新先 7.1.2 を親の依存範囲で解決できない。@typescript-eslint/parser@8.76.0 → typescript >=4.8.4 <6.1.0（peer）。解決済みの制約は @typescript/typescript6@6.0.2 (npm:typescript@^6)。https://registry.npmjs.org/%40typescript-eslint%2Fparser/8.76.0 解析側の @typescript/typescript6@6.0.2 が @typescript/old に npm:typescript@^6 を指定し、6 系の最新は 6.0.3。型検査は本家の 7.1.2（typescript-native）を使用。https://registry.npmjs.org/%40typescript%2Ftypescript6/6.0.2",
+        "reason": "2026-12-23確認。更新先 7.1.2 を親の依存範囲で解決できない。@typescript-eslint/parser@8.77.0 → typescript >=4.8.4 <6.1.0（peer）。解決済みの制約は @typescript/typescript6@6.0.2 (npm:typescript@^6)。https://registry.npmjs.org/%40typescript-eslint%2Fparser/8.77.0 解析側の @typescript/typescript6@6.0.2 が @typescript/old に npm:typescript@^6 を指定し、6 系の最新は 6.0.3。型検査は本家の 7.1.2（typescript-native）を使用。https://registry.npmjs.org/%40typescript%2Ftypescript6/6.0.2",
         "parent": "npm|@typescript-eslint/parser|registry.npmjs.org",
-        "parentVersion": "8.76.0"
+        "parentVersion": "8.77.0"
       },
       {
         "id": "npm|ajv|registry.npmjs.org",
@@ -324,9 +324,9 @@
         "id": "npm|hookified|registry.npmjs.org",
         "versions": [
           "1.15.1",
-          "3.3.0"
+          "3.3.1"
         ],
-        "reason": "2026-12-19確認。更新先 3.3.0 を親の依存範囲で解決できない。@cacheable/memory@2.2.2 → @keyv/bigmap ^1.3.1 → @keyv/bigmap@1.3.1 → hookified ^1.15.0。解決済みの制約は @keyv/bigmap@1.3.1 (^1.15.0)、hashery@1.5.1 (^1.15.0)。https://registry.npmjs.org/%40cacheable%2Fmemory/2.2.2",
+        "reason": "2026-12-23確認。更新先 3.3.1 を親の依存範囲で解決できない。@cacheable/memory@2.2.2 → @keyv/bigmap ^1.3.1 → @keyv/bigmap@1.3.1 → hookified ^1.15.0。解決済みの制約は @keyv/bigmap@1.3.1 (^1.15.0)、hashery@1.5.1 (^1.15.0)。https://registry.npmjs.org/%40cacheable%2Fmemory/2.2.2",
         "parent": "npm|@cacheable/memory|registry.npmjs.org",
         "parentVersion": "2.2.2"
       },
@@ -464,6 +464,24 @@
         "reason": "2026-12-19確認。更新先 1.2.2 を親の依存範囲で解決できない。eslint@10.17.0 → find-up ^5.0.0 → find-up@5.0.0 → locate-path ^6.0.0 → locate-path@6.0.0 → p-locate ^5.0.0 → p-locate@5.0.0 → p-limit ^3.0.2 → p-limit@3.1.0 → yocto-queue ^0.1.0。解決済みの制約は p-limit@3.1.0 (^0.1.0)。https://registry.npmjs.org/eslint/10.17.0",
         "parent": "npm|eslint|registry.npmjs.org",
         "parentVersion": "10.17.0"
+      },
+      {
+        "id": "npm|magicast|registry.npmjs.org",
+        "versions": [
+          "0.5.5"
+        ],
+        "reason": "2026-12-23確認。更新先 0.6.0 を親の依存範囲で解決できない。@vitest/coverage-v8@5.1.2 → magicast ^0.5.5（0.x のため 0.6.0 は範囲外）。https://registry.npmjs.org/%40vitest%2Fcoverage-v8/5.1.2",
+        "parent": "npm|@vitest/coverage-v8|registry.npmjs.org",
+        "parentVersion": "5.1.2"
+      },
+      {
+        "id": "npm|@oxc-project/types|registry.npmjs.org",
+        "versions": [
+          "0.163.0"
+        ],
+        "reason": "2026-12-23確認。更新先 0.164.0 を親の依存範囲で解決できない。rolldown@1.5.1 → @oxc-project/types =0.163.0（固定）。https://registry.npmjs.org/rolldown/1.5.1",
+        "parent": "npm|rolldown|registry.npmjs.org",
+        "parentVersion": "1.5.1"
       }
     ]
   }
