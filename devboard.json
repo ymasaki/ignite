@@ -122,8 +122,8 @@
         "watch": "https://blog.github.com/changelog/feed/"
       },
       {
-        "name": "GitHub CLI（公開リリース・scripts/release.mjs・2026-12-02 実測）",
-        "version": "2.103.3",
+        "name": "GitHub CLI（公開リリース・scripts/release.mjs・2026-12-23 実測）",
+        "version": "2.108.0",
         "watch": "https://github.com/cli/cli/releases.atom"
       }
     ],
