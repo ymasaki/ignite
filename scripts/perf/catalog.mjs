@@ -10,7 +10,7 @@ import path from 'node:path'
 import { build } from 'vite'
 import { cost, median, openMetrics, serve, wait } from './browser.mjs'
 
-const PAGES = ['overview', 'setup', 'color', 'type', 'shape', 'motion', 'actions', 'forms', 'navigate', 'marks', 'data', 'feedback', 'charts', 'maps', 'code', 'list', 'pinned', 'header', 'dashboard', 'login', 'responsive', 'settings']
+const PAGES = ['overview', 'setup', 'color', 'type', 'shape', 'motion', 'actions', 'forms', 'navigate', 'marks', 'data', 'feedback', 'charts', 'maps', 'code', 'list', 'pinned', 'header', 'globalheader', 'dashboard', 'login', 'responsive', 'settings']
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 const WIDTHS = [1180, 900, 700, 420, 900, 1440]
 const CPU_RATE = 4
@@ -86,7 +86,7 @@ async function measurePage(browser, base, nav) {
     await wait(250)
   }
   result.theme = cost(beforeTheme, await read())
-  if (nav !== 'header') {
+  if (!['header', 'globalheader'].includes(nav)) {
     const input = page.getByRole('combobox', { name: '部品を探す', exact: true })
     await input.focus()
     const queries = ['c', 'ch', 'cha', 'char', 'chart', 'cha', 'c', '']

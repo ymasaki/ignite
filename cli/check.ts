@@ -74,7 +74,7 @@ const DS_PARTS = /\.(seg|tabs|stepper|select-btn|sel-[\w-]+|btn|icon-btn|chip|ta
 const NEW_PARTS = /\.(side-status(?:-[\w]+)?|side-account(?:-[\w]+)?|side-ic|collapse-x|check-[\w]+|switch|sw-[\w]+|numfield|nf-[\w]+|form-field|ff-[\w]+|fl-field|fl-[\w-]+|cal|cal-[\w]+|dialog|dlg-[\w]+|toast|toasts|pagination|pg-[\w]+|accordion|ac-[\w]+|steps|st-[\w]+|spinner|progress|cb|cb-[\w]+|code-inline|danger-zone|danger-stripe|danger-head|danger-t|danger-body|danger-row(?:-[\w]+)?|burst-btn|burst-[\w-]+|bell-btn|bell-icon|bell-count|bell-dot)(?![\w-])/
 const LOOK_PROPS = /(?<![\w-])(padding(?:-\w+)?|font-size|font-weight|color|background(?:-color)?|border(?:-(?:top|right|bottom|left|color|width))?|width|height|border-radius|box-shadow|opacity)\s*:/g
 // AppShell が持つ枠の部品。アプリの CSS はこれらを対象（セレクタの最後の要素）にしない（中身の状態に合わせた規則はよい）
-const SHELL_CLASS = /\.(app|mainwrap|side|side-handle|side-scrim|pslot|panel)(?![\w-])/
+const SHELL_CLASS = /\.(app|app-head|mainwrap|ghead|side|side-handle|side-scrim|pslot|panel)(?![\w-])/
 const SHELL_PARTS = new RegExp(SHELL_CLASS.source + /[^\s>+~]*$/.source)
 const SIZE_MEDIA_JS = /matchMedia\(\s*['"`][^'"`]*(?:width|height)/
 const DATE_FMT = /\bIntl\.DateTimeFormat\b|\.toLocale(?:Date|Time)?String\(/

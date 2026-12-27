@@ -173,6 +173,16 @@ test('主ボタンの置き場所と数の違反を拾い、枠線のボタン�
   expect(await run('<main class="shell-main"><button class="btn pri">保存する</button><button class="btn pri">送信する</button></main>')).toEqual([['画面', '2 個（保存する・送信する）']])
 })
 
+test('グローバルヘッダーの左右の余白のずれと主ボタンを拾い、そろっていれば拾わない', async ({ page }) => {
+  const run = async (padding: string, button = 'btn') => {
+    await page.setContent(`<style>:root{--shell-x:12px}body{margin:0;font-size:16px}.ghead{display:flex;justify-content:space-between;padding:${padding}}.btn{height:40px}</style><div class="app app-head"><header class="ghead"><div class="brand">製品</div><button class="${button}">作る</button></header><div class="mainwrap"></div></div>`)
+    return (await measure(page, args)).filter((f) => /^(段組みの余白|主ボタン)/.test(f.rule)).map((f) => f.where)
+  }
+  expect(await run('8px 12px')).toEqual([])
+  expect(await run('8px 20px 8px 4px')).toEqual(['グローバルヘッダーの左端（div.brand）', 'グローバルヘッダーの右端'])
+  expect(await run('8px 12px', 'btn pri')).toEqual(['header.ghead > button.btn.pri'])
+})
+
 test('回る数字の桁が字を切るのを拾い、収まる桁・消えていく桁は拾わない', async ({ page }) => {
   // 桁 1 つ分の帯。cut は字より狭い窓（以前の 1ch が古い書体のまま残った状態）、fit は帯の幅に任せた窓
   const strip = (d: number) => `<span class="roll-strip" style="transform: translateY(-${d * 10}%)"></span>${d}`

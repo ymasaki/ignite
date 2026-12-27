@@ -40,6 +40,29 @@
 .skip-link{position:fixed;left:8px;top:8px;z-index:var(--z-skip);padding:8px 12px;border-radius:8px;background:var(--solid);color:var(--on-solid);font-size:var(--fs-13);font-weight:700;transform:translateY(calc(-100% - 16px))}
 .skip-link:focus-visible{transform:none}
 
+/* ---------- グローバルヘッダー（AppShell の header） ---------- */
+/* 左メニューを置かず、画面の一番上に主要画面の項目を横に並べる。地と線は左メニューと同じ。左右の余白は内容の段と同じ --shell-x で、ブランドの左端が内容の左端にそろう。
+   上下の余白は低い画面で詰める（高さ 500 → 800px で 4 → 8） */
+.app-head{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+.ghead{display:flex;align-items:center;gap:var(--shell-head-gap);min-width:0;padding:clamp(4px, calc(4px + (100vh - 500px) * 4 / 300), 8px) var(--shell-x);background:var(--panel);border-bottom:1px solid var(--line)}
+/* 長い名前のブランドは、項目をメニューのボタンにまとめても入らないときだけ省略記号で詰める */
+.ghead .brand{flex:0 1 auto;width:auto;min-width:32px;min-height:var(--control-h);padding:0}
+.ghead .brand-txt{overflow:hidden;min-width:0;padding-block:2px;text-overflow:ellipsis;white-space:nowrap}
+/* 項目の置き場所。残りの幅をすべて取り、その幅で詰める段階を決める（GlobalHeader の useFitStep。区切りの幅を持たない） */
+.ghead-nav{position:relative;display:flex;flex:1 1 0;align-items:center;min-width:var(--control-h)}
+/* 項目の間に隙間を作らない（.nav と同じ）。高さ・角丸・選択の地も左メニューの項目と同じ */
+.ghead-items{display:flex}
+.ghead-items button{display:flex;flex:none;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:8px;white-space:nowrap;color:var(--ink-2)}
+.ghead-items button:hover{background:var(--hover)}
+.ghead-items button:active{background:var(--press)}
+.ghead-items button[aria-current="page"]{background:var(--pri-soft);color:var(--pri-ink);font-weight:700}
+.ghead-items svg{flex:none}
+.ghead-t{display:grid}
+.ghead-t::after{content:attr(data-text);height:0;overflow:hidden;visibility:hidden;font-weight:700}
+.ghead-menu{height:var(--control-h)}
+.ghead-end{display:flex;flex:none;align-items:center;gap:8px}
+.ghead-brand{display:contents}
+
 /* ---------- ヘッダー ---------- */
 /* 左右の余白は内容の段と同じ --shell-x（窓の幅で詰めても、ヘッダーと内容の左端がそろう）。上下・間の余白も窓の大きさでなめらかに変わる（tokens.css の --shell-head-*） */
 .top{display:flex;align-items:center;gap:var(--shell-head-row) var(--shell-head-gap);padding:var(--shell-head-top) var(--shell-x) var(--shell-head-bottom)}
@@ -64,7 +87,7 @@
 .content{position:relative;display:flex;flex:1;min-height:0;padding:0 var(--shell-x) var(--shell-bottom)}
 /* 詳細パネルを持たない画面（AppShell に panel を渡さない）では .content がないので、面が同じ余白を持つ */
 .shell-main > .board{margin:0 var(--shell-x) var(--shell-bottom)}
-.top + .shell-main > .board:first-child,.shell-aux + .board{margin-top:var(--shell-top)}
+.top + .shell-main > .board:first-child,.shell-main > .top + .board,.shell-aux + .board{margin-top:var(--shell-top)}
 /* 詳細を下の 1 行に畳んでいるあいだ（AppShell の revealMain・常時表示の panel.pinned）は、その行の高さぶん内容を上に縮める（行の下に結果を隠さない。64px は audit/measure.ts の内容の枠の下と合わせる） */
 .app.panel-peek .content{padding-bottom:calc(var(--shell-bottom) + 64px + env(safe-area-inset-bottom))}
 .board{position:relative;display:flex;flex:1;flex-direction:column;min-width:0;min-height:0;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
@@ -89,6 +112,14 @@
   .ttl h1{display:flex;flex:none;font-size:var(--fs-16)}
   .ttl-t{display:none}
 }
+
+/* グローバルヘッダーの枠のメニューは、どの幅でも引き出し（項目が横に入らないときに使う。幅では決まらない）。上のスマホの幅の引き出しと同じ値にそろえる */
+.app-head > .side{position:fixed;left:0;top:0;bottom:0;z-index:var(--z-drawer);width:260px;transform:translateX(-100%);transition:transform .2s ease-in,box-shadow .2s ease-in}
+.app-head > .side.open{box-shadow:var(--shadow-2);transform:none;touch-action:pan-y;transition:transform .22s var(--ease-in-out),box-shadow .22s var(--ease-in-out)}
+.app-head > .side-scrim{display:block;position:fixed;inset:0;z-index:var(--z-scrim);background:var(--scrim);touch-action:pan-y;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s ease-out,visibility 0s linear .2s}
+.app-head > .side-scrim.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity var(--dur-slow) ease-out}
+.app-head > .side[data-swiped]:not(.open){transition:transform .2s var(--ease-in-out),box-shadow .2s var(--ease-in-out)}
+.app-head > .side[data-swiped]:not(.open) ~ .side-scrim:not(.on){transition:opacity .2s var(--ease-in-out),visibility 0s linear .2s}
 
 /* 左メニューの下の状態の 1 行（SideStatus）。一番下の欄（.side-foot）と同じ位置・余白・文字 */
 .side-status{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding:14px 24px;border-top:1px solid var(--line);font-size:var(--fs-12);color:var(--ink-3);white-space:nowrap}
@@ -219,8 +250,8 @@
   .sbar > .btn [data-fit="extra"],.sbar > .popover > .btn [data-fit="extra"]{display:none}
 }
 /* ヘッダーの直後（補助の帯がないとき）から最初の段までの余白（--shell-top）をそろえる。閉じた帯（高さ 0 の .collapse）なら帯の上に付ける */
-.top + .shell-main > .content:first-child{padding-top:var(--shell-top)}
-.top + .shell-main > .collapse:first-child{margin-top:var(--shell-top)}
+.top + .shell-main > .content:first-child,.shell-main > .top + .content{padding-top:var(--shell-top)}
+.top + .shell-main > .collapse:first-child,.shell-main > .top + .collapse{margin-top:var(--shell-top)}
 /* 補助の帯（aux）の入れ物。並びには加わらない（中の帯がそのまま段になる） */
 .shell-aux{display:contents}
 @media (max-width:860px){

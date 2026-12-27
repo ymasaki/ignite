@@ -167,7 +167,7 @@ export function defineIgniteAudit(config: IgniteAuditConfig): void {
     SHELL: { overlayBelow: bp.overlayBelow, sideMinBelow: bp.railBelow, drawerSideAt: SHELL_SIZES.drawerAt, minBoard: SHELL_SIZES.mainMin, rail: SHELL_SIZES.side.rail },
     rows: [':scope > .kpis-wrap', ':scope > .shell-aux > .kpis-wrap', ':scope > .content .board', ':scope > .board', ':scope > .dash > *', ':scope > .content > .dash > *', ...(config.rows ?? [])].join(', '),
     overflow: ['.dash', '.kpis', '.seg', '.tabs', ...(config.overflow ?? [])].join(', '),
-    bars: ['header.top', '.lscreen-bar', ...(config.bars ?? [])].join(', '),
+    bars: ['header.top', '.ghead', '.lscreen-bar', ...(config.bars ?? [])].join(', '),
     frames: ['.board', '.pslot > *', '.kpis', '.popover-body', '.drawer', ...(config.frames ?? [])].join(', '),
     // 7 章の例外: 部品そのものが持つ枠（コード・表・アイコンの箱・図の節点）
     nestOk: ['.cb', 'table', '.ico', '.tree-card', ...(config.nestOk ?? [])].join(', '),

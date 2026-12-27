@@ -9,6 +9,7 @@ import { ActionsPage, NavigatePage } from './Controls'
 import { DataPage, MarksPage } from './Display'
 import { FeedbackPage } from './Feedback'
 import { FormsPage } from './Forms'
+import { HeaderLayoutPage } from './HeaderLayout'
 import { MapsPage } from './Maps'
 import { ColorPage, MotionPage, ShapePage, TypePage } from './Foundations'
 import { pageOf, PAGES } from './nav'
@@ -26,7 +27,7 @@ const PAGE_VIEWS = { setup: SetupPage, color: ColorPage, type: TypePage, shape: 
 const read = () => {
   const p = new URLSearchParams(location.search)
   const nav = p.get('nav') ?? ''
-  return { nav: pageOf(nav) || nav === 'settings' ? nav : 'overview', open: p.get('open'), spec: p.get('spec') }
+  return { nav: pageOf(nav) || nav === 'settings' ? nav : 'overview', open: p.get('open'), spec: p.get('spec'), view: p.get('view') }
 }
 
 /** URL を状態の正本にする（監査が URL で画面を開く） */
@@ -37,9 +38,10 @@ function useRoute() {
     window.addEventListener('popstate', on)
     return () => window.removeEventListener('popstate', on)
   }, [])
-  const go = (next: { nav?: string; open?: string | null; spec?: string | null }) => {
+  const go = (next: { nav?: string; open?: string | null; spec?: string | null; view?: string }) => {
     const p = new URLSearchParams(location.search)
-    if (next.nav) p.set('nav', next.nav)
+    if (next.nav) { p.set('nav', next.nav); p.delete('view') }
+    if (next.view) p.set('view', next.view)
     if (next.open) p.set('open', next.open)
     else p.delete('open')
     if (next.spec) p.set('spec', next.spec)
@@ -89,7 +91,7 @@ function PartSearch({ draft, go }: { draft: { current: string }; go: ReturnType<
 }
 
 export function App() {
-  const { nav, open, spec, go } = useRoute()
+  const { nav, open, spec, view, go } = useRoute()
   const [collapsed, setCollapsed] = useState(false)
   const draft = useRef('')
   const [company, setCompany] = useState('all')
@@ -111,6 +113,8 @@ export function App() {
   const panel: ShellPanel = pinned
     ? { pinned: true, id: pick, resize: pinnedResize, peek: { title: 'プロジェクトの詳細' }, content: <PanelContent id={pick} go={(n) => go({ nav: n })} /> }
     : { open: nav === 'settings' ? !!about : !!open, onClose: close, id: open ?? undefined, resize: nav === 'settings' ? undefined : resize, peek: { title: nav === 'settings' ? 'このアプリについて' : 'プロジェクトの詳細' }, content: nav === 'settings' ? about : open ? <PanelContent id={open} onClose={close} go={(n) => go({ nav: n })} /> : null }
+  // グローバルヘッダーの型は枠そのものが違うので、カタログの枠と入れ替える
+  if (nav === 'globalheader') return <HeaderLayoutPage view={view} open={open} go={go} detail={open && <PanelContent id={open} onClose={close} go={() => go({ view: 'dashboard' })} />} onExit={() => go({ nav: 'overview' })} />
   return (
     <AppShell
       side={(closeSide, state) => (

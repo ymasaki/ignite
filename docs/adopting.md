@@ -1,7 +1,7 @@
 # Ignite を採用する
 
 <!-- 読むとき: アプリに Ignite を導入・更新するとき、アプリ側の検査と監査を設定するとき -->
-<!-- 見直した日: 2026-12-02 -->
+<!-- 見直した日: 2026-12-27 -->
 
 テーマ・アプリ固有部品・固有監査を組み合わせる場合は [拡張ガイドと実行例](extensions.md) を参照してください。
 
@@ -55,7 +55,7 @@ npm install -D vite @vitejs/plugin-react typescript @types/react @types/react-do
 2. 起動時に `startTheme(URL のパラメータ)` と `startAssist()` を呼びます。
 3. `index.html` の `<body>` の先頭に、最初の描画からテーマを当てるスクリプトを置きます（`node_modules/@ymasaki/ignite/templates/app/index.html` からコピー）。
 4. `index.html` の `<head>` に、書体を読む `<link>` を置きます（同じファイルからコピー）。Content Security Policy を設定しているアプリは `style-src` に `https://fonts.googleapis.com`、`font-src` に `https://fonts.gstatic.com` を足します。読めないときは端末の書体で描くので、オフラインでも動きます。
-5. 画面を `AppShell` で組み、内容は `Board`（一覧は中に `ListScreen`）、`DashboardScreen`、`SettingsScreen` に置きます。設定の画面には `ThemeSettings` と `AssistSettings` を置きます。
+5. 画面を `AppShell` で組み（左メニューは `side`、上部のグローバルヘッダーは `header`。[枠の選び方](design/screens.md#枠の選び方)）、内容は `Board`（一覧は中に `ListScreen`）、`DashboardScreen`、`SettingsScreen` に置きます。設定の画面には `ThemeSettings` と `AssistSettings` を置きます。
 
 組み方の見本は `node_modules/@ymasaki/ignite/templates/app/src/app/App.tsx` です。
 

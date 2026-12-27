@@ -8,6 +8,7 @@ import IconForms from '@tabler/icons-react/dist/esm/icons/IconForms.mjs'
 import IconHome from '@tabler/icons-react/dist/esm/icons/IconHome.mjs'
 import IconLayoutDashboard from '@tabler/icons-react/dist/esm/icons/IconLayoutDashboard.mjs'
 import IconLayoutList from '@tabler/icons-react/dist/esm/icons/IconLayoutList.mjs'
+import IconLayoutNavbar from '@tabler/icons-react/dist/esm/icons/IconLayoutNavbar.mjs'
 import IconLayoutSidebarRight from '@tabler/icons-react/dist/esm/icons/IconLayoutSidebarRight.mjs'
 import IconLogin2 from '@tabler/icons-react/dist/esm/icons/IconLogin2.mjs'
 import IconPalette from '@tabler/icons-react/dist/esm/icons/IconPalette.mjs'
@@ -179,6 +180,7 @@ export const PAGES: PageDef[] = [
   { key: 'list', label: '一覧と詳細', group: '画面の型', icon: icon(IconLayoutList), specs: [] },
   { key: 'pinned', label: '常に出す詳細', group: '画面の型', icon: icon(IconLayoutSidebarRight), specs: [] },
   { key: 'header', label: '検索欄のないヘッダー', group: '画面の型', icon: icon(IconLayoutList), specs: [] },
+  { key: 'globalheader', label: 'グローバルヘッダー', group: '画面の型', icon: icon(IconLayoutNavbar), specs: [] },
   { key: 'dashboard', label: 'ダッシュボード', group: '画面の型', icon: icon(IconLayoutDashboard), specs: [] },
   { key: 'login', label: 'ログイン', group: '画面の型', icon: icon(IconLogin2), specs: [] },
   { key: 'responsive', label: 'レスポンシブ表示', group: '画面の型', icon: icon(IconDevices), specs: [

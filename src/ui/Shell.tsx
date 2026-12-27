@@ -1,4 +1,4 @@
-// アプリの枠（左メニュー・ヘッダー・帯・内容・詳細パネル）。見た目は styles/components/shell.css。
+// アプリの枠（左メニューかグローバルヘッダー・画面名の段・帯・内容・詳細パネル）。見た目は styles/components/shell.css。
 // 大きさへの対応はこの部品が持つ（DESIGN.md 5 章）。骨組み（左メニューを畳む・詳細パネルを詰める・重ねる）は shellLayout.ts が
 // 窓の幅と寸法から決める。スマホ幅（600px 以下）では左メニューを引き出しにし、開くボタンは画面名と 1 つにまとめる（幅を空けるため）。開いた引き出しは左へ払って閉じる。
 
@@ -6,13 +6,14 @@ import IconChevronLeft from '@tabler/icons-react/dist/esm/icons/IconChevronLeft.
 import IconClock from '@tabler/icons-react/dist/esm/icons/IconClock.mjs'
 import IconMenu2 from '@tabler/icons-react/dist/esm/icons/IconMenu2.mjs'
 import IconRefresh from '@tabler/icons-react/dist/esm/icons/IconRefresh.mjs'
-import { createContext, Fragment, useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
+import { createContext, Fragment, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
 
 import { shortcutsOn } from '../assist'
 import { FOCUSABLE } from './A11y'
-import { Button } from './Button'
+import { Button, IconButton } from './Button'
 import { Toaster } from './Toast'
 import { Drawer, isTyping, type DrawerPeek } from './Controls'
+import { useFitStep } from './Fit'
 import { reducedMotion } from './Motion'
 import { SHELL_SIZES, shellLayout, swipeCloses, type ShellLayout, type ShellSizes, type ShellState } from './shellLayout'
 import { startTips } from './tip'
@@ -108,6 +109,55 @@ export function SideNav<K extends string>({ items, current, onSelect, collapsed 
   )
 }
 
+/** グローバルヘッダー（AppShell の header）。画面の一番上に、ブランド・主要画面の項目・右端の操作を 1 段で置く */
+export interface ShellHeader<K extends string> {
+  /** 左端のブランド（Brand）。引き出しの一番上にも出す */
+  brand: ReactNode
+  /** 主要画面の項目。横に入らないときは引き出しに縦に並べる（group の見出しは引き出しでだけ出す） */
+  items: NavItem<K>[]
+  /** 選んでいる項目。null なら、どれも選んでいない（設定の画面など） */
+  current: K | null
+  onSelect: (key: K) => void
+  /** 読み上げ用のメニューの名前 */
+  label?: string
+  /** 右端の操作（NotificationBell・設定の IconButton・Avatar など、どの画面でも使うもの）。幅が足りなくても詰めないので、3 つまでにする */
+  end?: ReactNode
+}
+
+// 主要画面の項目を詰める順番（詰めていない順）: アイコンと名前 → 名前だけ → メニューのボタン → アイコンだけのボタン
+const HEADER_STEPS = ['full', 'text', 'menu', 'icon'] as const
+
+/** グローバルヘッダーの段。項目が横に入らないときはメニューのボタンにまとめ、onMenuForm で枠に伝える（引き出しは枠が持つ） */
+function GlobalHeader<K extends string>({ header, open, inert, onOpen, onMenuForm }: { header: ShellHeader<K>; open: boolean; inert: boolean; onOpen: () => void; onMenuForm: (menu: boolean) => void }) {
+  const { brand, items, current, onSelect, label = 'メインメニュー', end } = header
+  const draw = (form: (typeof HEADER_STEPS)[number], measuring = false) => {
+    if (form === 'icon') return <IconButton size="lg" label="メニュー" aria-haspopup="dialog" aria-expanded={open} onClick={onOpen}><IconMenu2 size={18} stroke={1.7} /></IconButton>
+    if (form === 'menu') return <Button className="ghead-menu" aria-haspopup="dialog" aria-expanded={open} onClick={onOpen} icon={<IconMenu2 size={18} stroke={1.7} />}>メニュー</Button>
+    const list = items.map((it) => (
+      <button key={it.key} type="button" aria-current={current === it.key ? 'page' : undefined} onClick={() => onSelect(it.key)}>
+        {form === 'full' && it.icon}
+        {/* 選ぶと太字になるので、太字の幅を先に取っておく（隣の項目を動かさない） */}
+        <span className="ghead-t" data-text={it.label}>{it.label}</span>
+      </button>
+    ))
+    // 測るための写しは、読み上げの目印（nav）を増やさない
+    return measuring ? <div className="ghead-items">{list}</div> : <nav className="ghead-items" aria-label={label}>{list}</nav>
+  }
+  const { step, measure } = useFitStep(HEADER_STEPS.map((form) => draw(form, true)))
+  const menuForm = step >= 2
+  useLayoutEffect(() => onMenuForm(menuForm), [menuForm, onMenuForm])
+  return (
+    <header className="ghead" inert={inert}>
+      {brand}
+      <div className="ghead-nav">
+        {draw(HEADER_STEPS[step])}
+        {measure}
+      </div>
+      {end && <div className="ghead-end">{end}</div>}
+    </header>
+  )
+}
+
 /** 畳んだ左メニューのアイコンのボタン 1 つ（.side-ic。高さ 34px。useFitCount の slot に渡す値は SIDE_ICON_SIZE）。label は吹き出しと読み上げの名前 */
 export const SIDE_ICON_SIZE = 34
 export function SideIconButton({ label, children, ...rest }: { label: string; children: ReactNode } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'className' | 'type'>) {
@@ -200,8 +250,15 @@ interface ShellApi {
 const ShellContext = /* @__PURE__ */ createContext<ShellApi>({ revealMain: () => {}, inShell: false })
 export const useShell = () => useContext(ShellContext)
 
+/** 主要画面の行き来の置き場所。左メニュー（side）かグローバルヘッダー（header）のどちらか 1 つ */
+export type ShellFrame<K extends string = string> =
+  | { side: (close: () => void, state: ShellSideState) => ReactNode; foot?: ReactNode; collapse?: { collapsed: boolean; onChange: (collapsed: boolean) => void }; header?: undefined }
+  | { header: ShellHeader<K>; side?: undefined; foot?: undefined; collapse?: undefined }
+
 /**
  * アプリの枠。領域で組む（DESIGN.md 5 章の役割）:
+ * - header（周り）: 左メニューの代わりに、画面の一番上のグローバルヘッダー（ShellHeader）で主要画面を行き来する。side・foot・collapse とは一緒に渡さない。
+ *   項目が横に入らないときは、引き出しのメニューにまとめる
  * - side（周り）: 左メニューの中身（押したら引き出しを閉じる close と、畳み方の状態を受け取る）。foot は一番下の欄
  * - collapse: 渡すと左メニューをアイコンの列に畳める（覚えている設定と変更。つまみ・[ キー・動きはこの部品が持つ）
  * - title / titleAfter（周り）: ヘッダーの見出し（画面の名前）と見出しの後ろ（表示範囲の選択など。狭いと省略記号で詰める）
@@ -215,10 +272,7 @@ export const useShell = () => useContext(ShellContext)
  * - panel（周り）: 詳細パネル。幅に合わせて横に並べる → 詰める → 重ねる（Drawer）を shellLayout が決める。pinned で閉じない常時表示、resize でドラッグして幅を変える
  * - sizes: 寸法（既定は SHELL_SIZES）。区切りの幅は寸法から計算で出る
  */
-export function AppShell({ side, foot, collapse, title, titleAfter, search, tools, actions, aux, band, panel, sizes: baseSizes = SHELL_SIZES, children }: {
-  side: (close: () => void, state: ShellSideState) => ReactNode
-  foot?: ReactNode
-  collapse?: { collapsed: boolean; onChange: (collapsed: boolean) => void }
+export function AppShell<K extends string = string>({ side, foot, collapse, header, title, titleAfter, search, tools, actions, aux, band, panel, sizes: baseSizes = SHELL_SIZES, children }: ShellFrame<K> & {
   title: ReactNode
   titleAfter?: ReactNode
   search?: ReactNode
@@ -243,16 +297,19 @@ export function AppShell({ side, foot, collapse, title, titleAfter, search, tool
   const [innerWidth, setInnerWidth] = useState<number | undefined>(undefined)
   if (innerWidth !== undefined && (!resizeObj || controlled)) setInnerWidth(undefined)
   const rawWidth = controlled ? resizeObj?.width : (innerWidth ?? resizeObj?.defaultWidth)
+  // グローバルヘッダーの枠は横に並ぶ左メニューを持たない（メニューはいつも引き出し）ので、その幅を主役と詳細パネルに回す
+  const topNav = !!header
   const sizes = useMemo(() => {
     const min = resizeObj?.min
     const mainMin = resizeObj?.mainMin
-    if (min === undefined && mainMin === undefined) return baseSizes
+    const frame = topNav ? { ...baseSizes, side: { full: 0, rail: 0 }, drawerAt: Infinity } : baseSizes
+    if (min === undefined && mainMin === undefined) return frame
     return {
-      ...baseSizes,
+      ...frame,
       ...(mainMin === undefined ? {} : { mainMin }),
       ...(min === undefined ? {} : { panel: { ...baseSizes.panel, compact: min, full: Math.max(baseSizes.panel.full, min) } }),
     }
-  }, [baseSizes, resizeObj?.min, resizeObj?.mainMin])
+  }, [baseSizes, topNav, resizeObj?.min, resizeObj?.mainMin])
   const panelWidth = rawWidth === undefined ? undefined : Math.min(rawWidth, resizeObj?.max ?? Infinity)
   // 幅が足りずに自動で畳んでいるあいだにつまみで広げたら、畳む幅より広くなる（自動で畳む場面でなくなる）まで畳まない（覚えている設定は変えない）
   const [keepSide, setKeepSide] = useState(false)
@@ -273,6 +330,12 @@ export function AppShell({ side, foot, collapse, title, titleAfter, search, tool
     // 引き出しを開いたまま窓を広げたら閉じた状態に戻す（狭め直したときに開いた姿で出さない）
     if (!drawerSide) setOpen(false)
   }
+  // グローバルヘッダーの項目がメニューのボタンにまとまっているか。横に並ぶ形に戻ったら、開いたままの引き出しを閉じる
+  const [menuForm, setMenuForm] = useState(false)
+  const onMenuForm = useCallback((menu: boolean) => {
+    setMenuForm(menu)
+    if (!menu) setOpen(false)
+  }, [])
   useEffect(() => {
     if (!switching) return
     let f2 = 0
@@ -506,15 +569,48 @@ export function AppShell({ side, foot, collapse, title, titleAfter, search, tool
   }
   // 右パネルの幅だけが変わる間、左メニューを毎回作り直さない。
   const railSettled = rail && settled
-  const menu = useMemo(() => side(close, { collapsed: rail, settled: railSettled, collapsible }), [side, close, rail, railSettled, collapsible])
+  const menu = useMemo(() => side?.(close, { collapsed: rail, settled: railSettled, collapsible }), [side, close, rail, railSettled, collapsible])
   const shellApi: ShellApi = { revealMain: () => !inline && (pinned ? setExpanded(false) : panel?.open && panel.peek && setMinimized(true)), inShell: true }
+  // 画面名の段。グローバルヘッダーの枠では、画面の一番上の header と目印（banner）が重ならないよう本体（main）の中に置く
+  const top = (
+    <header className="top">
+      <div className="ttl">
+        <h1>
+          {header ? <span>{title}</span> : (
+            <>
+              <span className="ttl-t">{title}</span>
+              <Button className="ttl-menu" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} icon={<IconMenu2 size={18} stroke={1.7} />}>
+                {title}
+              </Button>
+            </>
+          )}
+        </h1>
+        {titleAfter}
+      </div>
+      {(search || tools) && (
+        <div className={`sbar${search ? ' has-search' : ''}`}>
+          {search}
+          {tools}
+        </div>
+      )}
+      {actions}
+    </header>
+  )
   return (
     <ShellContext.Provider value={shellApi}>
-      <div className={`app${peeked ? ' panel-peek' : ''}${resizing ? ' panel-resizing' : ''}${rail ? ' side-min' : ''}${rail && settled ? ' side-min-done' : ''}${switching ? ' side-switch' : ''}`} style={vars}>
+      <div className={`app${header ? ' app-head' : ''}${peeked ? ' panel-peek' : ''}${resizing ? ' panel-resizing' : ''}${rail ? ' side-min' : ''}${rail && settled ? ' side-min-done' : ''}${switching ? ' side-switch' : ''}`} style={vars}>
         {/* Tab を押したときだけ出る。左メニュー（お気に入りが多いと長い）を毎回越えずに本体へ（WCAG 2.4.1） */}
         <button type="button" className="skip-link" onClick={skip}>本文へ移る</button>
+        {header && <GlobalHeader header={header} open={open} inert={drawerOpen} onOpen={() => setOpen(true)} onMenuForm={onMenuForm} />}
         <aside ref={sideRef} className={`side ${open ? 'open' : ''}`} aria-label="メニュー" inert={drawerSide && !open} {...(drawerOpen ? { role: 'dialog', 'aria-modal': true } : {})}>
           {menu}
+          {/* グローバルヘッダーの項目が横に入らないときだけ、同じ項目を縦に並べる。ブランドを押したときも閉じる */}
+          {header && menuForm && (
+            <>
+              <div className="ghead-brand" onClick={close}>{header.brand}</div>
+              <SideNav items={header.items} current={header.current} label={header.label} onSelect={(key) => { header.onSelect(key); close() }} />
+            </>
+          )}
           {/* 一番下の欄（集計日など）。畳んだアイコンの列では文字が入らないので出さない（shell.css の .shell-foot） */}
           {foot && <div className="side-foot shell-foot">{foot}</div>}
         </aside>
@@ -527,26 +623,10 @@ export function AppShell({ side, foot, collapse, title, titleAfter, search, tool
         <div ref={scrimRef} className={`side-scrim ${open ? 'on' : ''}`} onClick={close} />
         {/* 読み上げのランドマーク: 左メニュー（aside）・ヘッダー（header）・本体（main）・詳細パネル（section）。内容はどれかの中に置く */}
         <div className="mainwrap" inert={drawerOpen}>
-          <header className="top">
-            <div className="ttl">
-              <h1>
-                <span className="ttl-t">{title}</span>
-                <Button className="ttl-menu" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} icon={<IconMenu2 size={18} stroke={1.7} />}>
-                  {title}
-                </Button>
-              </h1>
-              {titleAfter}
-            </div>
-            {(search || tools) && (
-              <div className={`sbar${search ? ' has-search' : ''}`}>
-                {search}
-                {tools}
-              </div>
-            )}
-            {actions}
-          </header>
+          {!header && top}
           {/* 本体。枠の段組みを変えないように箱を作らない（shell.css の .shell-main は display:contents） */}
           <main ref={mainRef} className="shell-main">
+            {header && top}
             {aux && <div className="shell-aux">{aux}</div>}
             {band}
             {panel ? (

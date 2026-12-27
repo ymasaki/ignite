@@ -112,6 +112,18 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
     }
     shellSpacing()
 
+    const globalHeader = () => {
+      // 5 章: グローバルヘッダー（AppShell の header）の中身は、左右とも内容の段と同じ --shell-x から始まる
+      const bar = document.querySelector('.ghead')
+      if (!bar || !visible(bar)) return
+      const items = [...bar.children].filter(visible)
+      const left = bounds(items[0]).left - bounds(bar).left
+      if (!near(left, shell.x)) out.push({ rule: '段組みの余白（5 章）', where: `グローバルヘッダーの左端（${who(items[0])}）`, expected: `${shell.x}px（--shell-x）`, actual: `${Math.round(left)}px` })
+      const right = bounds(bar).right - bounds(items[items.length - 1]).right
+      if (!near(right, shell.x)) out.push({ rule: '段組みの余白（5 章）', where: 'グローバルヘッダーの右端', expected: `${shell.x}px（--shell-x）`, actual: `${Math.round(right)}px` })
+    }
+    globalHeader()
+
     // 5 章: 横にはみ出さない（ページ全体と、帯・切り替えの中）
     if (document.documentElement.scrollWidth > innerWidth + 1) out.push({ rule: '横のはみ出し（5 章）', where: 'ページ全体', expected: `幅 ${innerWidth}px 以内`, actual: `${document.documentElement.scrollWidth}px` })
     // セレクタは実要素へ解決し、厳密な子孫関係がある組だけを使う。
@@ -254,7 +266,8 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
         const board = document.querySelector('.content > .board')
         const bw = board ? Math.round(bounds(board).width) : 0
         if (board && bw < SHELL.minBoard) out.push({ rule: '主役の最小幅（5 章）', where: '.content > .board', expected: `${SHELL.minBoard}px 以上`, actual: `${bw}px` })
-        const sidebar = document.querySelector('.side')
+        // グローバルヘッダーの枠（.app-head）の .side は引き出しで、横に並ばない
+        const sidebar = document.querySelector('.app-head') ? null : document.querySelector('.side')
         const sw = sidebar ? Math.round(bounds(sidebar).width) : 0
         if (innerWidth > SHELL.drawerSideAt && innerWidth < SHELL.sideMinBelow && sw > SHELL.rail) out.push({ rule: '左メニューを畳む（5 章）', where: '.side', expected: `幅 ${SHELL.sideMinBelow}px 未満で詳細パネルを開いたら ${SHELL.rail}px`, actual: `${sw}px` })
       }
@@ -503,7 +516,7 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
       for (const el of document.querySelectorAll('.btn')) {
         if (!visible(el)) continue
         const h = Math.round(bounds(el).height)
-        const expected = el.closest('header.top') ? 40 : el.matches(HEADING_BTN) ? 28 : 34
+        const expected = el.closest('header.top, .ghead') ? 40 : el.matches(HEADING_BTN) ? 28 : 34
         if (!near(h, expected)) out.push({ rule: 'ボタンの高さ（5 章）', where: parentWho(el), expected: `${expected}px`, actual: `${h}px` })
       }
     }
@@ -512,7 +525,7 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
     const primaryPlacement = () => {
       // 7 章「塗ったボタンと枠線のボタン」: 塗ったボタン（主ボタン）は押すと決まる操作だけ。始める・開く操作が並ぶ場所では枠線にする
       const label = (el: Element) => (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 20)
-      const places: [string, string][] = [['ヘッダー', 'header.top .btn'], ['見出しの横', HEADING_BTN], ['一覧の帯', '.lscreen-bar .btn']]
+      const places: [string, string][] = [['ヘッダー', 'header.top .btn'], ['ヘッダー', '.ghead .btn'], ['見出しの横', HEADING_BTN], ['一覧の帯', '.lscreen-bar .btn']]
       for (const [place, sel] of places) {
         for (const el of document.querySelectorAll(sel)) {
           if (!el.matches('.pri') || !visible(el) || el.closest('.popover-body')) continue

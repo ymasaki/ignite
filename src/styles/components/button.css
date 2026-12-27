@@ -43,6 +43,7 @@
 /* 入/切のあるもの（お気に入りの ☆）は、入のときに主要色 */
 .icon-btn[aria-pressed="true"],.icon-btn[aria-pressed="true"]:hover{color:var(--pri)}
 .icon-btn.lg{width:var(--control-h);height:var(--control-h);border:1px solid var(--line-2);border-radius:10px;background:var(--panel)}
+.icon-btn[aria-current="page"],.icon-btn[aria-current="page"]:hover{background:var(--pri-soft);color:var(--pri-ink)}
 .icon-btn.lg:active{background:var(--press)}
 .icon-btn:disabled{opacity:.45;pointer-events:none}
 

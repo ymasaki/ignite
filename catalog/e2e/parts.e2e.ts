@@ -2353,6 +2353,67 @@ test('SearchSuggest: 選んでいた候補が減っても、Enter で残りの�
   await expect(page.locator('[data-picked]')).toHaveText('候補1')
 })
 
+test('AppShell: グローバルヘッダーは幅に合わせて名前だけ・メニューへ詰め、項目を押すと画面と現在地が変わる', async ({ page }) => {
+  await open(page, 'globalheader')
+  const nav = page.locator('nav.ghead-items')
+  await expect(nav.locator('svg')).toHaveCount(3)
+  // 目印は画面に 1 つずつ（画面の一番上の banner と本体の main）。左メニューは出さない
+  await expect(page.getByRole('banner')).toHaveCount(1)
+  await expect(page.locator('main h1')).toHaveText('ダッシュボード')
+  await expect(page.locator('.side-handle')).toHaveCount(0)
+  // 選ぶと太字になっても、ほかの項目を動かさない
+  const members = nav.getByRole('button', { name: 'メンバー' })
+  const before = await members.boundingBox()
+  await nav.getByRole('button', { name: 'プロジェクト' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(nav.getByRole('button', { name: 'プロジェクト' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('プロジェクト')
+  expect(await members.boundingBox()).toEqual(before)
+  // 狭めるとアイコン → 名前の順に落とす
+  await page.setViewportSize({ width: 620, height: 800 })
+  await expect(nav.locator('svg')).toHaveCount(0)
+  await expect(members).toBeVisible()
+  await page.setViewportSize({ width: 500, height: 800 })
+  await expect(nav).toHaveCount(0)
+  await expect(page.locator('.ghead-nav > button')).toBeVisible()
+})
+
+test('AppShell: グローバルヘッダーのメニューは引き出しで開き、Esc で戻り、選ぶ・窓を広げると閉じる', async ({ page }) => {
+  await open(page, 'globalheader')
+  await page.setViewportSize({ width: 375, height: 800 })
+  const menu = page.locator('.ghead-nav > button')
+  const drawer = page.locator('aside.side')
+  await menu.focus()
+  await page.keyboard.press('Enter')
+  await expect(drawer).toHaveAttribute('aria-modal', 'true')
+  await expect(page.locator('.ghead')).toHaveAttribute('inert', '')
+  expect(await page.evaluate(() => !!document.activeElement?.closest('aside.side'))).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(drawer).not.toHaveClass(/open/)
+  await expect(menu).toBeFocused()
+  await menu.click()
+  await drawer.getByRole('button', { name: 'メンバー' }).click()
+  await expect(drawer).not.toHaveClass(/open/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('メンバー')
+  await menu.click()
+  await expect(drawer).toHaveClass(/open/)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(drawer).not.toHaveClass(/open/)
+  await expect(page.locator('.mainwrap')).not.toHaveAttribute('inert', '')
+})
+
+test('AppShell: グローバルヘッダーの枠は左メニューの分だけ広く、900px でも詳細を横に並べ、700px で重ねる', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 800 })
+  await page.goto('/?nav=globalheader&view=projects&open=p1')
+  await expect(page.locator('.pslot > .panel')).toBeVisible()
+  const board = (await page.locator('.content > .board').boundingBox())!
+  expect(board.x).toBeCloseTo(8, 0)
+  expect(board.width).toBeGreaterThanOrEqual(400)
+  await page.setViewportSize({ width: 700, height: 800 })
+  await expect(page.locator('.pslot')).toHaveCount(0)
+  await expect(page.locator('.drawer')).toBeVisible()
+})
+
 test('AppShell: 引き出しの左メニューを開いたまま窓を広げたら、狭めても閉じている', async ({ page }) => {
   await open(page, 'overview')
   await page.setViewportSize({ width: 500, height: 800 })

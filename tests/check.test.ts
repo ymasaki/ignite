@@ -32,6 +32,7 @@ describe('ignite check の CSS の検査', () => {
   it('枠の部品そのものへの規則を止め、中身はよい', () => {
     expect(checkShellCss('a.css', '.side .mine{color:var(--ink)}')).toEqual([])
     expect(lines(checkShellCss('a.css', '.mainwrap{padding:0}'))).toEqual([1])
+    expect(lines(checkShellCss('a.css', '.ghead{padding:0}'))).toEqual([1])
   })
 })
 

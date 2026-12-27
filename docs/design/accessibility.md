@@ -1,7 +1,7 @@
 # Ignite デザインシステム：アクセシビリティ
 
 <!-- 読むとき: キー操作・フォーカス・読み上げ・押す面・表示の補助を決める・直すとき -->
-<!-- 見直した日: 2026-12-03 -->
+<!-- 見直した日: 2026-12-27 -->
 
 [DESIGN.md](../../DESIGN.md) の 12 章。層・原則・文言など全体の決まりと章の一覧は DESIGN.md にある。
 
@@ -9,7 +9,7 @@
 
 目標は WCAG 2.2 AA と WAI-ARIA Authoring Practices（APG）。**マウスで見る人の見た目と操作を変えずに**、読み上げソフト・キーボード・音声入力・拡大で使える形にする。見た目が変わる対応（動きを止める・文字を大きくするなど）は、既定を変えずに設定で選べるようにする。
 
-- **ランドマーク**：`AppShell` が左メニュー（`aside`「メニュー」）・本体（`main`）・詳細パネル（`section`「詳細」）を描く。内容はどれかの中に置く。
+- **ランドマーク**：`AppShell` が左メニュー（`aside`「メニュー」）・本体（`main`）・詳細パネル（`section`「詳細」）を描く。グローバルヘッダーの枠では、画面の一番上の `header`（banner）と主要画面の `nav` を描き、画面名の段は本体（`main`）の中に置く。内容はどれかの中に置く。
 - **名前**：押せるものには見えている文字か `aria-label` の名前を付ける。見えている文字があるときは、名前がその文字を含むようにする（2.5.3）。中身が変わり、名前に入れない文字（顔アイコンの頭文字など）も見えうる部品は、`aria-label`・`aria-labelledby` で名前を上書きせず中身の文字から名前を作る（見出しなど足りない分は `.sr-only` で足し、名前に入れない印は `aria-hidden`。axe は `aria-hidden` でも見える文字を数えるので、上書きすると `label-content-name-mismatch` に外れる。例: `Select`）。アイコンだけのボタンは `aria-label` と `data-tip` を付ける（動作が明らかな前後送り・増減は `aria-label` だけ。1 章）。
 - **部品の役割**：1 つを選ぶ切り替えは `Segmented`、タブは `Tabs`（roving tabindex、←→ / Home / End）、選択は `Select`・`Combobox`（`aria-activedescendant`）・`RadioGroup`、操作の一覧は `Menu`（`role=menu`）、日付は `DatePicker`（`role=grid`）、重ねて出すものは `Popover`（Esc で閉じて開いた元へ戻る）、重ねるパネルは `Drawer`（modal。開いているあいだ背面は `inert`）、答えを待つ窓は `Dialog`（ブラウザの `<dialog>`）。自前の役割を書かず、部品を使う。
 - **入力欄の名前**：入力の部品は `FormField` の見出しか `label` で名前を持つ。placeholder を名前の代わりにしない。エラーは `aria-invalid` と `aria-describedby` で欄に結び付ける（`FormField` が行う）。

@@ -1,7 +1,7 @@
 # Ignite デザインシステム
 
 <!-- 読むとき: UI を足す・直す前に必ず（層・原則・文言と、どの章の文書を読むかの一覧） -->
-<!-- 見直した日: 2026-12-22 -->
+<!-- 見直した日: 2026-12-27 -->
 
 どのアプリでも同じ見た目と使い勝手にするための、見た目と操作の決まり。業務の語やデータの形を持たない。
 実装の正本は `src/styles/tokens.css` のトークン、`src/ui/` の部品、`src/styles/components/` の CSS。入口は `src/index.ts`（アプリからは `@ymasaki/ignite`）と `src/styles/index.css`（アプリからは `@ymasaki/ignite/styles.css`）。採用の手順は `docs/adopting.md`、更新の取り込みは同じ文書の「更新を取り込む」。
@@ -31,7 +31,7 @@
 4. 画面の CSS には配置（並べ方・幅）だけを書く。色・文字の大きさ・枠・角丸は部品の CSS に任せる。
 5. 大きさへの対応は 5 章「新しい画面・アプリの手順」に沿って、部品と枠に任せる（画面側で区切りを書かない）。
 
-**新しいアプリを作るとき**は、`AppShell` で枠を組み（5 章の手順 1）、この文書の部品だけで画面を組む。枠・余白・部品の詰め方は、どのアプリでも同じに効く。
+**新しいアプリを作るとき**は、`AppShell` で枠を組み（左メニューかグローバルヘッダーかは 7 章「枠の選び方」、組み方は 5 章の手順 1）、この文書の部品だけで画面を組む。枠・余白・部品の詰め方は、どのアプリでも同じに効く。
 
 ## 1. 原則
 
@@ -131,7 +131,7 @@
 - アプリの語：`forbiddenWords` に書いた語（`ignite.config.json`）
 - ブラウザ標準の UI（画面の `.tsx`）：`alert`・`confirm`・`prompt`、`<dialog>`・`<progress>`、チェック・ラジオ・日付・数の `<input>`。今は注意として出すだけで止めない（次の major で止める。`docs/coverage.md`）
 - 書体（注意にとどめる）：CSS の `font-family` の直書き。`index.html` が Google Fonts の書体を読んでいない（自前で配るときは、その HTML に `design-ok: 理由` を書く）
-- 骨組み（アプリの CSS とコード）：アプリの枠の部品（`.app`・`.mainwrap`・`.side`・`.side-handle`・`.side-scrim`・`.pslot`・`.panel`）を対象にした CSS の規則（枠の中身の状態に合わせた規則はよい）と、窓の幅・高さを見る `matchMedia`。枠の大きさへの対応は `AppShell`、部品の中はコンテナクエリか `useFitStep`
+- 骨組み（アプリの CSS とコード）：アプリの枠の部品（`.app`・`.mainwrap`・`.ghead`・`.side`・`.side-handle`・`.side-scrim`・`.pslot`・`.panel`）を対象にした CSS の規則（枠の中身の状態に合わせた規則はよい）と、窓の幅・高さを見る `matchMedia`。枠の大きさへの対応は `AppShell`、部品の中はコンテナクエリか `useFitStep`
 
 やむを得ない行には、その行に `design-ok: 理由` を書くと外れる。新しい画面で使う前に、部品を足せないかを先に考える。
 
