@@ -33,6 +33,7 @@ test('監査の排他と終了処理', async t => {
     let output = ''
     child.stdout.on('data', x => { output += x })
     child.stderr.on('data', x => { output += x })
+    child.output = () => output
     child.done = new Promise(resolve => child.on('exit', code => { lastOutput = output; resolve({code, output}) }))
     wrappers.push(child)
     return child
@@ -68,9 +69,14 @@ test('監査の排他と終了処理', async t => {
   async function gone() { await assert.rejects(access(lock), undefined, lastOutput) }
   try {
     await t.test('異なる版が同時開始しても順番に自分の版を実行', async () => {
-      const a = await fixture('a', 'console.log("版A"); setTimeout(()=>{},200)')
-      const b = await fixture('b', 'console.log("版B")')
-      const results = await Promise.all([finishWithin(run(a)), finishWithin(run(b))])
+      // 先にロックを取った側は、もう一方が待ち始めるまで監査を終えない。固定の時間だけ持つと、混んだマシンで片方の起動が遅れたときに待ちが起きない
+      const release = path.join(dir, 'release')
+      const body = name => `console.log("版${name}"); const t = setInterval(() => { if (require('fs').existsSync(${JSON.stringify(release)})) clearInterval(t) }, 50)`
+      const roots = [await fixture('a', body('A')), await fixture('b', body('B'))]
+      const children = roots.map(x => run(x))
+      const finished = Promise.all(children.map(x => finishWithin(x)))
+      const watch = setInterval(() => { if (children.some(x => x.output().includes('他の監査を待機'))) writeFile(release, '').catch(() => {}) }, 50)
+      const results = await finished.finally(() => clearInterval(watch))
       assert.equal(results[0].code, 0, results[0].output); assert.equal(results[1].code, 0, results[1].output)
       for (const result of results) assert.match(result.output, /harness-metric: stage=audit-lock seconds=\d+\.\d{3}/)
       assert.match(results[0].output, /版A/); assert.match(results[1].output, /版B/)
