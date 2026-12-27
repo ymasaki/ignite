@@ -6,13 +6,13 @@ import IconChevronLeft from '@tabler/icons-react/dist/esm/icons/IconChevronLeft.
 import IconClock from '@tabler/icons-react/dist/esm/icons/IconClock.mjs'
 import IconMenu2 from '@tabler/icons-react/dist/esm/icons/IconMenu2.mjs'
 import IconRefresh from '@tabler/icons-react/dist/esm/icons/IconRefresh.mjs'
-import { createContext, Fragment, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
+import { createContext, Fragment, useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
 
 import { shortcutsOn } from '../assist'
 import { FOCUSABLE } from './A11y'
 import { Button, IconButton } from './Button'
 import { Toaster } from './Toast'
-import { Drawer, isTyping, type DrawerPeek } from './Controls'
+import { Drawer, isTyping, Popover, type DrawerPeek } from './Controls'
 import { useFitStep } from './Fit'
 import { reducedMotion } from './Motion'
 import { SHELL_SIZES, shellLayout, swipeCloses, type ShellLayout, type ShellSizes, type ShellState } from './shellLayout'
@@ -111,9 +111,9 @@ export function SideNav<K extends string>({ items, current, onSelect, collapsed 
 
 /** グローバルヘッダー（AppShell の header）。画面の一番上に、ブランド・主要画面の項目・右端の操作を 1 段で置く */
 export interface ShellHeader<K extends string> {
-  /** 左端のブランド（Brand）。引き出しの一番上にも出す */
+  /** 左端のブランド（Brand） */
   brand: ReactNode
-  /** 主要画面の項目。横に入らないときは引き出しに縦に並べる（group の見出しは引き出しでだけ出す） */
+  /** 主要画面の項目。横に入らないときはメニューのボタンの下に縦に並べる（group の見出しはそこでだけ出す） */
   items: NavItem<K>[]
   /** 選んでいる項目。null なら、どれも選んでいない（設定の画面など） */
   current: K | null
@@ -127,12 +127,26 @@ export interface ShellHeader<K extends string> {
 // 主要画面の項目を詰める順番（詰めていない順）: アイコンと名前 → 名前だけ → メニューのボタン → アイコンだけのボタン
 const HEADER_STEPS = ['full', 'text', 'menu', 'icon'] as const
 
-/** グローバルヘッダーの段。項目が横に入らないときはメニューのボタンにまとめ、onMenuForm で枠に伝える（引き出しは枠が持つ） */
-function GlobalHeader<K extends string>({ header, open, inert, onOpen, onMenuForm }: { header: ShellHeader<K>; open: boolean; inert: boolean; onOpen: () => void; onMenuForm: (menu: boolean) => void }) {
+/** グローバルヘッダーの段。項目が横に入らないときは、ボタンの下に開くメニュー（Popover）にまとめる */
+function GlobalHeader<K extends string>({ header }: { header: ShellHeader<K> }) {
   const { brand, items, current, onSelect, label = 'メインメニュー', end } = header
+  const navRef = useRef<HTMLDivElement>(null)
+  const menuButton = (form: 'menu' | 'icon', open: boolean, toggle?: () => void) =>
+    form === 'icon' ? <IconButton size="lg" label="メニュー" aria-expanded={open} onClick={toggle}><IconMenu2 size={18} stroke={1.7} /></IconButton>
+      : <Button className="ghead-menu" active={open} aria-expanded={open} onClick={toggle} icon={<IconMenu2 size={18} stroke={1.7} />}>メニュー</Button>
   const draw = (form: (typeof HEADER_STEPS)[number], measuring = false) => {
-    if (form === 'icon') return <IconButton size="lg" label="メニュー" aria-haspopup="dialog" aria-expanded={open} onClick={onOpen}><IconMenu2 size={18} stroke={1.7} /></IconButton>
-    if (form === 'menu') return <Button className="ghead-menu" aria-haspopup="dialog" aria-expanded={open} onClick={onOpen} icon={<IconMenu2 size={18} stroke={1.7} />}>メニュー</Button>
+    if (form === 'menu' || form === 'icon') return measuring ? menuButton(form, false) : (
+      <Popover trigger={(open, toggle) => menuButton(form, open, toggle)}>
+        {(close) => (
+          <SideNav items={items} current={current} label={label} onSelect={(key) => {
+            // 閉じるとフォーカスの行き先がなくなるので、開いたボタンへ戻す
+            navRef.current?.querySelector<HTMLElement>('[aria-expanded]')?.focus()
+            close()
+            onSelect(key)
+          }} />
+        )}
+      </Popover>
+    )
     const list = items.map((it) => (
       <button key={it.key} type="button" aria-current={current === it.key ? 'page' : undefined} onClick={() => onSelect(it.key)}>
         {form === 'full' && it.icon}
@@ -144,12 +158,10 @@ function GlobalHeader<K extends string>({ header, open, inert, onOpen, onMenuFor
     return measuring ? <div className="ghead-items">{list}</div> : <nav className="ghead-items" aria-label={label}>{list}</nav>
   }
   const { step, measure } = useFitStep(HEADER_STEPS.map((form) => draw(form, true)))
-  const menuForm = step >= 2
-  useLayoutEffect(() => onMenuForm(menuForm), [menuForm, onMenuForm])
   return (
-    <header className="ghead" inert={inert}>
+    <header className="ghead">
       {brand}
-      <div className="ghead-nav">
+      <div ref={navRef} className="ghead-nav">
         {draw(HEADER_STEPS[step])}
         {measure}
       </div>
@@ -258,7 +270,7 @@ export type ShellFrame<K extends string = string> =
 /**
  * アプリの枠。領域で組む（DESIGN.md 5 章の役割）:
  * - header（周り）: 左メニューの代わりに、画面の一番上のグローバルヘッダー（ShellHeader）で主要画面を行き来する。side・foot・collapse とは一緒に渡さない。
- *   項目が横に入らないときは、引き出しのメニューにまとめる
+ *   項目が横に入らないときは、ボタンの下に開くメニューにまとめる
  * - side（周り）: 左メニューの中身（押したら引き出しを閉じる close と、畳み方の状態を受け取る）。foot は一番下の欄
  * - collapse: 渡すと左メニューをアイコンの列に畳める（覚えている設定と変更。つまみ・[ キー・動きはこの部品が持つ）
  * - title / titleAfter（周り）: ヘッダーの見出し（画面の名前）と見出しの後ろ（表示範囲の選択など。狭いと省略記号で詰める）
@@ -297,7 +309,7 @@ export function AppShell<K extends string = string>({ side, foot, collapse, head
   const [innerWidth, setInnerWidth] = useState<number | undefined>(undefined)
   if (innerWidth !== undefined && (!resizeObj || controlled)) setInnerWidth(undefined)
   const rawWidth = controlled ? resizeObj?.width : (innerWidth ?? resizeObj?.defaultWidth)
-  // グローバルヘッダーの枠は横に並ぶ左メニューを持たない（メニューはいつも引き出し）ので、その幅を主役と詳細パネルに回す
+  // グローバルヘッダーの枠は左メニューを持たないので、その幅を主役と詳細パネルに回す
   const topNav = !!header
   const sizes = useMemo(() => {
     const min = resizeObj?.min
@@ -330,12 +342,6 @@ export function AppShell<K extends string = string>({ side, foot, collapse, head
     // 引き出しを開いたまま窓を広げたら閉じた状態に戻す（狭め直したときに開いた姿で出さない）
     if (!drawerSide) setOpen(false)
   }
-  // グローバルヘッダーの項目がメニューのボタンにまとまっているか。横に並ぶ形に戻ったら、開いたままの引き出しを閉じる
-  const [menuForm, setMenuForm] = useState(false)
-  const onMenuForm = useCallback((menu: boolean) => {
-    setMenuForm(menu)
-    if (!menu) setOpen(false)
-  }, [])
   useEffect(() => {
     if (!switching) return
     let f2 = 0
@@ -601,26 +607,21 @@ export function AppShell<K extends string = string>({ side, foot, collapse, head
       <div className={`app${header ? ' app-head' : ''}${peeked ? ' panel-peek' : ''}${resizing ? ' panel-resizing' : ''}${rail ? ' side-min' : ''}${rail && settled ? ' side-min-done' : ''}${switching ? ' side-switch' : ''}`} style={vars}>
         {/* Tab を押したときだけ出る。左メニュー（お気に入りが多いと長い）を毎回越えずに本体へ（WCAG 2.4.1） */}
         <button type="button" className="skip-link" onClick={skip}>本文へ移る</button>
-        {header && <GlobalHeader header={header} open={open} inert={drawerOpen} onOpen={() => setOpen(true)} onMenuForm={onMenuForm} />}
-        <aside ref={sideRef} className={`side ${open ? 'open' : ''}`} aria-label="メニュー" inert={drawerSide && !open} {...(drawerOpen ? { role: 'dialog', 'aria-modal': true } : {})}>
-          {menu}
-          {/* グローバルヘッダーの項目が横に入らないときだけ、同じ項目を縦に並べる。ブランドを押したときも閉じる */}
-          {header && menuForm && (
-            <>
-              <div className="ghead-brand" onClick={close}>{header.brand}</div>
-              <SideNav items={header.items} current={header.current} label={header.label} onSelect={(key) => { header.onSelect(key); close() }} />
-            </>
-          )}
-          {/* 一番下の欄（集計日など）。畳んだアイコンの列では文字が入らないので出さない（shell.css の .shell-foot） */}
-          {foot && <div className="side-foot shell-foot">{foot}</div>}
-        </aside>
+        {header && <GlobalHeader header={header} />}
+        {side && (
+          <aside ref={sideRef} className={`side ${open ? 'open' : ''}`} aria-label="メニュー" inert={drawerSide && !open} {...(drawerOpen ? { role: 'dialog', 'aria-modal': true } : {})}>
+            {menu}
+            {/* 一番下の欄（集計日など）。畳んだアイコンの列では文字が入らないので出さない（shell.css の .shell-foot） */}
+            {foot && <div className="side-foot shell-foot">{foot}</div>}
+          </aside>
+        )}
         {/* 畳む・広げるのつまみ。左メニューと本体の境目にまたがり、境目と一緒に動く。左メニューの外に置く（中だと畳むあいだの切り取りで欠ける） */}
         {collapsible && (
           <button type="button" className="side-handle" aria-expanded={!rail} aria-label={rail ? 'メニューを広げる' : 'メニューを折りたたむ'} data-tip={rail ? 'メニューを広げる（[ キー）' : 'メニューを折りたたむ（[ キー）'} onClick={toggle}>
             <IconChevronLeft size={14} stroke={2} />
           </button>
         )}
-        <div ref={scrimRef} className={`side-scrim ${open ? 'on' : ''}`} onClick={close} />
+        {side && <div ref={scrimRef} className={`side-scrim ${open ? 'on' : ''}`} onClick={close} />}
         {/* 読み上げのランドマーク: 左メニュー（aside）・ヘッダー（header）・本体（main）・詳細パネル（section）。内容はどれかの中に置く */}
         <div className="mainwrap" inert={drawerOpen}>
           {!header && top}

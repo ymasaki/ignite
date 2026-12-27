@@ -266,8 +266,7 @@ export function measure(page: Page, args: MeasureArgs): Promise<Measured[]> {
         const board = document.querySelector('.content > .board')
         const bw = board ? Math.round(bounds(board).width) : 0
         if (board && bw < SHELL.minBoard) out.push({ rule: '主役の最小幅（5 章）', where: '.content > .board', expected: `${SHELL.minBoard}px 以上`, actual: `${bw}px` })
-        // グローバルヘッダーの枠（.app-head）の .side は引き出しで、横に並ばない
-        const sidebar = document.querySelector('.app-head') ? null : document.querySelector('.side')
+        const sidebar = document.querySelector('.side')
         const sw = sidebar ? Math.round(bounds(sidebar).width) : 0
         if (innerWidth > SHELL.drawerSideAt && innerWidth < SHELL.sideMinBelow && sw > SHELL.rail) out.push({ rule: '左メニューを畳む（5 章）', where: '.side', expected: `幅 ${SHELL.sideMinBelow}px 未満で詳細パネルを開いたら ${SHELL.rail}px`, actual: `${sw}px` })
       }

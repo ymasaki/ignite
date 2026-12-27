@@ -61,7 +61,10 @@
 .ghead-t::after{content:attr(data-text);height:0;overflow:hidden;visibility:hidden;font-weight:700}
 .ghead-menu{height:var(--control-h)}
 .ghead-end{display:flex;flex:none;align-items:center;gap:8px}
-.ghead-brand{display:contents}
+/* 項目が横に入らないときのメニュー。ボタンの左端にそろえて下へ開き、項目は左メニューと同じ形（SideNav）。低い画面では残りの高さに収めて中をスクロールする */
+.ghead-nav .popover-body{left:0;right:auto;width:max-content;min-width:200px;max-width:calc(100vw - 32px);max-height:var(--pop-room,none);overflow:auto;overscroll-behavior:contain;padding:6px}
+.ghead-nav .popover-body.flip{left:auto;right:0}
+.ghead-nav .popover-body .nav{padding:0;border-bottom:0}
 
 /* ---------- ヘッダー ---------- */
 /* 左右の余白は内容の段と同じ --shell-x（窓の幅で詰めても、ヘッダーと内容の左端がそろう）。上下・間の余白も窓の大きさでなめらかに変わる（tokens.css の --shell-head-*） */
@@ -112,14 +115,6 @@
   .ttl h1{display:flex;flex:none;font-size:var(--fs-16)}
   .ttl-t{display:none}
 }
-
-/* グローバルヘッダーの枠のメニューは、どの幅でも引き出し（項目が横に入らないときに使う。幅では決まらない）。上のスマホの幅の引き出しと同じ値にそろえる */
-.app-head > .side{position:fixed;left:0;top:0;bottom:0;z-index:var(--z-drawer);width:260px;transform:translateX(-100%);transition:transform .2s ease-in,box-shadow .2s ease-in}
-.app-head > .side.open{box-shadow:var(--shadow-2);transform:none;touch-action:pan-y;transition:transform .22s var(--ease-in-out),box-shadow .22s var(--ease-in-out)}
-.app-head > .side-scrim{display:block;position:fixed;inset:0;z-index:var(--z-scrim);background:var(--scrim);touch-action:pan-y;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s ease-out,visibility 0s linear .2s}
-.app-head > .side-scrim.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity var(--dur-slow) ease-out}
-.app-head > .side[data-swiped]:not(.open){transition:transform .2s var(--ease-in-out),box-shadow .2s var(--ease-in-out)}
-.app-head > .side[data-swiped]:not(.open) ~ .side-scrim:not(.on){transition:opacity .2s var(--ease-in-out),visibility 0s linear .2s}
 
 /* 左メニューの下の状態の 1 行（SideStatus）。一番下の欄（.side-foot）と同じ位置・余白・文字 */
 .side-status{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding:14px 24px;border-top:1px solid var(--line);font-size:var(--fs-12);color:var(--ink-3);white-space:nowrap}

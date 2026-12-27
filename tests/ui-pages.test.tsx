@@ -47,7 +47,7 @@ it('枠は広い窓で詳細を並べ、狭い窓ではメニューと詳細の�
     event(window, 'pointermove');
     expect(document.documentElement.dataset.tips).toBeUndefined();
 });
-it('グローバルヘッダーの枠は左メニューを出さず、項目が入らないときだけ同じ項目を引き出しに並べる', () => {
+it('グローバルヘッダーの枠は左メニューを出さず、項目が入らないときだけ同じ項目をボタンの下に並べる', () => {
     const select = vi.fn();
     let avail = 1000;
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.className === 'ghead-nav' ? avail : 0; });
@@ -56,7 +56,7 @@ it('グローバルヘッダーの枠は左メニューを出さず、項目が�
     render(<AppShell title="画面" header={{ brand: <Brand name="製品" />, items: [{ key: 'a', label: '甲', icon: '絵' }, { key: 'b', label: '乙', icon: '絵' }], current: 'a', onSelect: select, end: <button className="end">設定</button> }}><button className="main-action">内容</button></AppShell>);
     expect(document.querySelector('.side-handle')).toBeNull();
     expect(document.querySelector('.ttl-menu')).toBeNull();
-    expect(document.querySelector('.side .nav')).toBeNull();
+    expect(document.querySelector('.side')).toBeNull();
     expect(el('main h1').textContent).toBe('画面');
     expect(el('nav.ghead-items [aria-current="page"]').textContent).toContain('甲');
     click('nav.ghead-items button:last-child');
@@ -65,19 +65,20 @@ it('グローバルヘッダーの枠は左メニューを出さず、項目が�
     resize();
     frame();
     expect(document.querySelector('nav.ghead-items')).toBeNull();
-    click('.ghead-nav > .ghead-menu');
-    expect(el('aside').getAttribute('aria-modal')).toBe('true');
-    expect(el<HTMLElement>('.ghead').inert).toBe(true);
-    click('.side .nav button:last-child');
-    expect(select).toHaveBeenCalledTimes(2);
-    expect(el<HTMLElement>('aside').inert).toBe(true);
-    // 開いたまま広がって横に並ぶ形に戻ったら閉じる
-    click('.ghead-nav > .ghead-menu');
-    avail = 1000;
-    resize();
-    frame();
+    click('.ghead-nav > .popover > .ghead-menu');
+    expect(el('.ghead-nav .popover-body [aria-current="page"]').textContent).toContain('甲');
     expect(el<HTMLElement>('.mainwrap').inert).toBe(false);
-    expect(el('aside').getAttribute('aria-modal')).toBeNull();
+    click('.ghead-nav .popover-body button:last-child');
+    expect(select).toHaveBeenCalledTimes(2);
+    expect(document.querySelector('.popover-body')).toBeNull();
+    expect(document.activeElement).toBe(el('.ghead-nav > .popover > .ghead-menu'));
+    // 開いたまま広がって横に並ぶ形に戻り、また狭まっても、閉じた姿から始める
+    click('.ghead-nav > .popover > .ghead-menu');
+    for (avail of [1000, 200]) {
+        resize();
+        frame();
+        expect(document.querySelector('.popover-body')).toBeNull();
+    }
 });
 it('常時表示の詳細は×を出さず、広い窓では並べ続け、狭い窓では閉じずに下の1行へ畳む', () => {
     function Reveal() { const shell = useShell(); return <button className="reveal" onClick={shell.revealMain}>主役を見る</button>; }

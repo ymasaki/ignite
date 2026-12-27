@@ -49,6 +49,7 @@ defineIgniteAudit({
     { name: '一覧の型（詳細）', path: '/?nav=list&open=p1' },
     { name: '常に出す詳細の型', path: '/?nav=pinned' },
     { name: 'グローバルヘッダーの型', path: '/?nav=globalheader' },
+    { name: 'グローバルヘッダーの型（メニュー）', path: '/?nav=globalheader&view=projects&mode=dark', act: async (page) => { const menu = page.locator('.ghead-nav > .popover > button'); if (await menu.count()) { await menu.click(); await page.waitForTimeout(300) } } },
     { name: 'グローバルヘッダーの型（詳細）', path: '/?nav=globalheader&view=projects&open=p1' },
     { name: 'グローバルヘッダーの型（設定・ダーク）', path: '/?nav=globalheader&view=settings&mode=dark' },
     { name: 'グローバルヘッダーの型（文字 特大）', path: '/?nav=globalheader&view=members&skin=blue', assist: { text: 'larger' } },
