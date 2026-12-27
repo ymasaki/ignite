@@ -42,9 +42,11 @@
 
 /* ---------- グローバルヘッダー（AppShell の header） ---------- */
 /* 左メニューを置かず、画面の一番上に主要画面の項目を横に並べる。地と線は左メニューと同じ。左右の余白は内容の段と同じ --shell-x で、ブランドの左端が内容の左端にそろう。
-   上下の余白は低い画面で詰める（高さ 500 → 800px で 4 → 8） */
+   上下の余白は低い画面で詰める（高さ 500 → 800px で 4 → 8）。
+   iPhone の Safari（26 以降）は、画面の上端に固定された要素の地で時刻の並ぶ領域を塗る（なければ body の地。theme-color や疑似要素の帯は効かない）ので、
+   もともと動かないヘッダーを sticky にして色だけを伝える。sticky は中の窓（お知らせ・メニュー）を自分の重なり順に閉じ込めるので、--z-header で内容より上・引き出しの幕より下に置く */
 .app-head{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
-.ghead{display:flex;align-items:center;gap:var(--shell-head-gap);min-width:0;padding:clamp(4px, calc(4px + (100vh - 500px) * 4 / 300), 8px) var(--shell-x);background:var(--panel);border-bottom:1px solid var(--line)}
+.ghead{position:sticky;top:0;z-index:var(--z-header);display:flex;align-items:center;gap:var(--shell-head-gap);min-width:0;padding:clamp(4px, calc(4px + (100vh - 500px) * 4 / 300), 8px) var(--shell-x);background:var(--panel);border-bottom:1px solid var(--line)}
 /* 長い名前のブランドは、項目をメニューのボタンにまとめても入らないときだけ省略記号で詰める */
 .ghead .brand{flex:0 1 auto;width:auto;min-width:32px;min-height:var(--control-h);padding:0}
 .ghead .brand-txt{overflow:hidden;min-width:0;padding-block:2px;text-overflow:ellipsis;white-space:nowrap}

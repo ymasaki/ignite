@@ -1,6 +1,6 @@
 // 操作テスト専用の見本。カタログの実例では作れない条件（あとから増える件数・フォームの中の欄など）を、
 // 監査サーバー（Vite）が配るこのファイルをテストがページへ読み込んで描く。カタログの画面とビルドには入らない。
-import { Accordion, Avatar, AvatarStack, EntityRow, Expandable, FormField, NumberField, Pagination, PasswordField, SearchSuggest, Select, TextArea, TextField } from '@ymasaki/ignite'
+import { Accordion, AppShell, Avatar, AvatarStack, Board, Brand, Dialog, EntityRow, Expandable, FormField, NotificationBell, NumberField, Pagination, PasswordField, Popover, SearchSuggest, Select, TextArea, TextField } from '@ymasaki/ignite'
 import { useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -100,7 +100,30 @@ function AvatarRowFx() {
   } />
 }
 
-const FIXTURES: Record<string, () => ReactNode> = { pagination: PaginationFx, number: NumberFx, select: SelectFx, expand: ExpandFx, nestedExpand: NestedExpandFx, suggest: SuggestFx, disabledFloating: DisabledFloatingFx, avatarRow: AvatarRowFx }
+/** グローバルヘッダーから開くお知らせの窓と、内容・詳細の引き出し（drawer）・確認の窓（dialog）の重なり。内容は部品の中で一番手前の重なり順（20）で敷き詰める */
+function HeaderLayersFx() {
+  const over = useFx('')
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: 'var(--bg)' }}>
+      <AppShell
+        header={{
+          brand: <Brand mark={null} name="見本" onClick={() => undefined} />,
+          items: [{ key: 'a', label: '一覧', icon: null }],
+          current: 'a',
+          onSelect: () => undefined,
+          end: <Popover trigger={(open, toggle) => <NotificationBell size="lg" label="お知らせ" aria-expanded={open} onClick={toggle} />}>{() => <p data-notices>お知らせの中身</p>}</Popover>,
+        }}
+        title="一覧"
+        panel={{ open: over === 'drawer', onClose: () => undefined, content: <p>詳細</p> }}
+      >
+        <Board><div data-front style={{ position: 'relative', zIndex: 20, flex: 1, background: 'var(--panel)' }} /></Board>
+      </AppShell>
+      <Dialog open={over === 'dialog'} onClose={() => undefined} title="確認">確認の中身</Dialog>
+    </div>
+  )
+}
+
+const FIXTURES: Record<string, () => ReactNode> = { pagination: PaginationFx, number: NumberFx, select: SelectFx, expand: ExpandFx, nestedExpand: NestedExpandFx, suggest: SuggestFx, disabledFloating: DisabledFloatingFx, avatarRow: AvatarRowFx, headerLayers: HeaderLayersFx }
 
 /** カタログの画面を隠し、見本だけを描く */
 export function mount(name: string) {

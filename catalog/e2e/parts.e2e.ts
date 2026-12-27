@@ -2417,6 +2417,58 @@ test('AppShell: グローバルヘッダーのメニューはボタンの下に�
   await expect(body).toHaveCount(0)
 })
 
+// iPhone の Safari は、上端に固定された要素の地で時刻の並ぶ領域を塗る。Chromium では領域そのものを測れないので、塗られる条件（固定・上端・幅いっぱい・不透明な地）を守る
+for (const width of [390, 1280]) test(`AppShell: グローバルヘッダーは上端に固定され、地が表示の切り替えに付いてくる（幅 ${width}）`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 800 })
+  await page.goto('/?nav=globalheader&view=projects&mode=light')
+  const head = page.locator('.ghead')
+  await expect(head).toHaveCSS('position', 'sticky')
+  expect(await head.boundingBox()).toMatchObject({ x: 0, y: 0, width })
+  const colors = () => head.evaluate((el) => {
+    const probe = document.body.appendChild(document.createElement('i'))
+    probe.style.background = 'var(--panel)'
+    const panel = getComputedStyle(probe).backgroundColor
+    probe.remove()
+    return { head: getComputedStyle(el).backgroundColor, panel }
+  })
+  const light = await colors()
+  expect(light.head).toBe(light.panel)
+  expect(light.head).toMatch(/^rgb\(/)
+  await page.evaluate(() => { document.documentElement.dataset.mode = 'dark' })
+  await expect.poll(async () => (await colors()).head).not.toBe(light.head)
+  const dark = await colors()
+  expect(dark.head).toBe(dark.panel)
+})
+
+for (const width of [390, 700]) test(`AppShell: グローバルヘッダーから開く窓は内容より前、引き出しと確認の窓より後ろに出る（幅 ${width}）`, async ({ page }) => {
+  await mount(page, 'headerLayers')
+  await page.setViewportSize({ width, height: 800 })
+  await page.getByRole('button', { name: 'お知らせ' }).click()
+  const notices = page.locator('#fx .ghead-end .popover-body')
+  await expect(notices).toBeVisible()
+  await notices.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  // その位置で一番手前に出ているのが、その部品自身か（y は部品の高さに対する割合）
+  const front = (sel: string, y: number) => page.locator(sel).evaluate((el, p) => {
+    const r = el.getBoundingClientRect()
+    return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height * p))
+  }, y)
+  const [box, content] = [(await notices.boundingBox())!, (await page.locator('[data-front]').boundingBox())!]
+  expect(box.y + box.height * 0.9).toBeGreaterThan(content.y)
+  expect(await front('#fx .ghead-end .popover-body', 0.9)).toBe(true)
+  expect(await front('#fx .ghead', 0.5)).toBe(true)
+  // 引き出し・確認の窓が開くと、フォーカスが移るのでお知らせの窓は閉じ、ヘッダーごと幕の後ろになる
+  await setFx(page, 'drawer')
+  await expect(page.locator('.drawer')).toBeVisible()
+  await expect(notices).toHaveCount(0)
+  // 背面は inert で当たり判定から外れ、幕より前に描かれていても見つからないので、外してから見る
+  await page.locator('#fx [inert]').evaluateAll((els) => els.forEach((el) => el.removeAttribute('inert')))
+  expect(await front('#fx .ghead', 0.5)).toBe(false)
+  await setFx(page, 'dialog')
+  await expect(page.locator('.drawer')).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: '確認' })).toBeVisible()
+  expect(await front('#fx .ghead', 0.5)).toBe(false)
+})
+
 test('AppShell: グローバルヘッダーの枠は左メニューの分だけ広く、900px でも詳細を横に並べ、700px で重ねる', async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 800 })
   await page.goto('/?nav=globalheader&view=projects&open=p1')
