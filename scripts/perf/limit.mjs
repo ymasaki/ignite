@@ -29,3 +29,11 @@ export function deadline(ms, describe) {
   }, ms)
   return () => clearTimeout(timer)
 }
+
+/**
+ * 止める合図を受けたら、その場で終わる。Playwright は合図でブラウザーだけを閉じるので、
+ * 何もしないとやり直しが新しいブラウザーを開き続け、時間切れのあとも残る
+ */
+export function stopOnSignal() {
+  for (const [name, code] of [['SIGTERM', 143], ['SIGINT', 130], ['SIGHUP', 129]]) process.on(name, () => process.exit(code))
+}

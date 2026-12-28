@@ -2,14 +2,13 @@
 // 使い方: node scripts/perf/score.mjs [--suite parts,many,catalog,size,node] [--src 作業ツリー] [--jobs 6] [--out 結果.json] [--save]
 // 時間ではなく命令の数・GC 後のヒープ・配布の大きさで比べるので、ほかの作業で端末が混んでいても 1% 前後の差を見分けられる。
 // 画面は通信を使わずに渡す。--save はこの端末の値を基準として baseline.json に書く（全種類を測ったときだけ）。
-import { chromium } from '@playwright/test'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { ACTIONS, theme, widths } from './actions.mjs'
-import { buildCatalog, buildParts, openMetrics, routeDist, wait } from './browser.mjs'
-import { deadline, limit, retry } from './limit.mjs'
-import { openCpu, rendererInstructions } from './cpu.mjs'
+import { browserPool, buildCatalog, buildParts, openMetrics, routeDist, wait, warmInput } from './browser.mjs'
+import { deadline, limit, retry, stopOnSignal } from './limit.mjs'
+import { openCpu, browserInstructions } from './cpu.mjs'
 import { measureNode, measureSize } from './score-node.mjs'
 import { total } from './score-total.mjs'
 
@@ -19,6 +18,8 @@ const SUITES = ['parts', 'many', 'catalog', 'size', 'node']
 /** 1 つの項目を測る回数。基準を書くときは、基準そのもののぶれを抑えるために増やす */
 const RUNS = 3
 const SAVE_RUNS = 9
+/** 先に起動しておくブラウザーの数。隔離の中では起動に 5〜20 秒待つが、その間 CPU はほとんど使わない */
+const SPARE = 16
 /** 同じ部品を並べる数 */
 const COUNT = 60
 /** 残り方だけを見る見本は、点数ではなく回帰テストと parts.mjs で見る */
@@ -49,11 +50,11 @@ function args() {
 /** 1 つの画面を開き、区切りごとの命令の数を記録する道具を渡す */
 const withPage = (cpu, dist, viewport, run) => retry('計測の画面', PAGE_LIMIT, () => openPage(cpu, dist, viewport, run))
 async function openPage(cpu, dist, viewport, run) {
-  const browser = await chromium.launch({ headless: true })
+  const browser = await browsers.take()
   // 返らなくなった画面は、時間の上限を過ぎたところで閉じる（やり直しは新しいブラウザーで始まる）
   const stop = setTimeout(() => browser.close().catch(() => {}), PAGE_LIMIT)
   try {
-    const instructions = await rendererInstructions(browser, cpu)
+    const instructions = await browserInstructions(browser, cpu)
     const context = await browser.newContext({ viewport, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', reducedMotion: 'no-preference' })
     const base = await routeDist(context, dist, { '/blank': '' })
     const page = await context.newPage()
@@ -62,6 +63,7 @@ async function openPage(cpu, dist, viewport, run) {
     const { read } = await openMetrics(context, page)
     // 先に空の画面を開き、描画プロセスの起動の分を測る範囲から外す
     await page.goto(`${base}/blank`)
+    await warmInput(page)
     let last = await instructions()
     /** 前の区切りからの命令の数（百万） */
     const lap = async () => {
@@ -183,8 +185,10 @@ async function pool(jobs, size, runs) {
 
 const { suites, src, jobs, out, save } = args()
 const has = (name) => suites.includes(name)
+stopOnSignal()
 const dir = await mkdtemp(path.join(tmpdir(), 'ignite-score-'))
 const cpu = openCpu()
+const browsers = browserPool(SPARE)
 let done = 0
 if (!save) deadline(TOTAL_LIMIT, () => `画面の計測 ${done} 件まで済み`)
 try {
@@ -217,6 +221,7 @@ try {
   console.log(JSON.stringify({ score: result.score }))
 } finally {
   cpu.close()
+  browsers.close()
   await rm(dir, { recursive: true, force: true })
 }
 // 捨てたブラウザーの後始末と、全体の上限のタイマーを待たない

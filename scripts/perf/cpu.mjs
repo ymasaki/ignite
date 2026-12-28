@@ -24,12 +24,14 @@ export function openCpu() {
   return { read, close: () => child.stdin.end() }
 }
 
-/** このブラウザーの描画プロセス（スクリプト・スタイル・レイアウト・描画の記録・GC）が実行した命令の合計を読む関数を作る */
-export async function rendererInstructions(browser, cpu) {
+/** このブラウザー（1 つのプロセスで動かす。browser.mjs の LAUNCH）が実行した命令の合計を読む関数を作る */
+export async function browserInstructions(browser, cpu) {
   const cdp = await browser.newBrowserCDPSession()
+  const { processInfo } = await cdp.send('SystemInfo.getProcessInfo')
+  const pids = processInfo.map((p) => p.id)
   return async () => {
-    const { processInfo } = await cdp.send('SystemInfo.getProcessInfo')
-    const values = await cpu.read(processInfo.filter((p) => p.type === 'renderer').map((p) => p.id))
+    const values = await cpu.read(pids)
+    if (!values.some((v) => v?.instructions)) throw new Error('ブラウザーの命令の数を読めませんでした')
     return values.reduce((sum, v) => sum + (v?.instructions ?? 0), 0)
   }
 }

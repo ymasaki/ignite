@@ -1,4 +1,5 @@
 // 画面の計測（parts.mjs・many.mjs・catalog.mjs）で共通に使う、配信・ビルド・計数の処理。
+import { chromium } from '@playwright/test'
 import react from '@vitejs/plugin-react'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
@@ -8,6 +9,48 @@ import { build } from 'vite'
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2' }
 
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+
+/**
+ * 計測と確認に使うブラウザー。描画などを別のプロセスに分けない。分けるとプロセス間の接続に macOS の名前引きが要り、
+ * それを拒む隔離（スウォームの採点）の中では画面が開かないまま止まる。基準と比べられるよう、隔離の外でも同じ形で動かす。
+ * この形では 1 つのブラウザーで組（context）を 1 つしか作れないので、組ごとに browserPool から新しく受け取る。
+ */
+const launch = () => chromium.launch({ headless: true, args: ['--single-process'], timeout: 60_000 })
+
+/**
+ * ブラウザーを 1 つずつ渡す。隔離の中では起動のたびにネットワークの監視の再試行を 4 秒ほど待つ（CPU は使わない）ので、
+ * spare 個を先に起動しておく。受け取った側が close する
+ */
+export function browserPool(spare) {
+  const ready = []
+  let closed = false
+  const fill = () => {
+    while (!closed && ready.length < spare) {
+      const next = launch()
+      // 失敗は受け取った側へ伝える
+      next.catch(() => {})
+      ready.push(next)
+    }
+  }
+  fill()
+  return {
+    take() {
+      const next = ready.shift() ?? launch()
+      fill()
+      return next
+    },
+    async close() {
+      closed = true
+      await Promise.all(ready.splice(0).map((b) => b.then((x) => x.close()).catch(() => {})))
+    },
+  }
+}
+
+/**
+ * 空の画面で 1 度押しておく。隔離の中では、ブラウザーの最初の入力だけキー配列の読み込みで数秒待つことがあり、
+ * 押した直後の短い動きを見逃す。開いた画面で何かを測る・確かめる前に呼ぶ
+ */
+export const warmInput = (page) => page.mouse.click(1, 1)
 
 export const wait = (ms) => new Promise((done) => setTimeout(done, ms))
 export const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]

@@ -6,21 +6,20 @@
 //   e2e: 部品の操作の確認（parts.e2e.ts）を、ビルド済みのカタログで動かす
 // --variant は、別の幅・配色・テーマ・文字の大きさで同じ確認をする（普段の条件だけに合わせた変更を見つける）
 // 基準（既定は guard-base.txt のコミット）は、その場でビルドして同じブラウザーで描くので、端末の書体や描画の差は混ざらない。
-import { chromium } from '@playwright/test'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { existsSync, rmSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, readdir, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { ACTIONS } from './actions.mjs'
-import { buildCatalog, buildParts, routeDist, wait } from './browser.mjs'
-import { deadline, limit, retry } from './limit.mjs'
+import { browserPool, buildCatalog, buildParts, routeDist, wait, warmInput } from './browser.mjs'
+import { deadline, limit, retry, stopOnSignal } from './limit.mjs'
 
 const root = path.resolve(import.meta.dirname, '../..')
 const PAGES = ['overview', 'setup', 'color', 'type', 'shape', 'motion', 'actions', 'forms', 'navigate', 'marks', 'data', 'feedback', 'charts', 'maps', 'code', 'list', 'pinned', 'header', 'globalheader', 'dashboard', 'settings', 'login', 'responsive']
 const NOW = '2026-11-08T12:00:00+09:00'
 /** 同時に開くブラウザーの数 */
-const LANES = 10
+const LANES = 8
 /** 部品の見本を分ける数。1 組が JOB_LIMIT に十分収まる大きさにする */
 const GROUPS = 12
 /** 1 つの仕事（前後を開いて比べる）と、全体の時間の上限。混んだ端末でも 1 つの仕事は 40 秒ほどで終わる */
@@ -73,12 +72,19 @@ async function snapshot(page) {
   return { image: last, aria: await page.locator('body').ariaSnapshot() }
 }
 
-async function openPage(browser, dist, options) {
-  const context = await browser.newContext({ locale: 'ja-JP', timezoneId: 'Asia/Tokyo', reducedMotion: 'reduce', ...options })
-  const base = await routeDist(context, dist)
+/** 仕事ごとに新しい画面を開く。組（context）は take が使い回すので、閉じる前に保存データを消す */
+async function openPage(take, dist, { viewport }) {
+  const { context, base } = await take(dist)
   const page = await context.newPage()
+  await page.setViewportSize(viewport)
   await page.clock.setFixedTime(NOW)
-  return { context, page, base }
+  return {
+    page, base,
+    close: async () => {
+      await page.evaluate(() => { localStorage.clear(); sessionStorage.clear() })
+      await page.close()
+    },
+  }
 }
 
 /** 版の表示だけは変更のたびに変わるので、比べる前にそろえる */
@@ -124,13 +130,13 @@ async function closest(tool, before, after) {
 }
 
 /** 1 つの仕事を前後で行い、違いを返す */
-async function compareJob(browser, tool, job) {
+async function compareJob(take, tool, job) {
   // 斜めの線などのなめらかさは、同じ画面でも描くたびに 2 通りほどに分かれることがある。
   // 違いが出た状態だけ撮り直しを重ね、前後のどの組み合わせも一致しなければ違いとする（本当に変わっていれば何回撮っても一致しない）
   const shots = [new Map(), new Map()]
   let open = null
-  for (let take = 0; take < TAKES && (!open || open.size); take++) {
-    const taken = await Promise.all(job.dists.map((dist) => job.run(browser, dist)))
+  for (let round = 0; round < TAKES && (!open || open.size); round++) {
+    const taken = await Promise.all(job.dists.map((dist) => job.run(take, dist)))
     taken.forEach((result, side) => {
       for (const [name, shot] of Object.entries(result)) if (!open || open.has(name)) shots[side].set(name, [...shots[side].get(name) ?? [], shot])
     })
@@ -147,24 +153,41 @@ async function compareJob(browser, tool, job) {
 /** 全部の仕事を並べて進める。返らない仕事はブラウザーごと捨ててやり直す */
 async function compare(jobs, running) {
   const problems = []
+  const pool = browserPool(4)
   let next = 0
   await Promise.all(Array.from({ length: Math.min(LANES, jobs.length) }, async () => {
-    let browser
-    let tool
-    const drop = () => { browser?.close().catch(() => {}); browser = undefined }
+    // 1 つのブラウザーに組は 1 つなので、配る中身ごとに 1 つずつ持ち、違いのない間は次の仕事でも使う
+    const opened = new Map()
+    const drop = (keep = []) => {
+      for (const [key, browser] of opened) {
+        if (keep.includes(key)) continue
+        browser.then((x) => x.browser.close()).catch(() => {})
+        opened.delete(key)
+      }
+    }
+    const take = (key) => {
+      if (!opened.has(key)) {
+        opened.set(key, pool.take().then(async (browser) => {
+          const context = await browser.newContext({ locale: 'ja-JP', timezoneId: 'Asia/Tokyo', reducedMotion: 'reduce' })
+          // 画素を比べる画面だけは、何も配らない
+          const page = await context.newPage()
+          if (key === 'tool') return { browser, page }
+          await warmInput(page)
+          return { browser, context, base: await routeDist(context, key) }
+        }))
+      }
+      return opened.get(key)
+    }
     while (next < jobs.length) {
       const job = jobs[next++]
       running.add(job.name)
+      drop(['tool', ...job.dists])
       let again = false
       try {
         problems.push(...await retry(job.name, JOB_LIMIT, async () => {
           if (again) drop()
           again = true
-          if (!browser) {
-            browser = await chromium.launch({ headless: true })
-            tool = await browser.newPage()
-          }
-          return compareJob(browser, tool, job)
+          return compareJob(take, (await take('tool')).page, job)
         }))
       } catch (e) {
         problems.push(e.message.startsWith(job.name) ? e.message : `${job.name}: ${e.message}`)
@@ -174,6 +197,7 @@ async function compare(jobs, running) {
     }
     drop()
   }))
+  await pool.close()
   return problems
 }
 function firstDifference(a, b) {
@@ -188,8 +212,8 @@ const LOOKS = variant
   : [{ width: 1440, mode: 'light', extra: '' }, { width: 400, mode: 'dark', extra: '' }]
 const lookJobs = PAGES.flatMap((nav) => LOOKS.map(({ width, mode, extra, text }) => ({
   name: `画面 ${nav}（幅 ${width}・${mode}${extra}）`,
-  run: async (browser, dist) => {
-    const { context, page, base } = await openPage(browser, dist, { viewport: { width, height: 900 } })
+  run: async (take, dist) => {
+    const { page, base, close } = await openPage(take, dist, { viewport: { width, height: 900 } })
     if (text) await page.addInitScript((value) => localStorage.setItem('ds.assist', JSON.stringify({ text: value })), text)
     await page.goto(`${base}/?nav=${nav}&mode=${mode}${extra}`)
     await page.locator('h1').first().waitFor()
@@ -205,15 +229,15 @@ const lookJobs = PAGES.flatMap((nav) => LOOKS.map(({ width, mode, extra, text })
       await wait(120)
       out[`${at * 100}%`] = await snapshot(page)
     }
-    await context.close()
+    await close()
     return out
   },
 })))
 
 const partJobs = (names) => Array.from({ length: GROUPS }, (_, lane) => ({
   name: `部品 ${lane + 1} 組目`,
-  run: async (browser, dist) => {
-    const { context, page, base } = await openPage(browser, dist, { viewport: { width: 1000, height: 800 } })
+  run: async (take, dist) => {
+    const { page, base, close } = await openPage(take, dist, { viewport: { width: 1000, height: 800 } })
     const out = {}
     for (const name of names.filter((_, i) => i % GROUPS === lane)) {
       await page.goto(`${base}/?many=${encodeURIComponent(name)}`)
@@ -228,7 +252,7 @@ const partJobs = (names) => Array.from({ length: GROUPS }, (_, lane) => ({
       out[`${name}（描き直しと幅 420）`] = await snapshot(page)
       await page.setViewportSize({ width: 1000, height: 800 })
     }
-    await context.close()
+    await close()
     return out
   },
 }))
@@ -236,9 +260,9 @@ const partJobs = (names) => Array.from({ length: GROUPS }, (_, lane) => ({
 /** 大量のデータの見本。操作の終わりの状態まで比べる */
 const heavyJobs = Object.keys(ACTIONS).filter((name) => !['live', 'toast', 'focus'].includes(name)).map((name) => ({
   name: '大量データ',
-  run: async (browser, dist) => {
+  run: async (take, dist) => {
     const width = name === 'narrow' ? 400 : variant ? 1100 : 1440
-    const { context, page, base } = await openPage(browser, dist, { viewport: { width, height: 900 } })
+    const { page, base, close } = await openPage(take, dist, { viewport: { width, height: 900 } })
     await page.goto(`${base}/?case=${name}`)
     await wait(800)
     const out = { [name]: await snapshot(page) }
@@ -248,7 +272,7 @@ const heavyJobs = Object.keys(ACTIONS).filter((name) => !['live', 'toast', 'focu
       await wait(150)
       out[`${name} ${label}`] = await snapshot(page)
     }
-    await context.close()
+    await close()
     return out
   },
 }))
@@ -264,6 +288,7 @@ function runE2e(dist, output, extra) {
   })
 }
 
+stopOnSignal()
 const dir = await mkdtemp(path.join(tmpdir(), 'ignite-guard-'))
 process.on('exit', () => rmSync(dir, { recursive: true, force: true }))
 const began = Date.now()
