@@ -4,6 +4,13 @@
 
 採用アプリは `npx ignite upgrade ./vendor/次の版.tgz`（[採用手順](docs/adopting.md#更新を取り込む)）でこの内容を確かめて取り込む。形式は [docs/releasing.md](docs/releasing.md)。
 
+## 1.53.1（2026-12-28）
+
+### 変更
+
+- 同梱するアイコン `@tabler/icons-react` を 3.62.0 に更新した。部品で使うアイコンの絵柄は変わらない。公開 API・`peerDependencies`・最低対応の Node.js も変えておらず、採用アプリの対応は要らない。
+- 開発と検証に使う外部パッケージを更新した（Vite 8.4.6、Rolldown 1.6.0 と、間接の依存）。
+
 ## 1.53.0（2026-12-27）
 
 ### 追加

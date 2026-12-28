@@ -232,9 +232,9 @@
       {
         "id": "npm|ajv|registry.npmjs.org",
         "versions": [
-          "6.15.0"
+          "6.15.1"
         ],
-        "reason": "2026-12-19確認。更新先 8.20.0 を親の依存範囲で解決できない。eslint@10.17.0 → ajv ^6.14.0。解決済みの制約は eslint@10.17.0 (^6.14.0)。https://registry.npmjs.org/eslint/10.17.0",
+        "reason": "2026-12-28確認。更新先 8.21.0 を親の依存範囲で解決できない。eslint@10.17.0 → ajv ^6.14.0。解決済みの制約は eslint@10.17.0 (^6.14.0)。https://registry.npmjs.org/eslint/10.17.0",
         "parent": "npm|eslint|registry.npmjs.org",
         "parentVersion": "10.17.0"
       },
@@ -353,7 +353,7 @@
         "versions": [
           "0.4.1"
         ],
-        "reason": "2026-12-19確認。更新先 1.0.0 を親の依存範囲で解決できない。eslint@10.17.0 → ajv ^6.14.0 → ajv@6.15.0 → json-schema-traverse ^0.4.1。解決済みの制約は ajv@6.15.0 (^0.4.1)。https://registry.npmjs.org/eslint/10.17.0",
+        "reason": "2026-12-28確認。更新先 1.0.0 を親の依存範囲で解決できない。eslint@10.17.0 → ajv ^6.14.0 → ajv@6.15.1 → json-schema-traverse ^0.4.1。解決済みの制約は ajv@6.15.1 (^0.4.1)。https://registry.npmjs.org/eslint/10.17.0",
         "parent": "npm|eslint|registry.npmjs.org",
         "parentVersion": "10.17.0"
       },
@@ -475,13 +475,22 @@
         "parentVersion": "5.1.2"
       },
       {
-        "id": "npm|@oxc-project/types|registry.npmjs.org",
+        "id": "npm|data-urls|registry.npmjs.org",
         "versions": [
-          "0.163.0"
+          "8.0.0"
         ],
-        "reason": "2026-12-23確認。更新先 0.164.0 を親の依存範囲で解決できない。rolldown@1.5.1 → @oxc-project/types =0.163.0（固定）。https://registry.npmjs.org/rolldown/1.5.1",
-        "parent": "npm|rolldown|registry.npmjs.org",
-        "parentVersion": "1.5.1"
+        "reason": "2026-12-28確認。更新先 9.0.1 を親の依存範囲で解決できない。jsdom@31.3.0 → data-urls ^8.0.0。https://registry.npmjs.org/jsdom/31.3.0 9 系は最低対応の Node.js を ^22.18.0 || >=24.0.0 に上げ、長い data: URL の解析の遅さを直した。https://github.com/jsdom/data-urls/releases/tag/v9.0.0",
+        "parent": "npm|jsdom|registry.npmjs.org",
+        "parentVersion": "31.3.0"
+      },
+      {
+        "id": "npm|whatwg-mimetype|registry.npmjs.org",
+        "versions": [
+          "5.0.0"
+        ],
+        "reason": "2026-12-28確認。更新先 7.0.0 を親の依存範囲で解決できない。jsdom@31.3.0 → whatwg-mimetype ^5.0.0、data-urls@8.0.0 → whatwg-mimetype ^5.0.0。https://registry.npmjs.org/jsdom/31.3.0 https://registry.npmjs.org/data-urls/8.0.0 7 系は最低対応の Node.js を 22.18.0 に上げ、長い空白を含む MIME タイプの解析の遅さを直した。https://github.com/jsdom/whatwg-mimetype/releases/tag/v7.0.0",
+        "parent": "npm|jsdom|registry.npmjs.org",
+        "parentVersion": "31.3.0"
       }
     ]
   }
