@@ -7,6 +7,8 @@ import { build } from 'vite'
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2' }
 
+const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+
 export const wait = (ms) => new Promise((done) => setTimeout(done, ms))
 export const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]
 
@@ -27,6 +29,19 @@ export async function buildParts(src, outDir) {
   })
 }
 
+/** カタログをビルドする。extra は、テスト専用の見本など一緒にまとめる追加の入口（名前 → ファイル） */
+export async function buildCatalog(src, outDir, extra = {}) {
+  await build({
+    root: path.join(src, 'catalog'),
+    configFile: path.join(src, 'catalog/vite.config.ts'),
+    logLevel: 'error',
+    build: {
+      outDir, emptyOutDir: true,
+      rollupOptions: { input: { index: path.join(src, 'catalog/index.html'), ...extra }, preserveEntrySignatures: 'exports-only', output: { entryFileNames: 'assets/[name].js' } },
+    },
+  })
+}
+
 /** ビルド済みの画面だけを配る（ほかのパスは index.html） */
 export async function serve(dist) {
   const server = createServer(async (req, res) => {
@@ -42,6 +57,26 @@ export async function serve(dist) {
   })
   await new Promise((done) => server.listen(0, '127.0.0.1', done))
   return { url: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((done) => server.close(done)) }
+}
+
+/** 通信を使わずに、ビルド済みの画面をこの context へ直接渡す（通信できない場所でも測れる）。extra は追加で配るパスと中身 */
+export async function routeDist(context, dist, extra = {}) {
+  const cache = new Map()
+  // 外の書体や画像は、取れるかどうかで結果が変わらないように決まった画像を返す
+  await context.route((url) => url.hostname !== '127.0.0.1', (route) => route.fulfill({ contentType: 'image/png', body: PIXEL }))
+  await context.route((url) => url.hostname === '127.0.0.1', async (route) => {
+    const name = decodeURIComponent(new URL(route.request().url()).pathname)
+    if (name in extra) return route.fulfill({ contentType: 'text/javascript', body: extra[name] })
+    const file = path.join(dist, path.normalize(name))
+    const target = file.startsWith(dist) && path.extname(file) ? file : path.join(dist, 'index.html')
+    try {
+      if (!cache.has(target)) cache.set(target, await readFile(target))
+      await route.fulfill({ contentType: TYPES[path.extname(target)] ?? 'application/octet-stream', body: cache.get(target) })
+    } catch {
+      await route.fulfill({ status: 404, body: '' })
+    }
+  })
+  return 'http://127.0.0.1'
 }
 
 /** Chromium の計数を読む。gc を true にすると、不要なメモリを回収してから読む */

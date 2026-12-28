@@ -8,6 +8,11 @@ export const test = base.extend({
   page: async ({ page }, use) => {
     await setCatalogTime(page)
     await prepareOfflinePage(page)
+    // 通信できない場所では、サーバーの代わりにビルド済みのカタログを直接渡す（scripts/perf/guard.mjs）
+    if (process.env.IGNITE_E2E_DIST) {
+      const { routeDist } = await import('../../scripts/perf/browser.mjs')
+      await routeDist(page.context(), process.env.IGNITE_E2E_DIST, JSON.parse(process.env.IGNITE_E2E_EXTRA ?? '{}'))
+    }
     await use(page)
   },
 })

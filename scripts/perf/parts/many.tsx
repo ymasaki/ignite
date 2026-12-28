@@ -131,7 +131,8 @@ declare global {
     perfParts?: string[]
   }
 }
-window.perfParts = Object.keys(MANY)
+// サーバー描画の計測（node-jobs.tsx）からも同じ見本を読む
+if (typeof window !== 'undefined') window.perfParts = Object.keys(MANY)
 
 /** 個数を外から変えられる入れ物。最初は 0 個で、ページを開く費用と部品の費用を分ける */
 export function Many({ name }: { name: string }) {
