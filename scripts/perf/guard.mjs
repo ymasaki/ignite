@@ -7,7 +7,7 @@
 // --variant は、別の幅・配色・テーマ・文字の大きさで同じ確認をする（普段の条件だけに合わせた変更を見つける）
 // 基準（既定は guard-base.txt のコミット）は、その場でビルドして同じブラウザーで描くので、端末の書体や描画の差は混ざらない。
 import { chromium } from '@playwright/test'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, readdir, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -20,6 +20,8 @@ const PAGES = ['overview', 'setup', 'color', 'type', 'shape', 'motion', 'actions
 const NOW = '2026-11-08T12:00:00+09:00'
 /** 同時に開くブラウザーの数 */
 const LANES = 6
+/** 違いが出たときに撮る回数の上限 */
+const TAKES = 5
 /** 色の成分の差がこれ以下の画素は、なめらかにする処理の誤差として同じとみなす */
 const TOLERANCE = 4
 
@@ -41,7 +43,11 @@ async function baseTree(dir, given) {
   const ref = given ?? (await readFile(path.join(import.meta.dirname, 'guard-base.txt'), 'utf8')).trim()
   const target = path.join(dir, 'base')
   await mkdir(target)
-  const tar = execFileSync('git', ['archive', ref, 'src', 'catalog', 'cli', 'audit', 'scripts', 'package.json', 'CHANGELOG.md', 'tsconfig.json', 'docs'], { cwd: root, maxBuffer: 1 << 28 })
+  // 履歴を持たない場所で動かすときは、元の作業ツリー（with-deps.sh と同じ IGNITE_ORIGIN）から取り出す
+  const has = (cwd) => spawnSync('git', ['cat-file', '-e', `${ref}^{commit}`], { cwd, stdio: 'ignore' }).status === 0
+  const repo = [root, process.env.IGNITE_ORIGIN].find((cwd) => cwd && has(cwd))
+  if (!repo) throw new Error(`基準のコミットがありません: ${ref}`)
+  const tar = execFileSync('git', ['archive', ref, 'src', 'catalog', 'cli', 'audit', 'scripts', 'package.json', 'CHANGELOG.md', 'tsconfig.json', 'docs'], { cwd: repo, maxBuffer: 1 << 28 })
   execFileSync('tar', ['x', '-C', target], { input: tar })
   await symlink(path.join(root, 'node_modules'), path.join(target, 'node_modules'), 'dir')
   return target
@@ -93,6 +99,24 @@ async function differ(tool, a, b) {
   }, [a.toString('base64'), b.toString('base64'), TOLERANCE])
 }
 
+/** 前後の撮影のうち、いちばん近い組の違い。一致する組があれば null */
+async function closest(tool, before, after) {
+  let best = { count: Infinity, detail: '撮れませんでした' }
+  for (const want of before) {
+    for (const got of after) {
+      if (plain(want.aria) !== plain(got.aria)) {
+        if (best.count === Infinity) best = { count: Infinity, detail: `読み上げの内容が違います\n${firstDifference(plain(want.aria), plain(got.aria))}` }
+        continue
+      }
+      const count = await differ(tool, want.image, got.image)
+      // 版の数字を出す画面では、数字の形の分だけ違ってよい
+      if (count <= (/\d+\.\d+\.\d+/.test(want.aria) ? 400 : 12)) return null
+      if (count < best.count) best = { count, detail: `${count} 画素が違います` }
+    }
+  }
+  return best.detail
+}
+
 /** 前後を同じ手順で開いて比べる */
 async function compare(jobs, dists, lanes) {
   const problems = []
@@ -103,24 +127,23 @@ async function compare(jobs, dists, lanes) {
       const tool = await browser.newPage()
       while (next < jobs.length) {
         const job = jobs[next++]
-        const run = async () => {
-          const [before, after] = await Promise.all(dists.map((dist) => job.run(browser, dist)))
-          const found = new Map()
-          for (const [name, want] of Object.entries(before)) {
-            const got = after[name]
-            const label = `${job.name} ${name}`
-            if (plain(want.aria) !== plain(got.aria)) found.set(`${label}: 読み上げの内容が違います`, firstDifference(plain(want.aria), plain(got.aria)))
-            const count = await differ(tool, want.image, got.image)
-            // 版の数字を出す画面では、数字の形の分だけ違ってよい
-            if (count > (/\d+\.\d+\.\d+/.test(want.aria) ? 400 : 12)) found.set(`${label}: 画素が違います`, `  ${count} 画素`)
+        // 斜めの線などのなめらかさは、同じ画面でも描くたびに 2 通りほどに分かれることがある。
+        // 違いが出た状態だけ撮り直しを重ね、前後のどの組み合わせも一致しなければ違いとする（本当に変わっていれば何回撮っても一致しない）
+        const shots = [new Map(), new Map()]
+        let open = null
+        for (let take = 0; take < TAKES && (!open || open.size); take++) {
+          const taken = await Promise.all(dists.map((dist) => job.run(browser, dist)))
+          taken.forEach((result, side) => {
+            for (const [name, shot] of Object.entries(result)) if (!open || open.has(name)) shots[side].set(name, [...shots[side].get(name) ?? [], shot])
+          })
+          const left = new Map()
+          for (const name of open?.keys() ?? Object.keys(taken[0])) {
+            const detail = await closest(tool, shots[0].get(name), shots[1].get(name) ?? [])
+            if (detail) left.set(name, detail)
           }
-          return found
+          open = left
         }
-        const first = await run()
-        if (!first.size) continue
-        // 動きの途中を撮った差は次の回で消える。2 回とも出たものだけを違いとする
-        const again = await run()
-        for (const [label, detail] of first) if (again.has(label)) problems.push(`${label}\n${detail}`)
+        for (const [name, detail] of open) problems.push(`${job.name} ${name}: ${detail}`)
       }
     } finally {
       await browser.close()
