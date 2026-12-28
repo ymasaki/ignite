@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { ACTIONS, theme, widths } from './actions.mjs'
 import { buildCatalog, buildParts, openMetrics, routeDist, wait } from './browser.mjs'
+import { deadline, limit, retry } from './limit.mjs'
 import { openCpu, rendererInstructions } from './cpu.mjs'
 import { measureNode, measureSize } from './score-node.mjs'
 import { total } from './score-total.mjs'
@@ -22,6 +23,9 @@ const SAVE_RUNS = 9
 const COUNT = 60
 /** 残り方だけを見る見本は、点数ではなく回帰テストと parts.mjs で見る */
 const SKIP = new Set(['live', 'toast', 'focus'])
+/** 1 つの画面と、全体の時間の上限 */
+const PAGE_LIMIT = 240_000
+const TOTAL_LIMIT = 18 * 60_000
 const PAGES = ['overview', 'charts', 'maps', 'data', 'forms', 'motion', 'dashboard', 'pinned']
 
 function args() {
@@ -43,8 +47,11 @@ function args() {
 }
 
 /** 1 つの画面を開き、区切りごとの命令の数を記録する道具を渡す */
-async function withPage(cpu, dist, viewport, run) {
+const withPage = (cpu, dist, viewport, run) => retry('計測の画面', PAGE_LIMIT, () => openPage(cpu, dist, viewport, run))
+async function openPage(cpu, dist, viewport, run) {
   const browser = await chromium.launch({ headless: true })
+  // 返らなくなった画面は、時間の上限を過ぎたところで閉じる（やり直しは新しいブラウザーで始まる）
+  const stop = setTimeout(() => browser.close().catch(() => {}), PAGE_LIMIT)
   try {
     const instructions = await rendererInstructions(browser, cpu)
     const context = await browser.newContext({ viewport, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', reducedMotion: 'no-preference' })
@@ -67,7 +74,8 @@ async function withPage(cpu, dist, viewport, run) {
     if (errors.length) throw new Error(errors[0])
     return result
   } finally {
-    await browser.close()
+    clearTimeout(stop)
+    await limit('ブラウザーの終了', 10_000, () => browser.close()).catch(() => {})
   }
 }
 
@@ -162,7 +170,10 @@ async function pool(jobs, size, runs) {
   const queue = Array.from({ length: runs }, () => jobs).flat()
   let next = 0
   await Promise.all(Array.from({ length: size }, async () => {
-    while (next < queue.length) for (const [key, value] of Object.entries(await queue[next++]())) (samples[key] ??= []).push(value)
+    while (next < queue.length) {
+      for (const [key, value] of Object.entries(await queue[next++]())) (samples[key] ??= []).push(value)
+      done++
+    }
   }))
   return Object.fromEntries(Object.entries(samples).map(([key, list]) => {
     list.sort((x, y) => x - y)
@@ -174,6 +185,8 @@ const { suites, src, jobs, out, save } = args()
 const has = (name) => suites.includes(name)
 const dir = await mkdtemp(path.join(tmpdir(), 'ignite-score-'))
 const cpu = openCpu()
+let done = 0
+if (!save) deadline(TOTAL_LIMIT, () => `画面の計測 ${done} 件まで済み`)
 try {
   const partsDist = path.join(dir, 'parts')
   const catalogDist = path.join(dir, 'catalog')
@@ -206,3 +219,5 @@ try {
   cpu.close()
   await rm(dir, { recursive: true, force: true })
 }
+// 捨てたブラウザーの後始末と、全体の上限のタイマーを待たない
+process.exit(0)
