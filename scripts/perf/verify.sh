@@ -13,7 +13,7 @@ start() {
   pids+=("$!") names+=("$name")
 }
 start types node node_modules/typescript-native/bin/tsc --noEmit
-start unit node node_modules/vitest/vitest.mjs run --dir tests --maxWorkers=3
+start unit node node_modules/vitest/vitest.mjs run --dir tests --maxWorkers=2
 start docs node scripts/docs.mjs
 start design bash -c 'node scripts/build.mjs && node dist/cli.js check'
 start guard node scripts/perf/guard.mjs "$@"
