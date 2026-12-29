@@ -130,12 +130,13 @@ async function closest(tool, before, after) {
 }
 
 /** 1 つの仕事を前後で行い、違いを返す */
-async function compareJob(take, tool, job) {
-  // 斜めの線などのなめらかさは、同じ画面でも描くたびに 2 通りほどに分かれることがある。
+async function compareJob(take, tool, job, renew) {
+  // 斜めの線などのなめらかさは、同じ画面でも 2 通りほどに分かれ、同じブラウザーでは同じ側に偏ることがある。撮り直しは新しいブラウザーで行う。
   // 違いが出た状態だけ撮り直しを重ね、前後のどの組み合わせも一致しなければ違いとする（本当に変わっていれば何回撮っても一致しない）
   const shots = [new Map(), new Map()]
   let open = null
   for (let round = 0; round < TAKES && (!open || open.size); round++) {
+    if (round) renew()
     const taken = await Promise.all(job.dists.map((dist) => job.run(take, dist)))
     taken.forEach((result, side) => {
       for (const [name, shot] of Object.entries(result)) if (!open || open.has(name)) shots[side].set(name, [...shots[side].get(name) ?? [], shot])
@@ -187,7 +188,7 @@ async function compare(jobs, running) {
         problems.push(...await retry(job.name, JOB_LIMIT, async () => {
           if (again) drop()
           again = true
-          return compareJob(take, (await take('tool')).page, job)
+          return compareJob(take, (await take('tool')).page, job, () => drop(['tool']))
         }))
       } catch (e) {
         problems.push(e.message.startsWith(job.name) ? e.message : `${job.name}: ${e.message}`)
