@@ -5,7 +5,7 @@
 
 ## 定期点検の進め方
 
-1. 始めるときに基準を今の `main` にそろえる。`scripts/perf/guard-base.txt` に `main` のコミットを書き、`node scripts/perf/score.mjs --save`（約 10 分）で `scripts/perf/baseline.json` を測り直す。端末・ブラウザーの版が変わったときも測り直す。
+1. 始めるときに基準を今の `main` にそろえる。`scripts/perf/guard-base.txt` に `main` のコミットを書き、`node scripts/perf/score.mjs --save`（約 7 分）で `scripts/perf/baseline.json` を測り直す。端末・ブラウザーの版が変わったときも測り直す。
 2. `npm run perf:score -- --out 前.json` で総合点（基準が 100、小さいほど良い）を測る。約 3 分。
 3. 値の大きい項目から、`disabled-by-default-devtools.timeline` を含む記録（CDP の `Tracing`）で内訳を取る。`RasterTask` が多ければ塗り直しの範囲、`SoftwareRenderer::DoDrawQuad` が多ければ合成する面の数と頻度、`UpdateLayoutTree`・`Layout` が多ければ測る・書くの往復を疑う。
 4. 直したら `npm run perf:guard`（約 2 分）と `npm run perf:guard -- --variant` で見た目・読み上げ・操作が変わっていないことを確かめ、総合点を測り直す。
