@@ -5,7 +5,7 @@ import IconCircleCheck from '@tabler/icons-react/dist/esm/icons/IconCircleCheck.
 import IconInfoCircle from '@tabler/icons-react/dist/esm/icons/IconInfoCircle.mjs'
 import { Fragment, useEffect, useRef, type ReactNode } from 'react'
 
-import { RollingText } from './Motion'
+import { rollingText } from './Motion'
 import { ScrollBar } from './ScrollBar'
 
 const NOTICE_ICONS = { danger: IconAlertCircle, ok: IconCircleCheck, info: IconInfoCircle }
@@ -39,14 +39,19 @@ const DASH_FADE = 28
 /**
  * ダッシュボードの型。AppShell の aux に KPI の帯を、ここに ChartGrid を置く（この中をスクロールする）。
  * 送った量（上限 DASH_FADE）を --dash-fade で CSS に渡し、上端をその幅でぼかす。カードの角丸の枠が帯の下で
- * 水平に断ち切られて見えないように、帯の下へ溶けて消える形にする（送っていないときは 0 なので縁はぼけない）
+ * 水平に断ち切られて見えないように、帯の下へ溶けて消える形にする（送っていないときは 0 なので縁はぼけない）。
+ * ぼかしのマスクは data-fade のあるときだけ掛かる（layout.css）。送っていない間は外し、中身全体を重ね直す仕事をなくす
  */
 export function DashboardScreen({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const sync = () => el.style.setProperty('--dash-fade', `${Math.min(el.scrollTop, DASH_FADE)}px`)
+    const sync = () => {
+      const fade = Math.min(el.scrollTop, DASH_FADE)
+      el.style.setProperty('--dash-fade', `${fade}px`)
+      el.toggleAttribute('data-fade', fade > 0)
+    }
     sync()
     el.addEventListener('scroll', sync, { passive: true })
     return () => el.removeEventListener('scroll', sync)
@@ -70,7 +75,7 @@ export function ScreenBar({ count, children }: { count?: ReactNode; children: Re
     <div className="lscreen-bar">
       {children}
       {/* 件数は絞るたびに変わるので、読み上げにも知らせる（status） */}
-      {count != null && <span className="lscreen-n num" role="status"><RollingText>{count}</RollingText></span>}
+      {count != null && <span className="lscreen-n num" role="status">{rollingText(count)}</span>}
     </div>
   )
 }
@@ -106,7 +111,7 @@ export function Section({ title, count, action, level = 3, children }: { title: 
         {/* 見出しの段。詳細パネルの中は h2 の下なので既定は h3、画面の直下に置くときは level={2}。見た目は .section-h のまま */}
         <Heading className="section-t">
           {title}
-          {count != null && <span className="section-c num"><RollingText>{count}</RollingText></span>}
+          {count != null && <span className="section-c num">{rollingText(count)}</span>}
         </Heading>
         {action}
       </div>
@@ -129,7 +134,7 @@ export function SubHeading({ lead, count, inset = false, onClick, children }: { 
           children
         )}
       </span>
-      {count != null && <span className="sh-c num"><RollingText>{count}</RollingText></span>}
+      {count != null && <span className="sh-c num">{rollingText(count)}</span>}
     </div>
   )
 }

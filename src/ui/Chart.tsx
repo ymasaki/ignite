@@ -2,10 +2,10 @@
 
 import { ChartTooltip, chartTip } from './ChartTooltip'
 
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 
 import { announce } from './A11y'
-import { RollingNumber, RollingText } from './Motion'
+import { RollingNumber, rollingText } from './Motion'
 import { squarify } from './squarify'
 
 /**
@@ -47,7 +47,7 @@ export function BarList({ items, max }: { items: BarItem[]; max?: number }) {
           <span className="bl-t">
             <span className={`bl-f ${it.muted ? 'muted' : ''}`} style={{ width: `${Math.min(100, (it.value / top) * 100)}%` }} />
           </span>
-          <span id={`${id}-${i}-value`} className="bl-v num"><RollingText>{it.text ?? it.value}</RollingText></span>
+          <span id={`${id}-${i}-value`} className="bl-v num">{rollingText(it.text ?? it.value)}</span>
         </div>
       ))}
     </div>
@@ -62,10 +62,20 @@ export interface LineSeries {
   soft?: boolean
 }
 
-/** 枠の実際の幅（決まった幅で描いて拡大すると、目盛りの文字まで大きくなるため） */
+const subscribeNever = () => () => undefined
+
+/**
+ * 枠の実際の幅（決まった幅で描いて拡大すると、目盛りの文字まで大きくなるため）と、図の中身を描いてよいか（ready）。
+ * 測る前の仮の幅で描いた中身は、画面に出る前にすべて描き直しになる。ready が false の初回は、幅で変わる中身を省き、
+ * 同じ大きさの空の svg だけを置く（中身の幅で決まる親でも、測る幅が変わらない）。
+ * サーバーと、その HTML を引き継ぐ初回は、測れないので仮の幅のまま中身まで描く
+ */
 export function useWidth(init = 640) {
   const ref = useRef<HTMLDivElement>(null)
-  const [w, setW] = useState(init)
+  const [w, setW] = useState<number | null>(null)
+  // 引き継いだ部品では最後まで false を返す（途中で true に変えると、引き継いだ直後にもう一度描き直す）
+  const hydrated = useRef(false)
+  const client = useSyncExternalStore(subscribeNever, () => !hydrated.current, () => { hydrated.current = true; return false })
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
@@ -76,20 +86,27 @@ export function useWidth(init = 640) {
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  return [ref, w] as const
+  return [ref, w ?? init, w !== null || !client] as const
 }
+
+/**
+ * 横線（ys の高さごとに x1 から x2 まで）を 1 つのパスにまとめる。目盛りの罫線は色も動きも操作も共通なので、
+ * 1 本ずつ要素にすると、描き直し・スタイル計算・レイアウト・メモリが本数だけ増える
+ */
+export const rulePath = (ys: number[], x1: number, x2: number) => ys.map((y) => `M${x1} ${y}H${x2}`).join('')
 
 // 横幅だけが変わる場合は、線や棒と目盛りだけを更新する。
 // 操作領域の外枠は SVG と同じ寸法にし、各点・凡例・読み上げ表は親が渡したまま使う。
-export function PlotFrame({ kind, left, right, top, height, draw, hits, children }: {
-  kind: 'line' | 'plot'; left: number; right: number; top: number; height: number
+// svgHeight は draw が返す svg の高さ。幅を測る前に、同じ大きさの空の svg を置くために使う。
+export function PlotFrame({ kind, left, right, top, height, svgHeight, draw, hits, children }: {
+  kind: 'line' | 'plot'; left: number; right: number; top: number; height: number; svgHeight: number
   draw: (width: number) => ReactNode; hits: ReactNode; children: ReactNode
 }) {
-  const [ref, width] = useWidth()
+  const [ref, width, ready] = useWidth()
   return (
     <ChartTooltip>
       <div className={kind} ref={ref}>
-        {draw(width)}
+        {ready ? draw(width) : <svg width={width} height={svgHeight} />}
         <div className={`${kind}-hits`} style={{ left, width: width - left - right, top, height }}>{hits}</div>
         {children}
       </div>
@@ -119,6 +136,7 @@ export function LineChart({ series, height = 180, xLabels = [], fit = false, are
     bottom = Math.floor(min / step) * step
   }
   const top = bottom + step * 2
+  const ticks = [bottom, bottom + step, top]
   const y = (v: number) => T + (1 - (v - bottom) / (top - bottom)) * (H - T - B)
   const summary = lineSummary(series, xLabels, unit)
   const names = series.map(s => s.label)
@@ -146,12 +164,8 @@ export function LineChart({ series, height = 180, xLabels = [], fit = false, are
     const lines = series.map(s => path(s.values))
     return (
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary}>
-        {[bottom, bottom + step, top].map((v) => (
-          <g key={v}>
-            <line className="line-grid" x1={L} x2={W - R} y1={y(v)} y2={y(v)} />
-            <text className="line-ax" x={L - 6} y={y(v) + 4} textAnchor="end">{v}</text>
-          </g>
-        ))}
+        <path className="line-grid" fill="none" d={rulePath(ticks.map(y), L, W - R)} />
+        {ticks.map((v) => <text key={v} className="line-ax" x={L - 6} y={y(v) + 4} textAnchor="end">{v}</text>)}
         {axes}
         {area && series[0] && (
           <>
@@ -172,7 +186,7 @@ export function LineChart({ series, height = 180, xLabels = [], fit = false, are
     )
   }
   return (
-    <PlotFrame kind="line" left={L} right={R} top={T} height={H - T - B} draw={draw} hits={hits}>
+    <PlotFrame kind="line" left={L} right={R} top={T} height={H - T - B} svgHeight={H} draw={draw} hits={hits}>
       {legend && (
         <div className="line-legend" aria-hidden="true">
           {series.map((s, k) => (
@@ -238,11 +252,11 @@ export function stackRows(labels: string[], stacks: { values: number[] }[], down
 
 /**
  * 読み上げにだけ渡す表（.sr-only。グラフの値を目で見る代わりに、表の見出しで行と列を読み進められる）。1 列目は行の見出し。
- * 表は幅を中身より狭くできず、.sr-only の 1px でもはみ出して横に送れてしまうので、.sr-only の箱に入れて切り取る
+ * 表は幅を中身より狭くできず、.sr-only の 1px でもはみ出して横に送れてしまうので、.sr-only の箱に入れて切り取る。
  */
 export function SrTable({ head, rows }: { head: string[]; rows: string[][] }) {
   return (
-    <div className="sr-only">
+    <div className="sr-only sr-table">
       <table>
         <thead><tr>{head.map((h, i) => <th key={i} scope="col">{h}</th>)}</tr></thead>
         <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, k) => (k ? <td key={k}>{c}</td> : <th key={k} scope="row">{c}</th>))}</tr>)}</tbody>

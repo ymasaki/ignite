@@ -131,19 +131,13 @@
   --font-code:"JetBrains Mono","SFMono-Regular","Menlo","Consolas",var(--font);
 }
 
-/* 外側の余白を長さとして登録する（vw・vh を含む式を、各要素で計算済みの px として読めるように。監査・JS が値を測る） */
+/* 外側の余白（4 つ）を長さとして登録する（vw・vh を含む式を、監査・JS が計算済みの px として読めるように）。
+   inherits:true の登録済みプロパティは窓幅が変わるたびに子孫全体へ再計算を広げるため、これらを使わない閉じた部品の入口で
+   initial に打ち切って内部要素への波及を止める。利用側が中に何でも置ける部品（表・ツリーなど）は、置いた部品の余白が変わるので打ち切らない */
 @property --shell-x{syntax:'<length>';inherits:true;initial-value:12px}
 @property --shell-top{syntax:'<length>';inherits:true;initial-value:4px}
 @property --shell-gap{syntax:'<length>';inherits:true;initial-value:10px}
 @property --shell-bottom{syntax:'<length>';inherits:true;initial-value:8px}
-@property --shell-head-top{syntax:'<length>';inherits:true;initial-value:12px}
-@property --shell-head-bottom{syntax:'<length>';inherits:true;initial-value:6px}
-@property --shell-head-gap{syntax:'<length>';inherits:true;initial-value:16px}
-@property --shell-head-row{syntax:'<length>';inherits:true;initial-value:10px}
-@property --shell-title-gap{syntax:'<length>';inherits:true;initial-value:14px}
-@property --bar-y{syntax:'<length>';inherits:true;initial-value:10px}
-@property --bar-x{syntax:'<length>';inherits:true;initial-value:14px}
-@property --bar-gap{syntax:'<length>';inherits:true;initial-value:14px}
-@property --bar-row{syntax:'<length>';inherits:true;initial-value:10px}
+:where(.line,.plot,.sr-table,.heatmap,.stackcols,.pie,.barlist,.tilemap,.gauge,.funnel,.stk,.code,.skel){--shell-x:initial;--shell-top:initial;--shell-gap:initial;--shell-bottom:initial}
 :root[data-text="large"]{--text-scale:1.125}
 :root[data-text="larger"]{--text-scale:1.25}

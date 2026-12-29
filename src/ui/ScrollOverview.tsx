@@ -5,7 +5,7 @@
 
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 
-import { afterLayout, measureThenWrite } from './frame'
+import { afterLayout, measureThenWrite, observeResize } from './frame'
 
 /** 目盛り。at は本文の先頭からの位置（px。横は左端、縦は上端から）。value を渡すと帯に量の棒を描く */
 export interface ScrollMark {
@@ -221,7 +221,7 @@ export function ScrollMap({ target, label, axis = 'x', marks: given, minGap, siz
       }
       return readRef.current()
     }
-    const place = () => measure()?.()
+    const place = () => measureThenWrite(measure)
     const onScroll = () => {
       if (frame) return
       frame = requestAnimationFrame(() => {
@@ -237,20 +237,17 @@ export function ScrollMap({ target, label, axis = 'x', marks: given, minGap, siz
       cancelLayout()
       cancelLayout = afterLayout(place)
     }
-    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(later) : null
     let child = el.firstElementChild
-    if (ro) {
-      ro.observe(el)
-      ro.observe(band)
-      if (child) ro.observe(child)
-    }
+    const stopEl = observeResize(el, later)
+    const stopBand = observeResize(band, later)
+    let stopChild = child ? observeResize(child, later) : () => {}
     const mo =
       typeof MutationObserver === 'function'
         ? new MutationObserver(() => {
-            if (ro && el.firstElementChild !== child) {
-              if (child) ro.unobserve(child)
+            if (el.firstElementChild !== child) {
+              stopChild()
               child = el.firstElementChild
-              if (child) ro.observe(child)
+              stopChild = child ? observeResize(child, later) : () => {}
             }
             later()
           })
@@ -260,7 +257,9 @@ export function ScrollMap({ target, label, axis = 'x', marks: given, minGap, siz
       cancelAnimationFrame(frame)
       cancelLayout()
       el.removeEventListener('scroll', onScroll)
-      ro?.disconnect()
+      stopEl()
+      stopBand()
+      stopChild()
       mo?.disconnect()
     }
   }, [target, line, both, given])

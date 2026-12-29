@@ -40,6 +40,16 @@ it.each(cases)('%sは値を読み上げ用の表・名前へ渡し、有限の�
 it.each([
     <ColumnChart labels={[]} series={[]}/>, <Waterfall start={{ label: '開始', value: 0 }} steps={[]}/>, <BoxPlot items={[]}/>, <ScatterChart points={[]} xLabel="横" yLabel="縦"/>, <RadarChart axes={[]} series={[]}/>, <HeatMap rows={['行']} cols={['列']} values={[[null]]}/>, <PieChart items={[]}/>, <LineChart series={[]}/>, <Sparkline label="空" values={[]}/>,
 ])('空・欠測の図も有限の座標を保つ（%#）', node => { render(node); finiteGeometry(); });
+it('値が変わっても読み上げの表のセルを作り直さず、読んでいる位置を失わせない', () => {
+    const chart = (values: number[]) => <ColumnChart labels={['4月', '5月']} series={[{ label: '件数', values }]}/>;
+    render(chart([1, 2]));
+    const cells = [...document.querySelectorAll('.sr-only :is(th, td)')];
+    expect(cells.map(c => c.textContent)).toEqual(['項目', '件数', '4月', '1', '5月', '2']);
+    render(chart([1, 3]));
+    const next = [...document.querySelectorAll('.sr-only :is(th, td)')];
+    expect(next.every((c, i) => c === cells[i])).toBe(true);
+    expect(next.at(-1)!.textContent).toBe('3');
+});
 it('ゲージは欠測をmeterと区別し、値と目標を読み上げへ渡す', () => {
     render(<Gauge label="使用量" value={32.5} unit="%" target={80} decimals={1}/>);
     expect(el('[role=meter]').getAttribute('aria-valuenow')).toBe('32.5');

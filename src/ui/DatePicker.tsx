@@ -9,14 +9,14 @@ import { fmtDate, fmtMonth, jstDate } from '../format/date'
 import { IconButton, LinkButton } from './Button'
 import { Popover } from './Controls'
 import { useField } from './Field'
-import { reducedMotion, RollingText } from './Motion'
+import { reducedMotion, rollingText } from './Motion'
 import { addDays, addMonths, clampDate, monthGrid, weekday } from './calendar'
 
 const WEEK = ['日', '月', '火', '水', '木', '金', '土']
 const longDate = (iso: string) => `${Number(iso.slice(0, 4))}年${Number(iso.slice(5, 7))}月${Number(iso.slice(8))}日 ${WEEK[weekday(iso)]}曜日`
 
 // 月を送ったときの動き: 前の月の日付を写して重ね、前の月は送った向きと逆へ、新しい月は送った向きから表の幅いっぱいにスライドさせる
-// （DESIGN.md 6 章の表示位置の移動）。見出しの数字は RollingText で回す。
+// （DESIGN.md 6 章の表示位置の移動）。見出しの数字は rollingText で回す。
 // 本物の表は作り直さずに動かす（キーで月をまたいだときのフォーカスを保つ）。動きを減らす設定と、animate の無い環境では動かさない
 const SLIDE = { duration: 300, easing: 'cubic-bezier(.4,0,.2,1)' }
 function slideMonth(wrap: HTMLElement, table: HTMLTableElement, old: HTMLElement, dir: 1 | -1) {
@@ -89,7 +89,7 @@ function Calendar({ value, today: fixedToday, min, max, weekStart, onPick, onCle
     <div className="cal" role="dialog" aria-label={fmtMonth(ym)}>
       <div className="cal-head">
         <IconButton label="前の月" tip={false} onClick={() => move(addMonths(focus, -1), false)}><IconChevronLeft size={16} stroke={1.8} /></IconButton>
-        <b className="num" aria-live="polite"><RollingText>{fmtMonth(ym)}</RollingText></b>
+        <b className="num" aria-live="polite">{rollingText(fmtMonth(ym))}</b>
         <IconButton label="次の月" tip={false} onClick={() => move(addMonths(focus, 1), false)}><IconChevronRight size={16} stroke={1.8} /></IconButton>
       </div>
       <div ref={wrap} className="cal-grid">

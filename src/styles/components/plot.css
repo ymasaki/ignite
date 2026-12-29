@@ -22,6 +22,12 @@
 
 /* 縦棒・滝 */
 .plot-bar{transform-box:fill-box;transform-origin:bottom;animation:colGrow .6s var(--ease-spring) backwards}
+/* 下端がそろう棒の入場は系列ごとにまとめる（Plot.tsx の useGrowthGroups） */
+.plot-grow{animation:colGrow .6s var(--ease-spring) backwards}
+.plot-grow > .plot-bar{animation:none}
+/* 値が動いている間（Plot.tsx の Tween）だけ、まとめた棒を別の面に描く。同じ面のままだと、棒の形が変わる毎フレーム、
+   目盛りの文字と罫線を含む図の全体を塗り直す。動きが済んだら戻し、面のメモリを持ち続けない */
+.plot-grow.tween{will-change:transform}
 .plot-link{stroke:var(--ink-3);stroke-width:1;stroke-dasharray:3 3}
 .plot-v{font-family:var(--font-num);font-size:var(--fs-11);font-weight:700;fill:var(--ink-2)}
 
@@ -104,4 +110,4 @@
 .gauge-v small{font-size:var(--fs-13);color:var(--ink-2)}
 .gauge-ends{display:flex;justify-content:space-between;width:100%;margin-top:4px;font-size:var(--fs-11);color:var(--ink-3)}
 
-@media (prefers-reduced-motion: reduce){.plot-bar{animation:none}.gauge-fill,.pie-s,.pie-legend li,.radar-pt,.radar-axis{transition:none}}
+@media (prefers-reduced-motion: reduce){.plot-bar,.plot-grow{animation:none}.gauge-fill,.pie-s,.pie-legend li,.radar-pt,.radar-axis{transition:none}}

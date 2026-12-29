@@ -5,9 +5,9 @@ import { ChartTooltip, chartTip } from './ChartTooltip'
 
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
-import { reducedMotion, RollingText } from './Motion'
+import { reducedMotion, rollingText } from './Motion'
 
-import { PlotFrame, SrTable, seriesSummary, seriesExtent, useWidth } from './Chart'
+import { PlotFrame, SrTable, rulePath, seriesSummary, seriesExtent, useWidth } from './Chart'
 
 // ---- 共通 ----
 
@@ -36,7 +36,8 @@ export function useTween(target: number[]): number[] {
     const step = (now: number) => {
       const p = Math.min(1, (now - t0) / TWEEN_MS)
       const e = springOut(p)
-      const cur = target.map((v, i) => start[i] + (v - start[i]) * e)
+      // 最後のフレームは目標そのものを返す（足し引きの誤差を残さず、呼び出し側が「動きが済んだ」を値の一致で見分けられるように）
+      const cur = p < 1 ? target.map((v, i) => start[i] + (v - start[i]) * e) : target
       from.current = cur
       setShown(cur)
       if (p < 1) f = requestAnimationFrame(step)
@@ -48,9 +49,10 @@ export function useTween(target: number[]): number[] {
   return shown.length === target.length ? shown : target
 }
 
-/** 補間中は図だけを描き直し、操作領域・凡例・読み上げ表は入力が変わるまで保つ */
-function Tween({ values, children }: { values: number[]; children: (values: number[]) => ReactNode }) {
-  return children(useTween(values))
+/** 補間中は図だけを描き直し、操作領域・凡例・読み上げ表は入力が変わるまで保つ。moving は、目標の値へ動いている途中か */
+function Tween({ values, children }: { values: number[]; children: (values: number[], moving: boolean) => ReactNode }) {
+  const shown = useTween(values)
+  return children(shown, shown !== values && values.some((v, i) => v !== shown[i]))
 }
 
 /** 小数のずれ（0.1 + 0.2 など）を消した数 */
@@ -91,16 +93,15 @@ export function axisTicks(lo: number, hi: number, count = 4): number[] {
 /** 目盛りの数の文字 */
 const tick = (v: number) => String(clean(v))
 
-/** 縦の目盛り（横の罫線と左の数） */
+/** 縦の目盛り（横の罫線と左の数）。負の数があるときの 0 の線だけは色が違うので、別のパスにする */
 function YGrid({ ticks, y, L, R, W }: { ticks: number[]; y: (v: number) => number; L: number; R: number; W: number }) {
+  const zero = ticks[0] < 0 && ticks.includes(0)
+  const lines = zero ? ticks.filter((v) => v !== 0) : ticks
   return (
     <>
-      {ticks.map((v) => (
-        <g key={v}>
-          <line className={`line-grid${v === 0 && ticks[0] < 0 ? ' plot-zero' : ''}`} x1={L} x2={W - R} y1={y(v)} y2={y(v)} />
-          <text className="line-ax" x={L - 6} y={y(v) + 4} textAnchor="end">{tick(v)}</text>
-        </g>
-      ))}
+      <path className="line-grid" fill="none" d={rulePath(lines.map(y), L, W - R)} />
+      {zero && <path className="line-grid plot-zero" fill="none" d={rulePath([y(0)], L, W - R)} />}
+      {ticks.map((v) => <text key={v} className="line-ax" x={L - 6} y={y(v) + 4} textAnchor="end">{tick(v)}</text>)}
     </>
   )
 }
@@ -141,6 +142,32 @@ function barPath(x: number, w: number, y0: number, y1: number, r = 6): string {
 const valueText = (v: number | null | undefined, unit: string) => (v == null || !Number.isFinite(v) ? '—' : `${clean(v)}${unit}`)
 
 // ---- 縦棒 ----
+
+// 棒が少ないときは、図の幅いっぱいの面を動かすより細い棒を別々に動かす。
+const GROW_TOGETHER = 48
+
+/** 初回から残る正の棒は下端が同じなので、系列ごとに 0 の線を基準にまとめて伸ばす。 */
+function useGrowthGroups(series: ColumnSeries[]) {
+  const previous = useRef<(Uint8Array | null)[] | null>(null)
+  const before = previous.current
+  const groups = series.map(({ values }, k) => {
+    // 消えてから再び現れる棒や新しい棒は、現れた時点から個別に伸ばす。
+    const old = before?.[k]
+    if (before ? !old : values.length < GROW_TOGETHER) return null
+    const mask = new Uint8Array(old ? Math.min(old.length, values.length) : values.length)
+    let count = 0
+    for (let i = 0; i < mask.length; i++) {
+      const v = values[i]
+      if (v != null && (old ? old[i] && v !== 0 : v > 0)) {
+        mask[i] = 1
+        count++
+      }
+    }
+    return count >= (old ? 1 : GROW_TOGETHER) ? mask : null
+  })
+  useLayoutEffect(() => { previous.current = groups })
+  return groups
+}
 
 export interface ColumnSeries {
   label: string
@@ -187,26 +214,39 @@ export function ColumnChart({ labels, series, line, unit = '', lineUnit = '', hi
     for (let k = 0; k < names.length; k++) tip += '　' + (ss.length > 1 || line ? names[k] + ' ' : '') + row[k + 1]
     return <span key={i} {...chartTip(tip)} />
   })
+  const groups = useGrowthGroups(ss)
   const draw = (W: number) => {
     const band = (W - L - R) / n
     const cx = (i: number) => L + band * (i + 0.5)
     const groupW = histogram ? band - 1 : Math.min(band * 0.64, 40 * ss.length)
     const barW = histogram ? groupW : (groupW - 2 * (ss.length - 1)) / ss.length
     const xLabels = <XLabels labels={labels} cx={cx} y={H - 4} W={W} current={current} />
-    const frame = (tw: number[]) => {
+    const frame = (tw: number[], moving: boolean) => {
       const at = (k: number, i: number) => tw[k * n + i]
       const [lo, hi, rlo, rhi] = tw.slice(-4)
       const y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B)
       const ry = (v: number) => T + (1 - (v - rlo) / (rhi - rlo)) * (H - T - B)
       const linePts = line ? line.values.map((v, i) => [i, v == null ? null : at(ss.length, i)] as const).filter((p): p is readonly [number, number] => p[1] != null) : []
+      const zero = y(0)
+      const bars = ss.map((s, k) => {
+        const group = groups[k]
+        const grown: ReactNode[] = [], single: ReactNode[] = []
+        s.values.forEach((v, i) => {
+          if (v == null || v === 0) return
+          const paths = group?.[i] ? grown : single
+          const x = cx(i) - groupW / 2 + k * (barW + 2)
+          paths.push(<path key={i} className={`plot-bar chart-f${k + tone}`} d={barPath(x, barW, zero, y(at(k, i)), histogram ? 2 : 6)} />)
+        })
+        // 値が動いている間だけ、まとめた棒を別の面に描く（plot.css の .tween）
+        if (group) single.unshift(<g key="grow" className={moving ? 'plot-grow tween' : 'plot-grow'} style={{ transformOrigin: `0 ${zero}px` }}>{grown}</g>)
+        return single
+      })
       return (
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary}>
           <YGrid ticks={ticks} y={y} L={L} R={R} W={W} />
           {line && rTicks.map((v) => <text key={v} className="line-ax" x={W - R + 6} y={ry(v) + 4}>{tick(v)}</text>)}
           {xLabels}
-          {ss.map((s, k) => s.values.map((v, i) => v == null || v === 0 ? null : (
-            <path key={`${k}-${i}`} className={`plot-bar chart-f${k + tone}`} d={barPath(cx(i) - groupW / 2 + k * (barW + 2), barW, y(0), y(at(k, i)), histogram ? 2 : 6)} />
-          )))}
+          {bars}
           {linePts.length > 1 && <path className="line-p" d={linePts.map(([i, v], k) => `${k ? 'L' : 'M'}${cx(i).toFixed(1)} ${ry(v).toFixed(1)}`).join('')} />}
           {linePts.map(([i, v]) => <circle key={i} className="line-dot" cx={cx(i)} cy={ry(v)} r={4} />)}
         </svg>
@@ -215,7 +255,7 @@ export function ColumnChart({ labels, series, line, unit = '', lineUnit = '', hi
     return <Tween values={flat}>{frame}</Tween>
   }
   return (
-    <PlotFrame kind="plot" left={L} right={R} top={T} height={H - T - B} draw={draw} hits={hits}>
+    <PlotFrame kind="plot" left={L} right={R} top={T} height={H - T - B} svgHeight={H} draw={draw} hits={hits}>
       {showLegend && <Legend items={[...ss.map((s, k) => ({ label: s.label, tone: `chart-c${k + tone}` })), ...(line ? [{ label: line.label, tone: '', kind: 'line' as const }] : [])]} />}
       <SrTable head={['項目', ...names]} rows={rows} />
     </PlotFrame>
@@ -235,7 +275,7 @@ export function columnSummary(labels: string[], series: ColumnSeries[], line?: C
  * 棒の上に符号つきの数を書く（色だけに頼らない）。total は最後に置く合計の棒の名前
  */
 export function Waterfall({ start, steps, total, unit = '', height = 220 }: { start: { label: string; value: number }; steps: { label: string; value: number }[]; total?: string; unit?: string; height?: number }) {
-  const [ref, W] = useWidth()
+  const [ref, W, ready] = useWidth()
   const bars = waterfallBars(start, steps, total)
   let low = 0, high = 0
   for (const b of bars) {
@@ -253,18 +293,26 @@ export function Waterfall({ start, steps, total, unit = '', height = 220 }: { st
     <ChartTooltip>
     <div className="plot" ref={ref}>
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${start.label} ${clean(start.value)}${unit}から${total ?? '最後'} ${clean(bars.at(-1)!.to)}${unit}`}>
-        <YGrid ticks={ticks} y={y} L={L} R={R} W={W} />
-        <XLabels labels={bars.map((b) => b.label)} cx={cx} y={H - 4} W={W} gap={36} />
-        {bars.map((b, i) => (
-          <g key={i}>
-            {i > 0 && <line className="plot-link" x1={cx(i - 1) + bw / 2} x2={cx(i) - bw / 2} y1={y(bars[i - 1].to)} y2={y(bars[i - 1].to)} />}
-            <path className={`plot-bar ${b.kind === 'down' ? 'chart-fm' : b.kind === 'up' ? 'chart-f2' : 'chart-f1'}`} d={barPath(cx(i) - bw / 2, bw, y(b.from), y(b.to), b.kind === 'down' ? 0 : 6)} />
-            <text className="plot-v" x={cx(i)} y={y(Math.max(b.from, b.to)) - 4} textAnchor="middle">{b.kind === 'up' || b.kind === 'down' ? sign(b.to - b.from) : tick(b.to)}</text>
-          </g>
-        ))}
+        {ready && (
+          <>
+            <YGrid ticks={ticks} y={y} L={L} R={R} W={W} />
+            <XLabels labels={bars.map((b) => b.label)} cx={cx} y={H - 4} W={W} gap={36} />
+            {bars.map((b, i) => (
+              <g key={i}>
+                {i > 0 && <line className="plot-link" x1={cx(i - 1) + bw / 2} x2={cx(i) - bw / 2} y1={y(bars[i - 1].to)} y2={y(bars[i - 1].to)} />}
+                <path className={`plot-bar ${b.kind === 'down' ? 'chart-fm' : b.kind === 'up' ? 'chart-f2' : 'chart-f1'}`} d={barPath(cx(i) - bw / 2, bw, y(b.from), y(b.to), b.kind === 'down' ? 0 : 6)} />
+                <text className="plot-v" x={cx(i)} y={y(Math.max(b.from, b.to)) - 4} textAnchor="middle">{b.kind === 'up' || b.kind === 'down' ? sign(b.to - b.from) : tick(b.to)}</text>
+              </g>
+            ))}
+          </>
+        )}
       </svg>
-      <Hits box={{ left: L, top: T, width: W - L - R, height: H - T - B }} tips={bars.map((b) => `${b.label}　${b.kind === 'up' || b.kind === 'down' ? `${sign(b.to - b.from)}${unit}　累計 ` : ''}${clean(b.to)}${unit}`)} />
-      <SrTable head={['項目', '増減', '累計']} rows={bars.map((b) => [b.label, b.kind === 'up' || b.kind === 'down' ? `${sign(b.to - b.from)}${unit}` : '—', `${clean(b.to)}${unit}`])} />
+      {ready && (
+        <>
+          <Hits box={{ left: L, top: T, width: W - L - R, height: H - T - B }} tips={bars.map((b) => `${b.label}　${b.kind === 'up' || b.kind === 'down' ? `${sign(b.to - b.from)}${unit}　累計 ` : ''}${clean(b.to)}${unit}`)} />
+          <SrTable head={['項目', '増減', '累計']} rows={bars.map((b) => [b.label, b.kind === 'up' || b.kind === 'down' ? `${sign(b.to - b.from)}${unit}` : '—', `${clean(b.to)}${unit}`])} />
+        </>
+      )}
     </div>
     </ChartTooltip>
   )
@@ -310,7 +358,7 @@ export function boxStats(values: number[]): Omit<BoxItem, 'label'> | null {
 
 /** 箱ひげ図（区分ごとのばらつき。箱は第 1〜第 3 四分位、太い線は中央値、ひげは最小〜最大、点は外れ値）。縦の目盛りは値のある範囲に合わせる */
 export function BoxPlot({ items, unit = '', height = 220 }: { items: BoxItem[]; unit?: string; height?: number }) {
-  const [ref, W] = useWidth()
+  const [ref, W, ready] = useWidth()
   let low = Infinity, high = -Infinity
   for (const b of items) {
     low = Math.min(low, b.min, b.max)
@@ -331,22 +379,29 @@ export function BoxPlot({ items, unit = '', height = 220 }: { items: BoxItem[]; 
     <ChartTooltip>
     <div className="plot" ref={ref}>
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={items.map((b) => `${b.label} 中央値 ${u(b.median)}`).join('、')}>
-        <YGrid ticks={ticks} y={y} L={L} R={R} W={W} />
-        <XLabels labels={items.map((b) => b.label)} cx={cx} y={H - 4} W={W} gap={36} />
-        {items.map((b, i) => (
-          <g key={i}>
-            <line className="plot-whisker" x1={cx(i)} x2={cx(i)} y1={y(b.max)} y2={y(b.q3)} />
-            <line className="plot-whisker" x1={cx(i)} x2={cx(i)} y1={y(b.q1)} y2={y(b.min)} />
-            <line className="plot-whisker" x1={cx(i) - bw / 4} x2={cx(i) + bw / 4} y1={y(b.max)} y2={y(b.max)} />
-            <line className="plot-whisker" x1={cx(i) - bw / 4} x2={cx(i) + bw / 4} y1={y(b.min)} y2={y(b.min)} />
-            <rect className="plot-box" x={cx(i) - bw / 2} width={bw} y={y(b.q3)} height={Math.max(1, y(b.q1) - y(b.q3))} rx={4} />
-            <line className="plot-median" x1={cx(i) - bw / 2} x2={cx(i) + bw / 2} y1={y(b.median)} y2={y(b.median)} />
-            {b.outliers?.map((o, k) => <circle key={k} className="plot-out" cx={cx(i)} cy={y(o)} r={3} />)}
-          </g>
-        ))}
+        {ready && (
+          <>
+            <YGrid ticks={ticks} y={y} L={L} R={R} W={W} />
+            <XLabels labels={items.map((b) => b.label)} cx={cx} y={H - 4} W={W} gap={36} />
+            {items.map((b, i) => (
+              <g key={i}>
+                {/* ひげは縦の線と両端の横線で分ける（1 つのパスにすると、交わる所の縁の濃さが変わる） */}
+                <path className="plot-whisker" fill="none" d={`M${cx(i)} ${y(b.max)}V${y(b.q3)}M${cx(i)} ${y(b.q1)}V${y(b.min)}`} />
+                <path className="plot-whisker" fill="none" d={rulePath([y(b.max), y(b.min)], cx(i) - bw / 4, cx(i) + bw / 4)} />
+                <rect className="plot-box" x={cx(i) - bw / 2} width={bw} y={y(b.q3)} height={Math.max(1, y(b.q1) - y(b.q3))} rx={4} />
+                <line className="plot-median" x1={cx(i) - bw / 2} x2={cx(i) + bw / 2} y1={y(b.median)} y2={y(b.median)} />
+                {b.outliers?.map((o, k) => <circle key={k} className="plot-out" cx={cx(i)} cy={y(o)} r={3} />)}
+              </g>
+            ))}
+          </>
+        )}
       </svg>
-      <Hits box={{ left: L, top: T, width: W - L - R, height: H - T - B }} tips={items.map((b) => `${b.label}　最小 ${u(b.min)}・25% ${u(b.q1)}・中央値 ${u(b.median)}・75% ${u(b.q3)}・最大 ${u(b.max)}${b.outliers?.length ? `・外れ値 ${b.outliers.length}件` : ''}`)} />
-      <SrTable head={['区分', '最小', '第1四分位', '中央値', '第3四分位', '最大', '外れ値']} rows={items.map((b) => [b.label, u(b.min), u(b.q1), u(b.median), u(b.q3), u(b.max), b.outliers?.length ? b.outliers.map(u).join('・') : '—'])} />
+      {ready && (
+        <>
+          <Hits box={{ left: L, top: T, width: W - L - R, height: H - T - B }} tips={items.map((b) => `${b.label}　最小 ${u(b.min)}・25% ${u(b.q1)}・中央値 ${u(b.median)}・75% ${u(b.q3)}・最大 ${u(b.max)}${b.outliers?.length ? `・外れ値 ${b.outliers.length}件` : ''}`)} />
+          <SrTable head={['区分', '最小', '第1四分位', '中央値', '第3四分位', '最大', '外れ値']} rows={items.map((b) => [b.label, u(b.min), u(b.q1), u(b.median), u(b.q3), u(b.max), b.outliers?.length ? b.outliers.map(u).join('・') : '—'])} />
+        </>
+      )}
     </div>
     </ChartTooltip>
   )
@@ -375,7 +430,7 @@ export interface ScatterPoint {
 export function ScatterChart({ points, xLabel, yLabel, sizeLabel = '大きさ', xUnit = '', yUnit = '', sizeUnit = '', fit = false, height = 260 }: {
   points: ScatterPoint[]; xLabel: string; yLabel: string; sizeLabel?: string; xUnit?: string; yUnit?: string; sizeUnit?: string; fit?: boolean; height?: number
 }) {
-  const [ref, W] = useWidth()
+  const [ref, W, ready] = useWidth()
   let minX = fit ? Infinity : 0, minY = minX
   let maxX = fit ? -Infinity : 0, maxY = maxX
   let maxSize = 1e-9, bubble = false
@@ -397,7 +452,7 @@ export function ScatterChart({ points, xLabel, yLabel, sizeLabel = '大きさ', 
   if (bubble) order.sort((a, b) => b.radius - a.radius)
   // 画面上の位置を保存するとスクロールや拡大でずれる。描画に使った図内の座標と半径だけを描画順に持つ。
   const positions = new Float64Array(points.length * 3)
-  const dots = order.map(({ p, i, radius }, k) => {
+  const dots = ready && order.map(({ p, i, radius }, k) => {
     const left = x(p.x), top = y(p.y)
     positions[3 * k] = left
     positions[3 * k + 1] = top
@@ -432,13 +487,17 @@ export function ScatterChart({ points, xLabel, yLabel, sizeLabel = '大きさ', 
     <ChartTooltip nearest={nearest}>
     <div className="plot" ref={ref}>
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${xLabel}と${yLabel}、${points.length}点`}>
-        <YGrid ticks={yt} y={y} L={L} R={R} W={W} />
-        {xt.map((v) => <text key={v} className="line-ax" x={x(v)} y={H - 20} textAnchor="middle">{tick(v)}</text>)}
-        <text className="line-ax plot-axis-t" x={L - 6} y={11} textAnchor="start">{yLabel}{yUnit && `（${yUnit}）`}</text>
-        <text className="line-ax plot-axis-t" x={W - R} y={H - 3} textAnchor="end">{xLabel}{xUnit && `（${xUnit}）`}</text>
+        {ready && (
+          <>
+            <YGrid ticks={yt} y={y} L={L} R={R} W={W} />
+            {xt.map((v) => <text key={v} className="line-ax" x={x(v)} y={H - 20} textAnchor="middle">{tick(v)}</text>)}
+            <text className="line-ax plot-axis-t" x={L - 6} y={11} textAnchor="start">{yLabel}{yUnit && `（${yUnit}）`}</text>
+            <text className="line-ax plot-axis-t" x={W - R} y={H - 3} textAnchor="end">{xLabel}{xUnit && `（${xUnit}）`}</text>
+          </>
+        )}
       </svg>
       <div className="xy-pts">{dots}</div>
-      <SrTable head={['名前', xLabel, yLabel, ...(bubble ? [sizeLabel] : [])]} rows={points.map((p, i) => [p.label ?? String(i + 1), `${clean(p.x)}${xUnit}`, `${clean(p.y)}${yUnit}`, ...(bubble ? [valueText(p.size, sizeUnit)] : [])])} />
+      {ready && <SrTable head={['名前', xLabel, yLabel, ...(bubble ? [sizeLabel] : [])]} rows={points.map((p, i) => [p.label ?? String(i + 1), `${clean(p.x)}${xUnit}`, `${clean(p.y)}${yUnit}`, ...(bubble ? [valueText(p.size, sizeUnit)] : [])])} />}
     </div>
     </ChartTooltip>
   )
@@ -455,7 +514,7 @@ export interface RadarSeries {
 
 /** レーダー（項目ごとの数の釣り合い）。中心が 0、外周が max（省略時は最大値を切り上げた目盛り）。主な系列は --chart-1 の面、soft は淡い線 */
 export function RadarChart({ axes, series, max, unit = '', height = 260 }: { axes: string[]; series: RadarSeries[]; max?: number; unit?: string; height?: number }) {
-  const [ref, W] = useWidth()
+  const [ref, W, ready] = useWidth()
   const [active, setActive] = useState<number | null>(null)
   const top = max ?? axisTicks(0, Math.max(0, seriesExtent(series).max), 4).at(-1)!
   const H = height, cx = W / 2, cy = H / 2, R = Math.max(20, Math.min(W / 2 - 64, H / 2 - 24))
@@ -483,19 +542,23 @@ export function RadarChart({ axes, series, max, unit = '', height = 260 }: { axe
     <ChartTooltip nearest={nearest} onTarget={onTarget}>
     <div className="plot" ref={ref}>
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={series.map((s) => `${s.label} ${axes.map((a, i) => `${a} ${valueText(s.values[i], unit)}`).join('・')}`).join('、')}>
-        {[0.25, 0.5, 0.75, 1].map((f) => <polygon key={f} className="line-grid plot-ring" points={poly(axes.map(() => top * f))} />)}
-        {axes.map((_, i) => <line key={i} className={`line-grid radar-axis${active === i ? ' on' : ''}`} x1={cx} y1={cy} x2={at(i, top)[0]} y2={at(i, top)[1]} />)}
-        <text className="line-ax" x={cx + 5} y={cy - R + 14}>{tick(top)}</text>
-        {ordered.map((s) => <polygon key={s.label} className={`plot-radar${s.soft ? ' soft' : ''}`} points={poly(s.values)} />)}
+        {ready && (
+          <>
+            {[0.25, 0.5, 0.75, 1].map((f) => <polygon key={f} className="line-grid plot-ring" points={poly(axes.map(() => top * f))} />)}
+            {axes.map((_, i) => <line key={i} className={`line-grid radar-axis${active === i ? ' on' : ''}`} x1={cx} y1={cy} x2={at(i, top)[0]} y2={at(i, top)[1]} />)}
+            <text className="line-ax" x={cx + 5} y={cy - R + 14}>{tick(top)}</text>
+            {ordered.map((s) => <polygon key={s.label} className={`plot-radar${s.soft ? ' soft' : ''}`} points={poly(s.values)} />)}
+          </>
+        )}
       </svg>
       <div className="radar-pts" aria-hidden="true">
-        {ordered.map((s) => axes.map((_, i) => {
+        {ready && ordered.map((s) => axes.map((_, i) => {
           const [x, y] = at(i, s.values[i] ?? 0)
           return <i key={`${s.label}-${i}`} className={`radar-pt${s.soft ? ' soft' : ''}${active === i ? ' on' : ''}`} style={{ left: x, top: y }} />
         }))}
       </div>
       <div className="radar-axes">
-        {axes.map((a, i) => {
+        {ready && axes.map((a, i) => {
           const ang = (i / n) * Math.PI * 2, s = Math.sin(ang), c = Math.cos(ang)
           const side = Math.abs(s) < 0.2 ? 'mid' : s > 0 ? 'right' : 'left'
           return (
@@ -504,7 +567,7 @@ export function RadarChart({ axes, series, max, unit = '', height = 260 }: { axe
         })}
       </div>
       {series.length > 1 && <Legend items={series.map((s) => ({ label: s.label, tone: s.soft ? 'soft' : '', kind: 'line' }))} />}
-      <SrTable head={['項目', ...series.map((s) => s.label)]} rows={axes.map((a, i) => [a, ...series.map((s) => valueText(s.values[i], unit))])} />
+      {ready && <SrTable head={['項目', ...series.map((s) => s.label)]} rows={axes.map((a, i) => [a, ...series.map((s) => valueText(s.values[i], unit))])} />}
     </div>
     </ChartTooltip>
   )
@@ -623,15 +686,15 @@ export function PieChart({ items, donut = false, unit = '', center, centerLabel 
             return <path key={i} className={`pie-s chart-f${s.tone}${on === i ? ' on' : ''}`} d={arcPath(c, c, r0, r1, a0, a)} data-chart-tip={`${s.label}　${clean(s.value)}${unit}　${pct(s.share)}`} onMouseEnter={() => setOn(i)} onMouseLeave={restoreFocus} />
           })}
         </svg>
-        {donut && <span className="pie-c"><span className="num"><RollingText>{center ?? `${clean(total)}${unit}`}</RollingText></span><small>{centerLabel}</small></span>}
+        {donut && <span className="pie-c"><span className="num">{rollingText(center ?? `${clean(total)}${unit}`)}</span><small>{centerLabel}</small></span>}
       </div>
       <ul className="pie-legend">
         {slices.map((s, i) => (
           <li key={i} className={on === i ? 'on' : ''} {...chartTip(`${s.label}　${clean(s.value)}${unit}　${pct(s.share)}`)} role="listitem" onFocus={() => setOn(i)} onMouseEnter={() => setOn(i)} onMouseLeave={restoreFocus}>
             <i className={`sc-key ${s.tone === 'm' ? 'chart-muted' : `chart-c${s.tone}`}`} />
             <span className="pie-l">{s.label}</span>
-            <span className="pie-v num"><RollingText>{clean(s.value)}</RollingText>{unit}</span>
-            <span className="pie-p num"><RollingText>{pct(s.share)}</RollingText></span>
+            <span className="pie-v num">{rollingText(clean(s.value))}{unit}</span>
+            <span className="pie-p num">{rollingText(pct(s.share))}</span>
           </li>
         ))}
       </ul>
@@ -662,7 +725,7 @@ export function Gauge({ value, label, min = 0, max = 100, unit = '', target, dec
         {value !== null && f(value) > 0 && <path className="gauge-fill" d={d} strokeWidth={sw} pathLength={100} strokeDasharray={`${f(value) * 100} 100`} />}
         {target != null && <line className="gauge-target" x1={pt(f(target), r - sw / 2 - 3)[0]} y1={pt(f(target), r - sw / 2 - 3)[1]} x2={pt(f(target), r + sw / 2 + 3)[0]} y2={pt(f(target), r + sw / 2 + 3)[1]} />}
       </svg>
-      <span className="gauge-v num" aria-hidden="true">{value === null ? text : <RollingText>{text}</RollingText>}{value !== null && unit && <small>{unit}</small>}</span>
+      <span className="gauge-v num" aria-hidden="true">{value === null ? text : rollingText(text)}{value !== null && unit && <small>{unit}</small>}</span>
       <span className="gauge-ends num" aria-hidden="true"><span>{clean(min)}</span><span>{clean(max)}</span></span>
     </div>
     </ChartTooltip>

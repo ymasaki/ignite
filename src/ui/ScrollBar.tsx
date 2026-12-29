@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 
-import { afterLayout, measureThenWrite } from './frame'
+import { afterLayout, measureThenWrite, observeResize } from './frame'
 
 export interface ScrollBarMetrics {
   visible: boolean
@@ -162,11 +162,11 @@ export function ScrollBar({ target, inset = 10, topInset = inset, always = false
         applyMetrics(scrollBarMetrics(sh, ch, pos, trackH))
       }
     }
-    const place = () => measure()()
+    const place = () => measureThenWrite(measure)
 
     const onScroll = () => {
       if (el.scrollHeight !== state.scrollHeight || el.clientHeight !== state.clientHeight) {
-        place()
+        measure()()
       } else {
         applyMetrics(scrollBarMetrics(state.scrollHeight, state.clientHeight, el.scrollTop, state.trackH))
       }
@@ -174,30 +174,22 @@ export function ScrollBar({ target, inset = 10, topInset = inset, always = false
     }
 
     // 同じ描画で置かれるほかの部品（詳細パネルの見出しなど）と、測る・書くをそろえる
-    measureThenWrite(measure)
+    place()
     el.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', place)
 
     let observedChild = el.firstElementChild
-    const ro =
-      typeof ResizeObserver === 'function'
-        ? new ResizeObserver(() => {
-            place()
-          })
-        : null
-    if (ro) {
-      ro.observe(el)
-      if (observedChild) ro.observe(observedChild)
-    }
+    const stopEl = observeResize(el, place)
+    let stopChild = observedChild ? observeResize(observedChild, place) : () => {}
 
     let cancelLayout = () => {}
     const mo =
       typeof MutationObserver === 'function'
         ? new MutationObserver(() => {
-            if (ro && el.firstElementChild !== observedChild) {
-              if (observedChild) ro.unobserve(observedChild)
+            if (el.firstElementChild !== observedChild) {
+              stopChild()
               observedChild = el.firstElementChild
-              if (observedChild) ro.observe(observedChild)
+              stopChild = observedChild ? observeResize(observedChild, place) : () => {}
             }
             cancelLayout()
             cancelLayout = afterLayout(place)
@@ -210,7 +202,8 @@ export function ScrollBar({ target, inset = 10, topInset = inset, always = false
       window.clearTimeout(idleRef.current)
       el.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', place)
-      ro?.disconnect()
+      stopEl()
+      stopChild()
       mo?.disconnect()
       dragRef.current = null
       delete el.dataset.scrollRail

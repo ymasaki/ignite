@@ -2,7 +2,7 @@
 // 動きの長さと緩急は DESIGN.md 6 章。prefers-reduced-motion では CSS 側で動きを切る。
 
 import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
-import { useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react'
 
 import { afterLayout, measureThenWrite, watchMotion } from './frame'
 
@@ -137,24 +137,41 @@ export function Collapse({ open, children }: { open: boolean; children: ReactNod
   const inner = useRef<HTMLDivElement>(null)
   const [mounted, setMounted] = useState(open)
   const kept = useRef<ReactNode>(null)
+  const placed = useRef(false)
   if (open) kept.current = children
   else if (!mounted) kept.current = null
   if (open && !mounted) setMounted(true)
   useLayoutEffect(() => {
     const o = outer.current
     if (!o) return
-    const fit = () => (o.style.height = open && inner.current ? `${inner.current.offsetHeight}px` : '0px')
+    const writeHeight = (h: number) => {
+      const next = `${h}px`
+      if (o.style.height !== next) o.style.height = next
+    }
+    const fit = () => writeHeight(open && inner.current ? inner.current.offsetHeight : 0)
     // 一度に描かれた Collapse（ツリーの開いた節など）は、先に全部の高さを測ってからまとめて書く
     measureThenWrite(() => {
       const h = open && inner.current ? inner.current.offsetHeight : 0
-      return () => (o.style.height = `${h}px`)
+      return () => writeHeight(h)
     })
+    // 最初の高さは整数に丸めて書くので、入れ子だと外側の高さが端数だけ変わる。その差で 0.28 秒の動き（毎フレームのレイアウト）を
+    // 始めないよう、最初のレイアウトが済むまで高さの動きを止める（motion.css の data-still）。先に開閉されたら、すぐ動きを戻す
+    let release = () => {}
+    if (!placed.current) {
+      placed.current = true
+      o.dataset.still = ''
+      const cancelStill = afterLayout(() => o.removeAttribute('data-still'))
+      release = () => {
+        cancelStill()
+        o.removeAttribute('data-still')
+      }
+    }
     // 閉じ終わって中身がない間は、次に開くまで監視もイベントの購読も要らない。
-    if (!mounted) return
+    if (!mounted) return release
     // 動きを減らす設定では、閉じる動きがない（transitionend が来ない）ので、すぐ中身を外す
     if (!open && reducedMotion()) {
       setMounted(false)
-      return
+      return release
     }
     const finish = () => {
       o.classList.remove('moving')
@@ -179,6 +196,7 @@ export function Collapse({ open, children }: { open: boolean; children: ReactNod
     const ro = new ResizeObserver(fit)
     if (inner.current) ro.observe(inner.current)
     return () => {
+      release()
       cancel()
       ro.disconnect()
       o.removeEventListener('transitionrun', on)
@@ -306,9 +324,39 @@ function ListItem({ enter, gone, children }: { enter: boolean; gone: boolean; ch
   return <Collapse open={ready && !gone}>{children}</Collapse>
 }
 
-// 同じ桁の値なら帯の内容も同一。装飾部分の記述だけを全体で 10 個持ち、DOM は桁ごとに保つ。
+// 装飾の帯は全体で 10 個だけ持つ。
 const rollStrip = (d: number) => <span className="roll-strip" style={{ transform: `translateY(${-d * 10}%)` }} />
 const STRIPS = /* @__PURE__ */ Array.from({ length: 10 }, (_, d) => rollStrip(d))
+const ROLL_DOT = <span className="roll-dot" aria-hidden="true">.</span>
+// 同じ位置と値の桁と、頻出する 0〜100 の整数の要素全体を共有し、変化のない桁・数字の生成と照合を省く。
+// 要素の記述だけを持ち、DOM は持たない。上限に達したら全部捨てて作り直す
+const CACHE_MAX = 320
+const CACHE = /* @__PURE__ */ new Map<string | number, ReactElement>()
+const keep = (id: string | number, el: ReactElement) => {
+  if (CACHE.size >= CACHE_MAX) CACHE.clear()
+  CACHE.set(id, el)
+  return el
+}
+
+function colOf(ch: string, key: string, off = false): ReactElement {
+  const id = `${key}:${ch}`
+  const hit = !off && CACHE.get(id)
+  if (hit) return hit
+  const d = Number(ch)
+  const el = <span className={off ? 'roll-col gone' : 'roll-col'} key={key} aria-hidden="true">{STRIPS[d] ?? rollStrip(d)}{ch}</span>
+  return off ? el : keep(id, el)
+}
+
+/** 桁数が変わったときだけ取り付けて幅の動きの終わりを待つ（桁数が変わらない普段の数字に副作用を持たせない） */
+function RollResize({ to, grow, set }: { to: number; grow: boolean; set: (n: number) => void }) {
+  useLayoutEffect(() => {
+    let f = 0, t = 0
+    if (grow) f = requestAnimationFrame(() => (f = requestAnimationFrame(() => set(to))))
+    else t = window.setTimeout(set, 420, to)
+    return () => (cancelAnimationFrame(f), clearTimeout(t))
+  }, [to, grow, set])
+  return null
+}
 
 /**
  * 数字が変わるとき、桁ごとに 0〜9 の帯を上下に回して止める（スロットのように）。増えると上へ、減ると下へ回る。
@@ -321,54 +369,42 @@ export function RollingNumber({ value, decimals = 0 }: { value: number; decimals
   const n = int.length
   // 落ち着いている桁の数。増えたときは新しい桁を幅 0 で出してから広げ、減ったときは縮み終わるまで前の桁数のまま
   const [cols, setCols] = useState(n)
-  useLayoutEffect(() => {
-    if (n > cols) {
-      let f2 = 0
-      const f1 = requestAnimationFrame(() => (f2 = requestAnimationFrame(() => setCols(n))))
-      return () => (cancelAnimationFrame(f1), cancelAnimationFrame(f2))
-    }
-    if (n < cols) {
-      const t = window.setTimeout(() => setCols(n), 420)
-      return () => clearTimeout(t)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [n])
+  const cacheable = !decimals && n === cols && Number.isInteger(value) && value >= 0 && value <= 100
+  const hit = cacheable && CACHE.get(value)
+  if (hit) return hit
   const total = Math.max(cols, n)
   const padded = int.padStart(total, '0')
   // 幅 0 にする桁: 消えていく桁（先頭の 0）と、増えたばかりの桁
-  const gone = (i: number) => i < total - n || i < n - cols
+  const goneBefore = Math.max(total - n, n - cols)
   // 帯（.roll-strip）の 0〜9 は CSS が描く（motion.css。数字ごとに要素を作ると、数字の多い画面で要素の半分が帯になる）。
   // 今の数字は、帯の後ろ（桁の枠に切られて見えない行）に文字として置く。読み上げ名と見える文字を比べる検査と、字の幅を測る監査がこれを読む。
-  // 値が変わっても帯は位置が動くだけで、組み直すのはこの 1 文字で済む
-  const col = (d: string, key: string, off = false) => (
-    <span className={`roll-col ${off ? 'gone' : ''}`} key={key} aria-hidden="true">
-      {STRIPS[Number(d)] ?? rollStrip(Number(d))}
-      {d}
-    </span>
-  )
-  return (
+  const el = (
     <span className="roll">
       <span className="roll-sr">{decimals ? formatted : Math.max(0, Math.round(value))}</span>
-      {padded.split('').map((d, i) => col(d, String(total - i), gone(i)))}
-      {frac && <span className="roll-dot" aria-hidden="true">.</span>}
-      {frac && frac.split('').map((d, i) => col(d, `f${i}`))}
+      {Array.from({ length: total }, (_, i) => colOf(padded[i], String(total - i), i < goneBefore))}
+      {frac && ROLL_DOT}
+      {frac && Array.from({ length: frac.length }, (_, i) => colOf(frac[i], `f${i}`))}
+      {n !== cols && <RollResize to={n} grow={n > cols} set={setCols} />}
     </span>
   )
+  return cacheable ? keep(value, el) : el
 }
 
 /**
  * 文字の中の数字の部分だけを RollingNumber で回す（「12 件」「45.5%」「−3」など）。数でも文字でもない中身（要素）はそのまま出す。
- * 部品の件数・値の表示はこれを通し、値が変われば必ず桁が回るようにする（部品ごとに回す・回さないを分けない）
+ * 部品の件数・値の表示はこれを通し、値が変われば必ず桁が回るようにする（部品ごとに回す・回さないを分けない）。
+ * 数字のある部品すべてが使うので、部品（関数コンポーネント）にして層を増やさず、関数として呼ぶ
  */
-export function RollingText({ children }: { children: ReactNode }) {
+export function rollingText(children: ReactNode): ReactNode {
   if (typeof children === 'number') {
-    if (!Number.isFinite(children)) return <>{String(children)}</>
-    const t = String(Math.abs(children))
-    return <>{children < 0 && '−'}{/e/.test(t) ? t : <RollingNumber value={Math.abs(children)} decimals={t.split('.')[1]?.length ?? 0} />}</>
+    if (!Number.isFinite(children)) return String(children)
+    const abs = Math.abs(children), t = String(abs)
+    const body = /e/.test(t) ? t : <RollingNumber value={abs} decimals={t.split('.')[1]?.length ?? 0} />
+    // 正負をまたいでも桁の状態を引き継いで回すため、符号の有無で要素の位置を変えない
+    return <>{children < 0 && '−'}{body}</>
   }
-  if (typeof children !== 'string') return <>{children}</>
-  const parts = children.split(/(\d+(?:\.\d+)?)/)
-  return <>{parts.map((x, i) => (i % 2 ? <RollingNumber key={i} value={Number(x)} decimals={x.split('.')[1]?.length ?? 0} /> : x))}</>
+  if (typeof children !== 'string' || !/\d/.test(children)) return children
+  return children.split(/(\d+(?:\.\d+)?)/).map((x, i) => (i % 2 ? <RollingNumber key={i} value={Number(x)} decimals={x.split('.')[1]?.length ?? 0} /> : x || null))
 }
 
 /**

@@ -22,11 +22,13 @@
 .pwrap > .tabs{margin:16px 18px 0}
 
 /* スクロールで出る固定ヘッダー（高さ 0 の sticky に重ねるので本文は動かない。高さ 64px は ui/Panel.tsx の STICK_H） */
+/* 背景のぼかしは出ている間だけ掛ける。隠れている（opacity:0）間も掛けたままだと、見えないのに後ろの面をぼかす準備が続く。
+   消えるときは opacity が 0 になるまで（.14s）ぼかしを残し、そのあとで外す（backdrop-filter の遅らせた切り替え） */
 .pstick{position:sticky;top:0;z-index:6;height:0}
 .pstick-bar{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:12px;height:64px;padding:0 14px 0 18px;
-  background:color-mix(in srgb,var(--panel) 96%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);box-shadow:var(--shadow);
-  opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .14s ease-in,transform .14s ease-in}
-.pstick.on .pstick-bar{opacity:1;transform:none;pointer-events:auto;transition:opacity .18s ease-out,transform .2s var(--ease-in-out)}
+  background:color-mix(in srgb,var(--panel) 96%,transparent);border-bottom:1px solid var(--line);box-shadow:var(--shadow);
+  opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .14s ease-in,transform .14s ease-in,backdrop-filter 0s linear .14s}
+.pstick.on .pstick-bar{backdrop-filter:blur(8px);opacity:1;transform:none;pointer-events:auto;transition:opacity .18s ease-out,transform .2s var(--ease-in-out)}
 .pstick-t{display:flex;flex:1;flex-direction:column;min-width:0;line-height:1.3}
 /* 名前は省略せず、入らなければ 2 行にする（2 行＋補足で 58px。高さ 64px に収まる） */
 .pstick-t b{display:-webkit-box;overflow:hidden;font-size:var(--fs-16);overflow-wrap:anywhere;-webkit-box-orient:vertical;-webkit-line-clamp:2}

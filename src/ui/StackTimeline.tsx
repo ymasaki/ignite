@@ -5,7 +5,7 @@
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 
-import { watchMotion } from './frame'
+import { measureThenWrite, watchMotion } from './frame'
 import { ChartTooltip } from './ChartTooltip'
 import { ScrollMap } from './ScrollOverview'
 import { STACK_AXIS, stackFit, stackLayout, stackMiniDots, stackSegments, stackTowersHeight, stackWidth, type StackLayout, type StackSegment } from './stackGeometry'
@@ -117,43 +117,51 @@ function StackMiniMap({ segs, markAt, contentW, contentH, towersH, offset }: { s
     const c = canvas.current
     const ctx = c?.getContext?.('2d')
     if (!c || !ctx || !box.w || !box.h || !contentW || !contentH) return
-    // canvas の大きさを変えるとレイアウトがやり直しになるので、色は先に読む
-    const css = getComputedStyle(c)
-    const [line, ink, pri] = ['--line-2', '--ink-3', '--pri'].map((name) => css.getPropertyValue(name))
-    const dpr = window.devicePixelRatio || 1
-    c.width = Math.round(box.w * dpr)
-    c.height = Math.round(box.h * dpr)
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx.clearRect(0, 0, box.w, box.h)
-    const kx = box.w / contentW
-    const X = (x: number) => (offset + x) * kx
-    // 軸の線（0 件をまとめた列は破線）。軸の帯の上端の高さに引く
-    const axisY = Math.round(box.h * (1 - STACK_AXIS / contentH)) - 0.5
-    ctx.strokeStyle = line
-    ctx.lineWidth = 1
-    for (const g of segs) {
-      ctx.setLineDash(g.kind === 'empty' ? [2, 2] : [])
-      ctx.beginPath()
-      ctx.moveTo(X(g.x), axisY)
-      ctx.lineTo(X(g.x + g.width), axisY)
-      ctx.stroke()
-    }
-    ctx.setLineDash([])
-    const { r, dots } = stackMiniDots(segs, X, axisY - 1, Math.max(4, (box.h * towersH) / contentH))
-    const dot = (d: { x: number; y: number }, grow = 0) => {
-      ctx.moveTo(d.x + r + grow, d.y)
-      ctx.arc(d.x, d.y, r + grow, 0, Math.PI * 2)
-    }
-    ctx.fillStyle = ink
-    ctx.beginPath()
-    dots.forEach((d, i) => { if (i !== markAt) dot(d) })
-    ctx.fill()
-    if (dots[markAt]) {
-      ctx.fillStyle = pri
-      ctx.beginPath()
-      dot(dots[markAt], 1)
-      ctx.fill()
-    }
+    let active = true
+    measureThenWrite(() => {
+      if (!active) return
+      // canvas の大きさを変えるとレイアウトがやり直しになるので、色は先に読む
+      const css = getComputedStyle(c)
+      const [line, ink, pri] = ['--line-2', '--ink-3', '--pri'].map((name) => css.getPropertyValue(name))
+      return () => {
+        if (!active) return
+        const dpr = window.devicePixelRatio || 1
+        c.width = Math.round(box.w * dpr)
+        c.height = Math.round(box.h * dpr)
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+        ctx.clearRect(0, 0, box.w, box.h)
+        const kx = box.w / contentW
+        const X = (x: number) => (offset + x) * kx
+        // 軸の線（0 件をまとめた列は破線）。軸の帯の上端の高さに引く
+        const axisY = Math.round(box.h * (1 - STACK_AXIS / contentH)) - 0.5
+        ctx.strokeStyle = line
+        ctx.lineWidth = 1
+        for (const g of segs) {
+          ctx.setLineDash(g.kind === 'empty' ? [2, 2] : [])
+          ctx.beginPath()
+          ctx.moveTo(X(g.x), axisY)
+          ctx.lineTo(X(g.x + g.width), axisY)
+          ctx.stroke()
+        }
+        ctx.setLineDash([])
+        const { r, dots } = stackMiniDots(segs, X, axisY - 1, Math.max(4, (box.h * towersH) / contentH))
+        const dot = (d: { x: number; y: number }, grow = 0) => {
+          ctx.moveTo(d.x + r + grow, d.y)
+          ctx.arc(d.x, d.y, r + grow, 0, Math.PI * 2)
+        }
+        ctx.fillStyle = ink
+        ctx.beginPath()
+        dots.forEach((d, i) => { if (i !== markAt) dot(d) })
+        ctx.fill()
+        if (dots[markAt]) {
+          ctx.fillStyle = pri
+          ctx.beginPath()
+          dot(dots[markAt], 1)
+          ctx.fill()
+        }
+      }
+    })
+    return () => { active = false }
   }, [segs, markAt, box, contentW, contentH, towersH, offset])
   return <canvas ref={canvas} className="stk-map" />
 }

@@ -27,10 +27,12 @@ export function domSetup() {
         vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { const id = ++serial; frames.set(id, cb); return id; });
         vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
         vi.stubGlobal('ResizeObserver', class {
-            disconnect = vi.fn();
-            constructor(cb: () => void) { observers.push({ notify: cb, disconnect: this.disconnect }); }
-            observe() { }
-            unobserve() { }
+            targets = new Set<Element>();
+            disconnect = vi.fn(() => this.targets.clear());
+            // 本物と同じく、見ている要素を渡して知らせる
+            constructor(cb: ResizeObserverCallback) { observers.push({ notify: () => cb([...this.targets].map(target => ({ target }) as unknown as ResizeObserverEntry), this as unknown as ResizeObserver), disconnect: this.disconnect }); }
+            observe(target: Element) { this.targets.add(target); }
+            unobserve(target: Element) { this.targets.delete(target); }
         });
         vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(hover:hover)', media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
         vi.stubGlobal('DOMMatrix', class {

@@ -8,7 +8,7 @@ import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { shortcutsOn } from '../assist'
 import { useField, useLabelClick } from './Field'
-import { measureThenWrite } from './frame'
+import { measureThenWrite, observeResize } from './frame'
 import { RollingNumber, reducedMotion } from './Motion'
 
 /**
@@ -37,26 +37,25 @@ export function useThumb<E extends HTMLElement = HTMLDivElement>(value: string) 
         if (at) Object.assign(th.style, at)
       }
     }
-    const place = () => measure()()
+    const place = () => measureThenWrite(measure)
     const start = () => (sliding = true)
     const end = () => {
       sliding = false
       place()
     }
     // 切り替えやタブが並ぶ画面でも、まとめて測ってから書く
-    measureThenWrite(measure)
+    place()
     th.addEventListener('transitionrun', start)
     th.addEventListener('transitionend', end)
     th.addEventListener('transitioncancel', end)
-    const ro = new ResizeObserver(() => !sliding && place())
-    ro.observe(box)
+    const stopResize = observeResize(box, () => !sliding && place())
     // 書体が遅れて届くと、外枠の幅が同じでも項目の幅が変わる
     const fonts = document.fonts
     const onFonts = () => !sliding && place()
     fonts?.addEventListener('loadingdone', onFonts)
     const frame = requestAnimationFrame(() => setReady(true))
     return () => {
-      ro.disconnect()
+      stopResize()
       fonts?.removeEventListener('loadingdone', onFonts)
       cancelAnimationFrame(frame)
       th.removeEventListener('transitionrun', start)

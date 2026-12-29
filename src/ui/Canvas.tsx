@@ -6,7 +6,7 @@
 import IconFocusCentered from '@tabler/icons-react/dist/esm/icons/IconFocusCentered.mjs'
 import IconMinus from '@tabler/icons-react/dist/esm/icons/IconMinus.mjs'
 import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
-import { createContext, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react'
+import { createContext, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode, type Ref } from 'react'
 
 import { IconButton, LinkButton } from './Button'
 import { clampPos, clampZoom, edgePath, fitScale, glideEase, glideMs, keepInside, nextZoomStep, zoomAround, type Box } from './canvasGeometry'
@@ -49,9 +49,22 @@ const CanvasContext = /* @__PURE__ */ createContext<CanvasApi | null>(null)
 export const useCanvas = () => useContext(CanvasContext)
 
 type T = { tx: number; ty: number; k: number }
-type MapRect = Box & { id: string; on: boolean; parent?: string; rail: boolean }
-type MapData = { rects: MapRect[]; edges: string; s: number; ox: number; oy: number }
-const EMPTY_MAP: MapData = { rects: [], edges: '', s: 1, ox: 0, oy: 0 }
+type MapRect = Box & { id: string; key: string; on: boolean; parent?: string; rail: boolean }
+type MapData = { rects: MapRect[]; nodes: ReactElement[]; edges: string; s: number; ox: number; oy: number }
+const EMPTY_MAP: MapData = { rects: [], nodes: [], edges: '', s: 1, ox: 0, oy: 0 }
+
+const drawMapRect = (r: MapRect, s: number, ox: number, oy: number) => (
+  <rect
+    key={r.key}
+    className={r.on ? 'n on' : 'n'}
+    // 少し内側に縮めて描く（縮小率が小さいと、縦に並んだ箱の隙間が 1px 未満になって 1 つの大きな箱に見えるため）
+    x={ox + r.x * s + MAP_INSET}
+    y={oy + r.y * s + MAP_INSET}
+    width={Math.max(1.5, r.w * s - MAP_INSET * 2)}
+    height={Math.max(1.5, r.h * s - MAP_INSET * 2)}
+    rx={1}
+  />
+)
 
 /** 倍率の % を、拡大縮小のボタンの表示だけに知らせる（キャンバス全体を描き直さないため） */
 function pctStore() {
@@ -97,10 +110,16 @@ export function Canvas({
 }) {
   const vpRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<HTMLDivElement>(null)
+  const mapVpSvgRef = useRef<SVGSVGElement>(null)
   const mapVpRef = useRef<SVGRectElement>(null)
+  const mapScale = useRef(1)
+  const mapScaled = useRef(false)
   const t = useRef<T>({ tx: 0, ty: 0, k: 1 })
   const moved = useRef(false)
   const atHome = useRef(false)
+  // つかんで動かしている間（倍率が変わるまで）。中身を別の面に描いてずらす（canvas.css の .pan）
+  const panning = useRef(false)
   const vpFrame = useRef(0)
   const map = useRef<MapData>(EMPTY_MAP)
   const setMap = useRef<(m: MapData) => void>(() => {})
@@ -111,6 +130,20 @@ export function Canvas({
   const pct = useMemo(pctStore, [])
 
   const { api, inner } = useMemo(() => {
+    /** 目標の変形を中身に書く。別の面でずらす間は、文字と線がにじまないように画素の境目へ寄せる（t は端数のまま持つ） */
+    const place = (s: HTMLElement) => {
+      const { tx, ty, k } = t.current
+      const dpr = window.devicePixelRatio || 1
+      const at = (v: number) => (panning.current ? Math.round(v * dpr) / dpr : v)
+      s.classList.toggle('pan', panning.current)
+      s.style.transform = `translate(${at(tx)}px,${at(ty)}px) scale(${k})`
+    }
+    /** つかんで動かす操作の終わり。面を戻し、寄せていた位置も正確な位置に戻す */
+    const endPan = () => {
+      if (!panning.current) return
+      panning.current = false
+      if (stageRef.current) place(stageRef.current)
+    }
     const stopGlide = () => {
       if (glide.current) cancelAnimationFrame(glide.current.frame)
       glide.current = null
@@ -123,16 +156,31 @@ export function Canvas({
       const m = new DOMMatrixReadOnly(tf)
       return { k: m.a, tx: m.e, ty: m.f }
     }
+    const syncMapScale = () => {
+      const m = mapRef.current
+      if (!m) return
+      const cw = m.clientWidth
+      const ch = m.clientHeight
+      mapScale.current = cw && ch ? Math.min(cw / MAP_W, ch / MAP_H) : 1
+      mapScaled.current = cw > 0
+    }
     const drawMapVp = (pos?: T, area?: DOMRect) => {
       const v = mapVpRef.current
+      const vs = mapVpSvgRef.current
       const vp = vpRef.current
-      if (!v || !vp || map.current === EMPTY_MAP) return
+      if (!v || !vs || !vp || map.current === EMPTY_MAP) return
+      if (!mapScaled.current) syncMapScale()
       const { s, ox, oy } = map.current
+      const u = mapScale.current
       const r = area ?? vp.getBoundingClientRect()
       const { tx, ty, k } = pos ?? liveT()
-      const next = { x: ox + (-tx / k) * s, y: oy + (-ty / k) * s, width: Math.max(4, (r.width / k) * s), height: Math.max(4, (r.height / k) * s) }
-      // SVG の属性は同じ値でも書くとレイアウトをやり直すので、変わったものだけ書く
-      for (const [name, value] of Object.entries(next)) if (v.getAttribute(name) !== String(value)) v.setAttribute(name, String(value))
+      const w = String(Math.max(4, (r.width / k) * s))
+      const h = String(Math.max(4, (r.height / k) * s))
+      // 位置は枠専用の SVG 自体の transform でずらす（節と線の SVG とは別の面なので、SVG のレイアウトも縮図の塗り直しも起きない）。
+      // 大きさの属性は同じ値でも書くとレイアウトをやり直すので、変わったときだけ書く
+      vs.style.transform = `translate(${(ox + (-tx / k) * s) * u}px,${(oy + (-ty / k) * s) * u}px)`
+      if (v.getAttribute('width') !== w) v.setAttribute('width', w)
+      if (v.getAttribute('height') !== h) v.setAttribute('height', h)
     }
     const clampToContent = () => {
       const vp = vpRef.current
@@ -144,14 +192,19 @@ export function Canvas({
       t.current.ty = clampPos(t.current.ty, s.offsetHeight * k, r.height)
       return r
     }
+    let drawnK = t.current.k
     /** 目標の変形を画面に書く。clamp: 動かせる範囲に収める（運ぶ途中は行き先だけを収める） */
     const apply = (anim: boolean, clamp = true) => {
       const s = stageRef.current
       if (!s) return
       const area = clamp ? clampToContent() : map.current !== EMPTY_MAP ? vpRef.current?.getBoundingClientRect() : undefined
-      const { tx, ty, k } = t.current
+      const { k } = t.current
       s.classList.toggle('anim', anim)
-      s.style.transform = `translate(${tx}px,${ty}px) scale(${k})`
+      // 別の面は描いたときの倍率のままずらす。倍率が変わったとき（ピンチなど）は文字と線がにじむので、
+      // 離すまで使わない（途中で付け外しすると、そのたびに面を作り直す）
+      if (k !== drawnK) panning.current = false
+      drawnK = k
+      place(s)
       s.classList.toggle('lod', k < LOD_BELOW)
       // アニメーションする間は、ミニマップの枠もフレームごとに追いかける
       cancelAnimationFrame(vpFrame.current)
@@ -299,16 +352,17 @@ export function Canvas({
     /** ミニマップの中身を測り直す（data-node の箱・data-parent の線・data-on の強調）。このあとすぐ位置を決めるときは、枠を描かない（draw: false） */
     const measure = (draw = true) => {
       const s = stageRef.current
-      const svg = mapVpRef.current?.ownerSVGElement
-      if (!s || !svg) return
+      const mapEl = mapRef.current
+      if (!s || !mapEl) return
       // 小さな枠では縮図が消えたら全節の計測を止める。再表示時は枠の ResizeObserver で取り直す。
-      if (vpRef.current && vpRef.current.clientWidth < 600 && getComputedStyle(svg).visibility === 'hidden') {
+      if (vpRef.current && vpRef.current.clientWidth < 600 && getComputedStyle(mapEl).visibility === 'hidden') {
         if (map.current !== EMPTY_MAP) {
           map.current = EMPTY_MAP
           setMap.current(EMPTY_MAP)
         }
         return
       }
+      syncMapScale()
       const b = { w: s.offsetWidth || 1, h: s.offsetHeight || 1 }
       const sc = Math.min(MAP_W / b.w, MAP_H / b.h) * 0.9
       const ox = (MAP_W - b.w * sc) / 2
@@ -318,19 +372,24 @@ export function Canvas({
       const prev = map.current
       let moved = sc !== prev.s || ox !== prev.ox || oy !== prev.oy || els.length !== prev.rects.length
       let changed = false
+      // 同じ節が 2 か所に出るときだけ枝番を付け、先頭の節が開閉で出入りしても残りの節の要素を破棄させない
+      const seen = new Map<string, number>()
       // 照合用に全座標と線を文字列化せず、前の縮図と直接比べる。強調だけの変更なら線を再利用できる。
       const rects = Array.from(els, (el, i) => {
         const r = localRect(el, frame)
         const id = el.dataset.node!
+        const dup = seen.get(id) ?? 0
+        seen.set(id, dup + 1)
+        const key = dup ? `${id}#${dup}` : id
         const parent = el.dataset.parent
         const rail = el.dataset.edge === 'rail'
         const on = el.hasAttribute('data-on')
         const old = prev.rects[i]
-        if (!old || old.id !== id || old.parent !== parent || old.rail !== rail ||
+        if (!old || old.key !== key || old.parent !== parent || old.rail !== rail ||
             old.x !== r.x || old.y !== r.y || old.w !== r.w || old.h !== r.h) moved = true
         else if (old.on === on) return old
         changed = true
-        return { id, parent, rail, on, ...r }
+        return { id, key, parent, rail, on, ...r }
       })
       if (moved || changed) {
         let edges = prev.edges
@@ -343,7 +402,11 @@ export function Canvas({
             return p ? edgePath(X(p), X(r), r.rail) : ''
           }).join('')
         }
-        map.current = { rects, edges, s: sc, ox, oy }
+        // 強調だけが変わったときは、変わった節の要素だけを差し替えて残りの React 要素を再利用する（ラッパー部品を増やさずヒープも増やさない）
+        const nodes = moved
+          ? rects.map((r) => drawMapRect(r, sc, ox, oy))
+          : rects.map((r, i) => (r === prev.rects[i] ? prev.nodes[i] : drawMapRect(r, sc, ox, oy)))
+        map.current = { rects, nodes, edges, s: sc, ox, oy }
         setMap.current(map.current)
       }
       if (draw) drawMapVp()
@@ -365,7 +428,7 @@ export function Canvas({
       moved: () => moved.current,
     }
     // inner は部品の中だけで使う
-    return { api, inner: { apply, zoomAt, reHold, hold, measure, drawMapVp, stopGlide } }
+    return { api, inner: { apply, zoomAt, reHold, hold, measure, drawMapVp, stopGlide, endPan } }
     // start は最初の位置の決め方なので、途中で変えても作り直さない
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -405,14 +468,15 @@ export function Canvas({
     if (!vp || !stage) return
     let cancel = () => {}
     const ro = new ResizeObserver(() => {
+      // 大きさの通知はレイアウトが済んだ直後に届くので、先にその場で縮図を測り切ってから位置の補正を書く
+      cancel()
+      inner.measure(false)
       // 運んでいる途中は、運ぶ側がフレームごとに行き先を測り直す
       if (!glide.current) {
         if (atHome.current) api.home()
         else inner.reHold()
       }
-      // 大きさの通知はレイアウトが済んだ直後に届くので、その場で測る（次の描画の前まで待つと、測るためだけにレイアウトを計算し直す）
-      cancel()
-      inner.measure()
+      inner.drawMapVp()
     })
     ro.observe(vp)
     ro.observe(stage)
@@ -422,15 +486,15 @@ export function Canvas({
       cancel = afterLayout(() => inner.measure())
     })
     if (minimap) mo.observe(stage, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-node', 'data-parent', 'data-edge', 'data-on'] })
-    const svg = mapVpRef.current?.ownerSVGElement
+    const mapEl = mapRef.current
     const visibility = (e: TransitionEvent) => {
-      if (e.target === svg && e.propertyName === 'visibility') inner.measure()
+      if (e.target === mapEl && e.propertyName === 'visibility') inner.measure()
     }
-    svg?.addEventListener('transitionend', visibility)
+    mapEl?.addEventListener('transitionend', visibility)
     return () => {
       ro.disconnect()
       mo.disconnect()
-      svg?.removeEventListener('transitionend', visibility)
+      mapEl?.removeEventListener('transitionend', visibility)
       cancel()
     }
   }, [api, inner, minimap])
@@ -505,6 +569,7 @@ export function Canvas({
       if (!moved.current && Math.hypot(dx, dy) > 4) {
         moved.current = true
         vp.classList.add('drag')
+        panning.current = true
         try {
           vp.setPointerCapture(drag.id)
         } catch {
@@ -524,6 +589,7 @@ export function Canvas({
       if (pts.size < 2) pinch = null
       drag = null
       vp.classList.remove('drag')
+      inner.endPan()
       setTimeout(() => (moved.current = false), 0)
     }
     // ドラッグのあとのクリックは中身に届けない。節を押したら、詳細パネルが開いてもその節をその場に残す
@@ -575,17 +641,21 @@ export function Canvas({
         </div>
         {minimap && (
           <CanvasMap
+            mapRef={mapRef}
             setRef={setMap}
             vpRef={vpRef}
+            mapVpSvgRef={mapVpSvgRef}
             mapVpRef={mapVpRef}
             t={t}
             onPan={(tx, ty, anim) => {
               atHome.current = false
               held.current = null
+              panning.current = !anim
               t.current.tx = tx
               t.current.ty = ty
               inner.apply(anim)
             }}
+            onPanEnd={inner.endPan}
           />
         )}
         {controls && <CanvasControls api={api} pct={pct} />}
@@ -616,21 +686,27 @@ function CanvasControls({ api, pct }: { api: CanvasApi; pct: ReturnType<typeof p
 }
 
 /**
- * ミニマップ。今見えている範囲の枠（mapVpRef）は Canvas が変形に合わせて直接書く（描き直しを起こさないため）。
+ * ミニマップ。今見えている範囲の枠（mapVpSvgRef / mapVpRef）は節と線の SVG とは別の SVG に分け、Canvas が変形に合わせて直接書く。
  * 中身は測り直すたびに setRef で受け取る。枠をドラッグ・枠の外を押すと、表示位置（tx, ty）を onPan で返す
  */
 function CanvasMap({
+  mapRef,
   setRef,
   vpRef,
+  mapVpSvgRef,
   mapVpRef,
   t,
   onPan,
+  onPanEnd,
 }: {
+  mapRef: Ref<HTMLDivElement>
   setRef: { current: (m: MapData) => void }
   vpRef: { current: HTMLDivElement | null }
+  mapVpSvgRef: Ref<SVGSVGElement>
   mapVpRef: Ref<SVGRectElement>
   t: { current: T }
   onPan: (tx: number, ty: number, anim: boolean) => void
+  onPanEnd: () => void
 }) {
   const [m, setM] = useState(EMPTY_MAP)
   useLayoutEffect(() => {
@@ -638,23 +714,24 @@ function CanvasMap({
     return () => { setRef.current = () => {} }
   }, [setRef])
   const drag = useRef<{ id: number; move: (x: number, y: number) => void } | null>(null)
-  const end = (e: React.PointerEvent<SVGSVGElement>) => {
+  const end = (e: React.PointerEvent<HTMLDivElement>) => {
     if (drag.current?.id !== e.pointerId) return
     drag.current = null
     e.currentTarget.classList.remove('dragging')
+    onPanEnd()
   }
   return (
-    <svg
+    <div
+      ref={mapRef}
       className="canvas-map"
-      viewBox={`0 0 ${MAP_W} ${MAP_H}`}
       // マウスの補助（キーボードでは中身を Tab で移ると見える位置へ動く）。読み上げからは外す
       aria-hidden="true"
       onPointerDown={(e) => {
         e.stopPropagation()
-        const svg = e.currentTarget
+        const box = e.currentTarget
         const vp = vpRef.current
         if (!vp) return
-        const b = svg.getBoundingClientRect()
+        const b = box.getBoundingClientRect()
         const vr = vp.getBoundingClientRect()
         // 表示上の大きさと viewBox の比（CSS で大きさを変えても合うように）
         const u = b.width / MAP_W || 1
@@ -672,11 +749,11 @@ function CanvasMap({
         }
         if (!inside) moveTo(e.clientX, e.clientY, true)
         try {
-          svg.setPointerCapture(e.pointerId)
+          box.setPointerCapture(e.pointerId)
         } catch {
           // 捕まえられなくても、ミニマップの上で動かしている間はドラッグできる
         }
-        svg.classList.add('dragging')
+        box.classList.add('dragging')
         drag.current = { id: e.pointerId, move: (x, y) => moveTo(x, y, false) }
       }}
       onPointerMove={e => {
@@ -687,21 +764,13 @@ function CanvasMap({
       onLostPointerCapture={end}
       onPointerLeave={e => { if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) end(e) }}
     >
-      <path className="edge" d={m.edges} />
-      {m.rects.map((r, i) => (
-        <rect
-          // 同じ節が 2 か所に出ると id が重なるので、位置で区別する
-          key={`${i}-${r.id}`}
-          className={`n ${r.on ? 'on' : ''}`}
-          // 少し内側に縮めて描く（縮小率が小さいと、縦に並んだ箱の隙間が 1px 未満になって 1 つの大きな箱に見えるため）
-          x={m.ox + r.x * m.s + MAP_INSET}
-          y={m.oy + r.y * m.s + MAP_INSET}
-          width={Math.max(1.5, r.w * m.s - MAP_INSET * 2)}
-          height={Math.max(1.5, r.h * m.s - MAP_INSET * 2)}
-          rx={1}
-        />
-      ))}
-      <rect className="vpr" ref={mapVpRef} />
-    </svg>
+      <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`}>
+        <path className="edge" d={m.edges} />
+        {m.nodes}
+      </svg>
+      <svg className="canvas-map-vp" ref={mapVpSvgRef} viewBox={`0 0 ${MAP_W} ${MAP_H}`}>
+        <rect className="vpr" ref={mapVpRef} />
+      </svg>
+    </div>
   )
 }
