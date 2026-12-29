@@ -1,7 +1,7 @@
 # Ignite の構成
 
 <!-- 読むとき: Ignite 自身の構成・公開入口・ビルドを変えるとき、変更に対応する確認を探すとき -->
-<!-- 見直した日: 2026-12-15 -->
+<!-- 見直した日: 2026-12-29 -->
 
 Ignite 自身を変更するときの案内。デザインの規約は [DESIGN.md](DESIGN.md)、作業ルールは [AGENTS.md](AGENTS.md)、アプリへの組み込みは [採用手順](docs/adopting.md) を正本とする。プロジェクト概要は [README.md](README.md)、どの文書をいつ読むかは [docs/README.md](docs/README.md) に置き、同じ内容の `PROJECT.md` は設けない。
 
@@ -62,11 +62,11 @@ Ignite 自身を変更するときの案内。デザインの規約は [DESIGN.m
 | 画面の測定・前後処理 | `tests/audit.test.ts`、`catalog/e2e/audit-extension.e2e.ts`、カタログ監査 |
 | 監査の実行・配信・公開処理 | `node --test --test-concurrency=3 scripts/hooks.test.mjs scripts/test-entry.test.mjs scripts/health.test.mjs scripts/audit-cache.test.mjs scripts/audit-runner.test.mjs scripts/serve-catalog.test.mjs scripts/release.test.mjs scripts/third-party-notices.test.mjs scripts/docs.test.mjs` |
 | コード品質の計測 | `scripts/health/` の各コマンドが解析・行カバレッジ・計算の速さを測る。対象と実行方法は [コード品質の計測](docs/code-health.md)を正本とし、`scripts/health.test.mjs` で出力と失敗時の扱いを確認する |
-| 表示の速さ・要素数・メモリ | `npm run perf:parts`（部品を数百個並べた見本。`scripts/perf/parts/`）と、ビルド済みカタログを渡す `npm run perf:catalog -- --dist <ディレクトリ>`。ウィンドウを開かない Chromium で、レイアウト・スタイルの計算の回数、要素数、ヒープ、何もしない間の処理を出す。時間は端末の負荷でぶれるので合否には使わず、同じ端末で変更の前後（`perf:parts -- --src <前の作業ツリー>`）を比べる。同じ部品を多数並べたときの費用は `npm run perf:many`（全部品の総当たり。見本は `scripts/perf/parts/many.tsx`）。増やさない決まりの回帰は `tests/perf.test.tsx` と `tests/perf-many.test.tsx`（書いたあとに測る往復が個数に比例しない） |
+| 表示の速さ・要素数・メモリ | まとめて比べるときは `npm run perf:score`（命令の数・ヒープ・配布の大きさの総合点）と `npm run perf:guard`（見た目・読み上げ・操作が基準と同じことの確認）。進め方は [性能計測](docs/performance.md#定期点検の進め方)。内訳は `npm run perf:parts`（部品を数百個並べた見本。`scripts/perf/parts/`）と、ビルド済みカタログを渡す `npm run perf:catalog -- --dist <ディレクトリ>`。ウィンドウを開かない Chromium で、レイアウト・スタイルの計算の回数、要素数、ヒープ、何もしない間の処理を出す。時間は端末の負荷でぶれるので合否には使わず、同じ端末で変更の前後（`perf:parts -- --src <前の作業ツリー>`）を比べる。同じ部品を多数並べたときの費用は `npm run perf:many`（全部品の総当たり。見本は `scripts/perf/parts/many.tsx`）。増やさない決まりの回帰は `tests/perf.test.tsx` と `tests/perf-many.test.tsx`（書いたあとに測る往復が個数に比例しない） |
 | 文書 | `node scripts/docs.mjs`（大きさ・行の長さ・索引・リンクと節・パス・`DESIGN.md N 章` の参照・見直した日）。自己テストは `scripts/docs.test.mjs`。索引の作り直しは `--write`、見直しの一覧は `--report`。決まりは [AGENTS.md の「文書を保つ」](AGENTS.md#文書を保つ) |
 | パッケージ・ひな形・ビルド | `npm run smoke`。実際に pack して、空環境への導入・同期・模擬次版への更新を確かめる |
 
-一括確認は、スクリプトのテスト → 文書の検査 → 型 → 単体テスト → ビルド → 静的検査 → Chromium の準備 → カタログ監査 → smoke の順に実行する。実行基盤のテストは同時に2ファイルまで起動する。単体テストは `vitest.config.mjs` の `vmForks` プール・最大2 workerでワーカーを再利用しながらファイルごとに隔離して実行し、カタログ監査の測定は6 workerで実行する（判定は測定のあとに記録を集計する）。各工程の時間・終了値と監査のロック待ち時間を出す。カタログ監査だけは同じ保存済み入力・環境での成功を24時間まで再利用できる。条件と強制再測定は [カタログ監査](docs/catalog-audit.md#同じ成功結果の再利用)を参照する。単体・型・ビルド・smoke は毎回実行する。カタログだけではパッケージのビルドや配布後の動作は確かめられない。
+一括確認は、スクリプトのテスト → 文書の検査 → 型 → 単体テスト → ビルド → 静的検査 → Chromium の準備 → カタログ監査 → smoke の順に実行する。実行基盤のテストは同時に3ファイルまで起動する。単体テストは `vitest.config.mjs` の `vmForks` プール・最大2 workerでワーカーを再利用しながらファイルごとに隔離して実行し、カタログ監査の測定は6 workerで実行する（判定は測定のあとに記録を集計する）。各工程の時間・終了値と監査のロック待ち時間を出す。カタログ監査だけは同じ保存済み入力・環境での成功を24時間まで再利用できる。条件と強制再測定は [カタログ監査](docs/catalog-audit.md#同じ成功結果の再利用)を参照する。単体・型・ビルド・smoke は毎回実行する。カタログだけではパッケージのビルドや配布後の動作は確かめられない。
 
 重い検証（`typecheck`・`unit-test`・`build`・`catalog-test`・`smoke-test`）は `devboard.json` の `farm.steps` に `scripts/farm-run.sh` 経由で登録しており、`devboard-farm run <工程名>` で別の Mac で実行できる（`unit-test` は `--test-name-pattern` / `--exclude`（DevBoard は `--` で始まる英小文字・数字・`-` だけのフラグを受け付けるため、`-t` や `--testNamePattern` は登録しない）、`catalog-test` は `--grep` / `--grep-invert`、`smoke-test` は `--skip-audit` を渡せる）。`scripts/test.sh` は `DEVBOARD_FARM_CHECKS=1` かつ `DEVBOARD_RESOURCE_FARM` があるとき（受け手ジョブ内 `DEVBOARD_FARM_JOB=1` を除く）だけ `types`・`unit`・`catalog`・`smoke` を `devboard-farm run` へ委譲し、終了コード 64 のときはこの Mac で実行する。共通 Git フック・`/tmp` ロック・公開処理を検証する `harness` とローカルの `dist/` を使う `build`・`check` はこの Mac 専用として残す。
 
