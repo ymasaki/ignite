@@ -8,7 +8,7 @@
 // 基準（既定は guard-base.txt のコミット）は、その場でビルドして同じブラウザーで描くので、端末の書体や描画の差は混ざらない。
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { existsSync, rmSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, readdir, symlink } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, readdir, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { ACTIONS } from './actions.mjs'
@@ -54,6 +54,8 @@ async function baseTree(dir, given) {
   if (!repo) throw new Error(`基準のコミットがありません: ${ref}`)
   const tar = execFileSync('git', ['archive', ref, 'src', 'catalog', 'cli', 'audit', 'scripts', 'package.json', 'CHANGELOG.md', 'tsconfig.json', 'docs'], { cwd: repo, maxBuffer: 1 << 28, timeout: 60_000 })
   execFileSync('tar', ['x', '-C', target], { input: tar })
+  // 版の番号と変更の記録は画面に出る。今の版にそろえ、版を上げただけの違いを混ぜない
+  for (const file of ['package.json', 'CHANGELOG.md']) await copyFile(path.join(root, file), path.join(target, file))
   await symlink(path.join(root, 'node_modules'), path.join(target, 'node_modules'), 'dir')
   return target
 }
@@ -87,9 +89,6 @@ async function openPage(take, dist, { viewport }) {
   }
 }
 
-/** 版の表示だけは変更のたびに変わるので、比べる前にそろえる */
-const plain = (text) => text.replace(/\d+\.\d+\.\d+/g, 'x.y.z')
-
 /** 画像の違う画素の数。比較は計測用の空の画面で行う */
 async function differ(tool, a, b) {
   if (a.equals(b)) return 0
@@ -116,13 +115,12 @@ async function closest(tool, before, after) {
   let best = { count: Infinity, detail: '撮れませんでした' }
   for (const want of before) {
     for (const got of after) {
-      if (plain(want.aria) !== plain(got.aria)) {
-        if (best.count === Infinity) best = { count: Infinity, detail: `読み上げの内容が違います\n${firstDifference(plain(want.aria), plain(got.aria))}` }
+      if (want.aria !== got.aria) {
+        if (best.count === Infinity) best = { count: Infinity, detail: `読み上げの内容が違います\n${firstDifference(want.aria, got.aria)}` }
         continue
       }
       const count = await differ(tool, want.image, got.image)
-      // 版の数字を出す画面では、数字の形の分だけ違ってよい
-      if (count <= (/\d+\.\d+\.\d+/.test(want.aria) ? 400 : 12)) return null
+      if (count <= 12) return null
       if (count < best.count) best = { count, detail: `${count} 画素が違います` }
     }
   }
