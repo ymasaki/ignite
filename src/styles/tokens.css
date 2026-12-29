@@ -138,6 +138,6 @@
 @property --shell-top{syntax:'<length>';inherits:true;initial-value:4px}
 @property --shell-gap{syntax:'<length>';inherits:true;initial-value:10px}
 @property --shell-bottom{syntax:'<length>';inherits:true;initial-value:8px}
-:where(.line,.plot,.sr-table,.heatmap,.stackcols,.tilemap,.gauge,.funnel,.code,.skel){--shell-x:initial;--shell-top:initial;--shell-gap:initial;--shell-bottom:initial}
+:where(.line,.plot,.sr-table,.heatmap,.stackcols,.tilemap,.gauge,.funnel,.skel){--shell-x:initial;--shell-top:initial;--shell-gap:initial;--shell-bottom:initial}
 :root[data-text="large"]{--text-scale:1.125}
 :root[data-text="larger"]{--text-scale:1.25}
