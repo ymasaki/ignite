@@ -2,7 +2,7 @@
 
 import { ChartTooltip, chartTip } from './ChartTooltip'
 
-import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import { memo, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 
 import { announce } from './A11y'
 import { RollingNumber, rollingText } from './Motion'
@@ -250,11 +250,14 @@ export function stackRows(labels: string[], stacks: { values: number[] }[], down
   })
 }
 
+const sameCells = (a: string[], b: string[]) => a.length === b.length && a.every((c, i) => c === b[i])
+
 /**
  * 読み上げにだけ渡す表（.sr-only。グラフの値を目で見る代わりに、表の見出しで行と列を読み進められる）。1 列目は行の見出し。
+ * 幅・補間・強調の描き直しでは文字が変わらないので、前と同じなら表の要素を作り直さない（1 つずつの値の比較は要素の生成より軽い）。
  * 表は幅を中身より狭くできず、.sr-only の 1px でもはみ出して横に送れてしまうので、.sr-only の箱に入れて切り取る。
  */
-export function SrTable({ head, rows }: { head: string[]; rows: string[][] }) {
+export const SrTable = memo(function SrTable({ head, rows }: { head: string[]; rows: string[][] }) {
   return (
     <div className="sr-only sr-table">
       <table>
@@ -263,7 +266,7 @@ export function SrTable({ head, rows }: { head: string[]; rows: string[][] }) {
       </table>
     </div>
   )
-}
+}, (a, b) => sameCells(a.head, b.head) && a.rows.length === b.rows.length && a.rows.every((r, i) => sameCells(r, b.rows[i])))
 
 /**
  * グラフの格子。既定は 1 枚 360px 以上で折り返す。tiles は大小のタイル（4 列。ChartCard の span=2 で 2 マス。

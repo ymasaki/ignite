@@ -75,6 +75,8 @@
    概要の先頭（ヒーロー）だけを器にして敷き、.cat の中で本文と一緒にスクロールする。特徴などの見本の背後には敷かない（部品の見た目と重ならないように）。
    器の下端は下へ向けて薄く消す（マスクは不透明度だけを使うので、色は不透明なトークンなら何でもよい）ので、段の境目で炎が四角く切り取られて見えない。文字の列では切らない。
    文字を邪魔しないよう薄く敷くだけにし、文字の背後にベールは置かない。
+   大きくぼけた薄い面なので、4 枚を同じ拍（1/6 秒。段の数 = 秒数×6）でまとめて動かす。1 段の色の差は 1/255 に届かず目には滑らかに見え、
+   画面の合成し直しは毎秒 60 回から 6 回に減る（秒数を変えたら段の数も合わせる）。
    往復（alternate）で動かすので、周期の頭で面が急に現れることがない。周期は互いに割り切れない長さにして繰り返しを目立たせない。
    面は器（overflow:hidden）の中で動くので、面の外へはみ出さない（横スクロールを出さない）。
    色は --pri の色相を黄色の側へ回して作るので、テーマカラーとダークに従う。視差効果を減らす設定では動かさず、止まった炎の色だけにする */
@@ -96,10 +98,10 @@
 [data-mode="dark"] .cat-fx>span{opacity:.1}
 [data-mode="dark"] .cat-fx>span:nth-child(4){opacity:.08}
 @media (prefers-reduced-motion:no-preference){
-  .cat-fx>span:nth-child(1){animation:cat-heat-1 11s ease-in-out infinite alternate}
-  .cat-fx>span:nth-child(2){animation:cat-heat-2 9s ease-in-out infinite alternate}
-  .cat-fx>span:nth-child(3){animation:cat-heat-3 13s ease-in-out infinite alternate}
-  .cat-fx>span:nth-child(4){animation:cat-heat-4 7s ease-in-out infinite alternate}
+  .cat-fx>span:nth-child(1){animation:cat-heat-1 11s steps(66) infinite alternate}
+  .cat-fx>span:nth-child(2){animation:cat-heat-2 9s steps(54) infinite alternate}
+  .cat-fx>span:nth-child(3){animation:cat-heat-3 13s steps(78) infinite alternate}
+  .cat-fx>span:nth-child(4){animation:cat-heat-4 7s steps(42) infinite alternate}
 }
 @keyframes cat-heat-1{to{transform:translate(25%,-20%) scale(1.15) rotate(20deg)}}
 @keyframes cat-heat-2{to{transform:translate(-30%,-25%) scale(.85) rotate(-25deg)}}
